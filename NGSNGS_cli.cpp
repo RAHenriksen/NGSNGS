@@ -196,15 +196,23 @@ argStruct *getpars(int argc,char ** argv){
       char* ModelString = strdup(tok);
       char* PMD_Model;
       PMD_Model = strtok(ModelString,",");
-      char* ModelParam =  strdup(strtok (NULL, ""));
-      if(strcasecmp("Illumina",PMD_Model)==0 || strcasecmp("nonbiotin",PMD_Model)==0){
+      char* Params = strtok(NULL, "");
+      if(PMD_Model == NULL || Params == NULL){
+	fprintf(stderr,"\t-> -m/--model expects <model>,nv,Lambda,Delta_s,Delta_d, e.g. -m Illumina,0.024,0.36,0.68,0.0097; got: %s\n",tok);
+	exit(1);
+      }
+      char* ModelParam = strdup(Params);
+      // b/briggs and b7/briggs07 are the model names used up to v0.9.2.2
+      if(strcasecmp("Illumina",PMD_Model)==0 || strcasecmp("nonbiotin",PMD_Model)==0 ||
+         strcasecmp("b",PMD_Model)==0 || strcasecmp("briggs",PMD_Model)==0){
 	      mypars->PMD_NonBiotin = ModelParam;
       }
-      else if(strcasecmp("Roche454",PMD_Model)==0 || strcasecmp("biotin",PMD_Model)==0)
+      else if(strcasecmp("Roche454",PMD_Model)==0 || strcasecmp("biotin",PMD_Model)==0 ||
+              strcasecmp("b7",PMD_Model)==0 || strcasecmp("briggs07",PMD_Model)==0)
 	mypars->PMD_Biotin = ModelParam;
       else{
-	fprintf(stderr,"\t-> Unknown paramter for -m/--model option: %s will exit\n",PMD_Model);
-	exit(0);
+	fprintf(stderr,"\t-> Unknown model for -m/--model: %s (use Illumina/nonbiotin or Roche454/biotin)\n",PMD_Model);
+	exit(1);
       }
       free(ModelString);
     }
