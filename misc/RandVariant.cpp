@@ -9,6 +9,7 @@
 #include <cmath>
 #include <string>
 #include <iostream>
+#include <algorithm>
 
 #include <htslib/faidx.h>
 #include <htslib/sam.h>
@@ -183,7 +184,6 @@ int Reference_Variant(int argc,char **argv){
       }
       fprintf(stderr,"\t-> Full genome length %zu with %zu variations to be included \n",genome_len,num_variations);
       //exit(1);
-      long rand_val;
       char buf[1024];
 
       FILE *fp;
@@ -201,17 +201,17 @@ int Reference_Variant(int argc,char **argv){
         char *chrseq = sample_full_chr(fs,mr,&chr,chr_idx);
         //std::cout << chrseq[2] << std::endl;
 
-        rand_val = mrand_pop_long(mr);
-        int pos = (int)(abs(rand_val) % fs->seqs_l[chr_idx]);
-        //fprintf(stderr,"Random value %d with seed %d \t %ld \t and position %d\n",i,seed,rand_val,pos);
-        if (chrseq[pos] != 'N'){  
-          char previous; 
+        // uniform position in [0, len); scaling avoids the modulo bias of rand % len
+        size_t chr_len = fs->seqs_l[chr_idx];
+        size_t pos = std::min((size_t)(mrand_pop(mr) * chr_len), chr_len - 1);
+        if (chrseq[pos] != 'N'){
+          char previous;
           previous = chrseq[pos];
           char altered;
-          altered = bases[(int)(mrand_pop_long(mr) %4)];
-            
+          altered = bases[(int)(mrand_pop(mr) * 4)];
+
           while(previous == altered){
-            altered = bases[(int)(mrand_pop_long(mr) %4)];
+            altered = bases[(int)(mrand_pop(mr) * 4)];
           }
           fs->seqs[chr_idx][pos] = altered;
 
@@ -258,6 +258,7 @@ int Reference_Variant(int argc,char **argv){
       }
       //std::cout << "before dump internal " << std::endl;
       dump_internal(fs,RefVar_out);
+      mrand_destroy(mr);
       //std::cout << "after dump internal " << std::endl;
       //fasta_sampler_destroy(fs);
       //std::cout << "after fasta destroy" << std::endl;
