@@ -1,17 +1,41 @@
-*.d
+# Build output
 *.o
-*.fa
-*.fasta
-*.fa.gz
-*.fasta.gz
-*.fastq
-*.fq
-*.fq.gz
-*.fastq.gz
-*.sam
-*.bam
-*.cram
-results_*/
-*.txt
+*.d
 a.out
+/ngsngs
+/amplicon
+/version.h
+/misc/QualConvert
+/misc/LenConvert
+/misc/MisConvert
+/misc/MetaMisConvert
+/misc/VCFtoBED
+/misc/RandRef
+/misc/RandVar
+/misc/RemoveCodon
+
+# Output written by the test scripts (removed again by `make cleantest`)
+/test/*.fa
+/test/*.fq
+/test/*.fq.gz
+/test/*.sam
+/test/*.bam
+/test/*.cram
+/test/*.txt
+
+# Simulation output from running ngsngs in the top-level directory
+/*.fa
+/*.fa.gz
+/*.fasta
+/*.fasta.gz
+/*.fq
+/*.fq.gz
+/*.fastq
+/*.fastq.gz
+/*.sam
+/*.bam
+/*.cram
+results_*/
+
+# Indexes created by the tests next to the example reference
 Test_Examples/Mycobacterium_leprae.fa.gz.*
