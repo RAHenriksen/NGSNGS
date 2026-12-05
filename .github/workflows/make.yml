@@ -5,22 +5,72 @@ on:
     branches: [ master, rahdev, tskdev2 ]
   pull_request:
     branches: [ master, rahdev, tskdev2 ]
+  workflow_dispatch:
 
 jobs:
-  build:
+  linux:
+    name: linux (${{ matrix.os }}, ${{ matrix.compiler }})
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
-        os: [ ubuntu-20.04, ubuntu-latest ]
-        compiler: [ clang, gcc ]
-  
+        os: [ ubuntu-latest ]
+        compiler: [ gcc, clang ]
+        include:
+          - compiler: gcc
+            cc: gcc
+            cxx: g++
+          - compiler: clang
+            cc: clang
+            cxx: clang++
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+
     steps:
-    - uses: actions/checkout@v3
+    # checkout@v5 runs on Node 24 (Node 20 actions are deprecated on the runners)
+    - uses: actions/checkout@v5
+
     - name: Install dependencies
-      run: sudo apt-get update;sudo apt-get install libcurl4-openssl-dev samtools
-    - name: prepare and compile htslib
-      run: git clone --branch=develop --recursive https://github.com/samtools/htslib.git;cd htslib; make;cd ..;
-    - name: Compile NGSNGS using HTSSRC
-      run: export HTSSRC=`pwd`/htslib; make
-    - name: Run test script
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+          zlib1g-dev libbz2-dev liblzma-dev libcurl4-openssl-dev libssl-dev \
+          samtools gawk
+
+    - name: Build htslib (develop)
+      run: |
+        git clone --depth 1 --branch develop --recurse-submodules --shallow-submodules \
+          https://github.com/samtools/htslib.git
+        make -C htslib -j"$(nproc)"
+
+    - name: Compile NGSNGS
+      # no -j: the Makefile does not order version.h before the objects that include it
+      run: make HTSSRC="$PWD/htslib"
+
+    - name: Smoke test
+      run: ./ngsngs 2>&1 | grep "Next Generation Simulator"
+
+    - name: Run test scripts
       run: make test
+
+  macos:
+    # Compile-only: the md5 checks in test/ are generated on Linux x86_64 and
+    # do not match on macOS (libc++ std:: distributions, FMA on arm64).
+    name: macos (compile only)
+    runs-on: macos-latest
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Install dependencies
+      run: brew install htslib
+
+    - name: Compile NGSNGS
+      run: |
+        # the Makefile has no CPPFLAGS/LDFLAGS; FLAGS is used for both compile and link
+        HTS_PREFIX="$(brew --prefix htslib)"
+        make FLAGS="-O3 -I$HTS_PREFIX/include -L$HTS_PREFIX/lib"
+
+    - name: Smoke test
+      run: ./ngsngs 2>&1 | grep "Next Generation Simulator"

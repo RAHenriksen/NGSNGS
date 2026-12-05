@@ -94,7 +94,7 @@ cleantest:
 
 test:
 	echo "All subprograms is being tested"
-	cd test; ./testFiles.sh; ./testVariants.sh; ./testSub.sh
+	cd test && ./testFiles.sh && ./testVariants.sh && ./testSub.sh
 
 testfiles:
 	echo "Subprograms simulating file structure is being tested"
