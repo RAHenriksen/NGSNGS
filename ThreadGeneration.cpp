@@ -367,12 +367,20 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
       int bgzf_buf = 256;
       
       bgzf_fp[0] = bgzf_open(filename1,mode);
+      if(bgzf_fp[0] == NULL){
+        fprintf(stderr,"\t-> Could not open output file '%s' for writing\n",filename1);
+        exit(1);
+      }
       bgzf_mt(bgzf_fp[0],mt_cores,bgzf_buf);
       
       if(PE==SeqType){
         strcat(file2,suffix2);
         filename2 = file2;
         bgzf_fp[1] = bgzf_open(filename2,mode);
+        if(bgzf_fp[1] == NULL){
+          fprintf(stderr,"\t-> Could not open output file '%s' for writing\n",filename2);
+          exit(1);
+        }
         bgzf_mt(bgzf_fp[1],mt_cores,bgzf_buf);
       }
     }
@@ -384,6 +392,10 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
       // Save reference file name for header creation of the sam output
       // hts_opt_add((hts_opt **)&fmt_hts->specific,ref);
       SAMout = sam_open_format(filename1, mode, fmt_hts);
+      if(SAMout == NULL){
+        fprintf(stderr,"\t-> Could not open output file '%s' for writing\n",filename1);
+        exit(1);
+      }
       SAMHeader = sam_hdr_init();
 
       if(threadwriteno>0){
@@ -471,6 +483,10 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
       strcat(IndelFile,IndelSuffix);
       const char* modefp2 = "wu";
       bgzf_fp[2] = bgzf_open(IndelFile,modefp2); //w
+      if(bgzf_fp[2] == NULL){
+        fprintf(stderr,"\t-> Could not open output file '%s' for writing\n",IndelFile);
+        exit(1);
+      }
       bgzf_mt(bgzf_fp[2],threadwriteno,256); //
     }
 

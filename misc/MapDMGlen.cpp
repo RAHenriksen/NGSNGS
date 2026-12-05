@@ -88,7 +88,10 @@ int main_Length(int argc,char **argv){
         int Len_Obs[256];
 
         gz = gzopen(MapDMG_input,"r");
-        assert(gz!=Z_NULL);
+        if(gz == Z_NULL){
+          fprintf(stderr,"\t-> Could not open the mapDamage length distribution file '%s'\n",MapDMG_input);
+          exit(1);
+        }
         while(gzgets(gz,buf,length)){
             if (buf[0] == '+' || buf[0] == '-'){
                 // buf :  +	50	10074

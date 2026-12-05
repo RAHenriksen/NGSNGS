@@ -80,7 +80,7 @@ void fasta_sampler_print2(fasta_sampler *fs){
   fprintf(stderr,"------------\n");
 }
 
-static faidx_t *load_fasta_index(const char *fa){
+faidx_t *load_fasta_index(const char *fa){
   /*
   load_fasta_index - Loads (or builds) the .fai index of a FASTA file and exits with an
   error message if that fails.
@@ -671,6 +671,10 @@ void dump_internal(fasta_sampler *fs,const char* filename){
   const char* mode = "wu";
 
   bgzf_fp[0] = bgzf_open(filename,mode);
+  if(bgzf_fp[0] == NULL){
+    fprintf(stderr,"\t-> Could not open output file '%s' for writing\n",filename);
+    exit(1);
+  }
   bgzf_mt(bgzf_fp[0],mt_cores,bgzf_buf);
   
   for(int i=0;i<fs->nref;i++){

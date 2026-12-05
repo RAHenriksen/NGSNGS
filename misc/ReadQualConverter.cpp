@@ -85,7 +85,10 @@ int main_qual(int argc,char **argv){
 
         // IDENTIFY NUMBER OF QUALITIES
         gz = gzopen(ART_input,"r");
-        assert(gz!=Z_NULL);
+        if(gz == Z_NULL){
+          fprintf(stderr,"\t-> Could not open the ART quality profile '%s'\n",ART_input);
+          exit(1);
+        }
         while(gzgets(gz,buf,length)){
             qual_line++;
             if (qual_line % 2){continue;}
@@ -123,7 +126,10 @@ int main_qual(int argc,char **argv){
 
         // open the file with quality counts again to get a new buffer
         gz = gzopen(ART_input,"r");
-        assert(gz!=Z_NULL);
+        if(gz == Z_NULL){
+          fprintf(stderr,"\t-> Could not open the ART quality profile '%s'\n",ART_input);
+          exit(1);
+        }
 
         while(gzgets(gz,buf,length)){
             count_line++;

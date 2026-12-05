@@ -155,6 +155,10 @@ int main(int argc,char **argv){
     }
     else if (mypars->LengthFile != NULL){
       FILE *fp = fopen(mypars->LengthFile, "r");
+      if(fp == NULL){
+        fprintf(stderr,"\t-> Could not open the fragment length file (-lf) '%s'\n",mypars->LengthFile);
+        exit(1);
+      }
       int Len_prev; int Len_cur;
       float CummFreq_cur, CummFreq_prev;
 
@@ -183,6 +187,10 @@ int main(int argc,char **argv){
         int Len_cur_tmp;float CummFreq_cur_tmp;
         if(mypars->FixedQual > 0 && mypars->CycleLength == 0){
           FILE *fp_tmp = fopen(mypars->LengthFile, "r");
+          if(fp_tmp == NULL){
+            fprintf(stderr,"\t-> Could not open the fragment length file (-lf) '%s'\n",mypars->LengthFile);
+            exit(1);
+          }
           while (fscanf(fp_tmp, "%d %f", &Len_cur_tmp, &CummFreq_cur_tmp) == 2){continue;}
           fclose(fp_tmp);
           readcycle = (int) Len_cur_tmp;
@@ -243,10 +251,7 @@ int main(int argc,char **argv){
     }
 
     // read in reference genome to calculate the number of reads or coverage depending on genome length
-    faidx_t *seq_ref = NULL;
-    seq_ref  = fai_load(mypars->Reference);
-    
-    assert(seq_ref!=NULL);
+    faidx_t *seq_ref = load_fasta_index(mypars->Reference);
     
     int chr_total = faidx_nseq(seq_ref);
 

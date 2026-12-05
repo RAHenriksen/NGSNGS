@@ -59,7 +59,10 @@ void MisMatchFileArray(double* freqval,const char* filename,int &mismatchcyclele
   int i = 0;
   gzFile gz = Z_NULL; 
   gz = gzopen(filename,"r");
-  assert(gz!=Z_NULL);
+  if(gz == Z_NULL){
+    fprintf(stderr,"\t-> Could not open the nucleotide substitution file '%s'\n",filename);
+    exit(1);
+  }
 
   // open and extract nucleotide substitution frequencies within the freqval array
   while(gzgets(gz,buf,LENS)){
@@ -482,7 +485,10 @@ std::map<int, mydataD> load_mismatch(const char* fname,int &printlength){
     int nread=bgzf_read(bgfp,ref_nreads,2*sizeof(int));
     if(nread==0)
       break;
-    assert(nread==2*sizeof(int));
+    if(nread != (int) (2*sizeof(int))){
+      fprintf(stderr,"\t-> Unexpected end of file or read error in the mismatch file '%s'\n",infile);
+      exit(1);
+    }
 
     // Initialize structure to store the mismatch data. With printlength representing the mismatch cycles for 5' and 3' and the 16 represents the possible nucleotide substitutions
     mydataD md;
