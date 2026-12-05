@@ -836,6 +836,34 @@ BedEntry* VCFLinkageDisequilibrium(BedEntry* entries, int entryCount, int* merge
   return mergedEntries;
 }
 
+void write_bgzf_or_die(BGZF *fp, const char *data, size_t length){
+  /*
+  write_bgzf_or_die - Writes a buffer with bgzf_write and exits with an error message if the write fails.
+
+  @param fp: Output BGZF handle.
+  @param data: Bytes to write.
+  @param length: Number of bytes to write (0 is allowed and writes nothing).
+  */
+  if(bgzf_write(fp,data,length) < 0){
+    fprintf(stderr,"\t-> Error writing output file\n");
+    exit(1);
+  }
+}
+
+void write_sam_or_die(samFile *fp, const sam_hdr_t *hdr, const bam1_t *rec){
+  /*
+  write_sam_or_die - Writes one alignment record with sam_write1 and exits with an error message if the write fails.
+
+  @param fp: Output SAM/BAM/CRAM handle.
+  @param hdr: Header of the output file.
+  @param rec: Alignment record to write.
+  */
+  if(sam_write1(fp,hdr,rec) < 0){
+    fprintf(stderr,"\t-> Error writing alignment output file\n");
+    exit(1);
+  }
+}
+
 #ifdef __WITH_MAIN__
 //g++ NGSNGS_misc.cpp -std=c++11 -lz -lm -lbz2 -llzma -lpthread -lcurl -lcrypto ../htslib/libhts.a -D __WITH_MAIN__ -o ngsngsmisc
 

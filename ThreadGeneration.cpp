@@ -250,7 +250,7 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
 
     if(VariationfileDump!=NULL){
       if (stochasticvariant->l > 0){
-        assert(bgzf_write(bgzf_fp,stochasticvariant->s,stochasticvariant->l)!=0);
+        write_bgzf_or_die(bgzf_fp,stochasticvariant->s,stochasticvariant->l);
         stochasticvariant->l = 0;
       }
 

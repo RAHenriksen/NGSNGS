@@ -116,8 +116,11 @@ int main(int argc,char **argv){
         }
 
         if(mypars->QualProfile1 != NULL){
-          gzFile gz = Z_NULL;
-          assert(((gz = gzopen(mypars->QualProfile1,"rb")))!=Z_NULL && "Check the structure of the provided nucleotide quality profile, see README on https://github.com/RAHenriksen/NGSNGS");
+          gzFile gz = gzopen(mypars->QualProfile1,"rb");
+          if(gz == Z_NULL){
+            fprintf(stderr,"\t-> Could not open the nucleotide quality profile (-q1) '%s'. Check the structure of the provided nucleotide quality profile, see README on https://github.com/RAHenriksen/NGSNGS\n",mypars->QualProfile1);
+            exit(1);
+          }
           gzclose(gz);
         }
       }
@@ -126,8 +129,11 @@ int main(int argc,char **argv){
           ErrMsg(11.0);
         }
         else if (mypars->QualProfile1 != NULL){
-          gzFile gz = Z_NULL;
-          assert(((gz = gzopen(mypars->QualProfile1,"rb")))!=Z_NULL && "Check the structure of the provided nucleotide quality profile, see README on https://github.com/RAHenriksen/NGSNGS");
+          gzFile gz = gzopen(mypars->QualProfile1,"rb");
+          if(gz == Z_NULL){
+            fprintf(stderr,"\t-> Could not open the nucleotide quality profile (-q1) '%s'. Check the structure of the provided nucleotide quality profile, see README on https://github.com/RAHenriksen/NGSNGS\n",mypars->QualProfile1);
+            exit(1);
+          }
           char buf[LENS];
           while(gzgets(gz,buf,LENS))
             nlines++;

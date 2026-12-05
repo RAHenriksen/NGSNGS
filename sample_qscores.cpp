@@ -43,8 +43,11 @@ ransampl_ws ***ReadQuality(char *ntqual, double *ErrProb, int ntcharoffset,const
   // Read lines from the file and store them in the vector
 
   std::vector<char *> all_lines;
-  gzFile gz = Z_NULL;
-  assert(((gz = gzopen(freqfile,"rb")))!=Z_NULL);
+  gzFile gz = gzopen(freqfile,"rb");
+  if(gz == Z_NULL){
+    fprintf(stderr,"\t-> Could not open the quality profile '%s'\n",freqfile);
+    exit(1);
+  }
   char buf[LENS];
   while(gzgets(gz,buf,LENS))
     all_lines.push_back(strdup(buf));
