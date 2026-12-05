@@ -47,11 +47,23 @@ OBJ = $(CSRC:.c=.o) $(CXXSRC:.cpp=.o)
 
 all: ngsngs
 
+#version, first one found of:
+# 1) git checkout: git describe, e.g. v0.9.2.2 on a tag, v0.9.2.2-3-gabc1234(-dirty) after it
+# 2) source tarball: the VERSION file, which git archive fills in (see .gitattributes)
+# 3) unknown
+#the release is the tag part of the version, e.g. v0.9.2.2
 ifneq "$(wildcard .git)" ""
-PACKAGE_VERSION := $(shell git describe --always)
-PACKAGE_RELEASE := $(shell git describe --tags --abbrev=0)
-version.h: $(if $(wildcard version.h),$(if $(findstring "$(PACKAGE_VERSION)",$(shell cat version.h)),,force))
+PACKAGE_VERSION := $(shell git describe --tags --match 'v[0-9]*' --always --dirty 2>/dev/null)
 endif
+ifeq "$(PACKAGE_VERSION)" ""
+PACKAGE_VERSION := $(shell sed -n 's/^\(v[0-9][^ ]*\).*/\1/p' VERSION 2>/dev/null)
+endif
+ifeq "$(PACKAGE_VERSION)" ""
+PACKAGE_VERSION := unknown
+endif
+PACKAGE_RELEASE := $(shell echo '$(PACKAGE_VERSION)' | sed -E 's/(-[0-9]+-g[0-9a-f]+)?(-dirty)?$$//')
+
+version.h: $(if $(wildcard version.h),$(if $(findstring "$(PACKAGE_VERSION)",$(shell cat version.h)),,force))
 
 version.h:
 	echo '#define NGSNGS_RELEASE "$(PACKAGE_RELEASE)"' > $@
