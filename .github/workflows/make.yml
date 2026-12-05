@@ -45,8 +45,10 @@ jobs:
         make -C htslib -j"$(nproc)"
 
     - name: Compile NGSNGS
-      # no -j: the Makefile does not order version.h before the objects that include it
-      run: make HTSSRC="$PWD/htslib"
+      run: make -j"$(nproc)" HTSSRC="$PWD/htslib"
+
+    - name: Compile misc tools
+      run: make -C misc HTSSRC="$PWD/htslib"
 
     - name: Smoke test
       run: ./ngsngs 2>&1 | grep "Next Generation Simulator"
@@ -66,11 +68,11 @@ jobs:
     - name: Install dependencies
       run: brew install htslib
 
-    - name: Compile NGSNGS
+    - name: Compile NGSNGS and misc tools
       run: |
-        # the Makefile has no CPPFLAGS/LDFLAGS; FLAGS is used for both compile and link
         HTS_PREFIX="$(brew --prefix htslib)"
-        make FLAGS="-O3 -I$HTS_PREFIX/include -L$HTS_PREFIX/lib"
+        make -j"$(sysctl -n hw.ncpu)" CPPFLAGS="-I$HTS_PREFIX/include" LDFLAGS="-L$HTS_PREFIX/lib"
+        make -C misc CPPFLAGS="-I$HTS_PREFIX/include" LDFLAGS="-L$HTS_PREFIX/lib"
 
     - name: Smoke test
       run: ./ngsngs 2>&1 | grep "Next Generation Simulator"

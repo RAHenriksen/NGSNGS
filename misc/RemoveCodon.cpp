@@ -99,11 +99,8 @@ void RemoveStop(fasta_sampler *fs,int seed){
     char* taaPtr = strstr(fs->seqs[chr_no], "TAA");
     char* tgaPtr = strstr(fs->seqs[chr_no], "TGA");
 
-    long rand_val;
-    rand_val = mrand_pop_long(mr);
-
     while (tagPtr != NULL) {
-      int replacementChoice = (int)(mrand_pop_long(mr) % 2); // Generate a random number between 0 and 2
+      int replacementChoice = (int)(mrand_pop(mr) * 2);
       switch (replacementChoice){
         case 0:
           strncpy(tagPtr, "TAC", 3);
@@ -116,7 +113,7 @@ void RemoveStop(fasta_sampler *fs,int seed){
     }
 
     while (taaPtr != NULL) {
-      int replacementChoice = (int)(mrand_pop_long(mr) % 2); // Generate a random number between 0 and 2
+      int replacementChoice = (int)(mrand_pop(mr) * 2);
       switch (replacementChoice){
         case 0:
           strncpy(taaPtr, "TAC", 3);
@@ -129,7 +126,7 @@ void RemoveStop(fasta_sampler *fs,int seed){
     }
 
     while (tgaPtr != NULL) {
-      int replacementChoice = (int)(mrand_pop_long(mr) % 3); // Generate a random number between 0 and 2
+      int replacementChoice = (int)(mrand_pop(mr) * 3);
       switch (replacementChoice){
         case 0:
           strncpy(tgaPtr, "TGC", 3);
@@ -143,6 +140,7 @@ void RemoveStop(fasta_sampler *fs,int seed){
       }
       tgaPtr = strstr(fs->seqs[chr_no], "TGA");
     }
+    mrand_destroy(mr);
   }
 }
 
@@ -152,9 +150,6 @@ void RemoveCodon(fasta_sampler *fs,int seed,const char* codon){
   for(int chr_no = 0; chr_no<fs->nref;chr_no++){
     mrand_t *mr = mrand_alloc(0,seed+chr_no);
     char* codonPtr = strstr(fs->seqs[chr_no], codon);
-
-    long rand_val;
-    rand_val = mrand_pop_long(mr);
 
     char newString[4];  // Allocate space for the new string (including null terminator)
 
@@ -166,7 +161,7 @@ void RemoveCodon(fasta_sampler *fs,int seed,const char* codon){
     while (codonPtr != NULL){
       if(codon[2] == 'A'){
         const char *bases = "CGT";
-        newString[2] = bases[(int)(mrand_pop_long(mr) % 3)];
+        newString[2] = bases[(int)(mrand_pop(mr) * 3)];
         newString[3] = '\0';
         myString = newString;
         strncpy(codonPtr,myString, 3);
@@ -174,7 +169,7 @@ void RemoveCodon(fasta_sampler *fs,int seed,const char* codon){
       }
       else if(codon[2] == 'G'){
         const char *bases = "ACT";
-        newString[2] = bases[(int)(mrand_pop_long(mr) % 3)];
+        newString[2] = bases[(int)(mrand_pop(mr) * 3)];
         newString[3] = '\0';
         myString = newString;
         strncpy(codonPtr,myString, 3);
@@ -182,7 +177,7 @@ void RemoveCodon(fasta_sampler *fs,int seed,const char* codon){
       }
       else if(codon[2] == 'C'){
         const char *bases = "AGT";
-        newString[2] = bases[(int)(mrand_pop_long(mr) % 3)];
+        newString[2] = bases[(int)(mrand_pop(mr) * 3)];
         newString[3] = '\0';
         myString = newString;
         strncpy(codonPtr,myString, 3);
@@ -190,13 +185,14 @@ void RemoveCodon(fasta_sampler *fs,int seed,const char* codon){
       }
       else if(codon[2] == 'T'){
         const char *bases = "ACG";
-        newString[2] = bases[(int)(mrand_pop_long(mr) % 3)];
+        newString[2] = bases[(int)(mrand_pop(mr) * 3)];
         newString[3] = '\0';
         myString = newString;
         strncpy(codonPtr,myString, 3);
         codonPtr = strstr(fs->seqs[chr_no], codon);
       }
     }
+    mrand_destroy(mr);
   }
 }
 
@@ -204,7 +200,6 @@ void RemoveSpecificCodon(fasta_sampler *fs,int seed,const char* codon,const char
   // Function to Replace stop codons with another random codon.
   
   for(int chr_no = 0; chr_no<fs->nref;chr_no++){
-    mrand_t *mr = mrand_alloc(0,seed+chr_no);
     char* codonPtr = strstr(fs->seqs[chr_no], codon);
     while (codonPtr != NULL){
       strncpy(codonPtr,codonout, 3);

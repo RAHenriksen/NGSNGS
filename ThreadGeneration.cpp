@@ -9,6 +9,7 @@
 #include <cmath>
 #include <algorithm>
 #include <math.h>
+#include <cstring>
 
 #include <pthread.h>
 
@@ -590,7 +591,7 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
       for (int i = 0; i < nthreads; i++){
 	      int ret = pthread_create(&mythreads[i],&attr,Sampling_threads,&struct_for_threads[i]);
         if (ret != 0) {
-          fprintf(stderr, "Error creating thread: %s\n");
+          fprintf(stderr, "Error creating thread: %s\n", strerror(ret));
           exit(1);
         }
       }

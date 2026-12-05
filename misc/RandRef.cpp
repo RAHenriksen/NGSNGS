@@ -94,11 +94,9 @@ void replaceTagPattern(kstring_t* sequence,int seed) {
   char* tgaPtr = strstr(sequence->s, "TGA");
   
   mrand_t *mr = mrand_alloc(0,seed);
-  long rand_val;
-  rand_val = mrand_pop_long(mr);
 
   while (tagPtr != NULL) {
-    int replacementChoice = (int)(mrand_pop_long(mr) % 2); // Generate a random number between 0 and 2
+    int replacementChoice = (int)(mrand_pop(mr) * 2);
     switch (replacementChoice){
       case 0:
         strncpy(tagPtr, "TAC", 3);
@@ -111,7 +109,7 @@ void replaceTagPattern(kstring_t* sequence,int seed) {
   }
 
   while (taaPtr != NULL) {
-    int replacementChoice = (int)(mrand_pop_long(mr) % 2); // Generate a random number between 0 and 2
+    int replacementChoice = (int)(mrand_pop(mr) * 2);
     switch (replacementChoice){
       case 0:
         strncpy(taaPtr, "TAC", 3);
@@ -124,7 +122,7 @@ void replaceTagPattern(kstring_t* sequence,int seed) {
   }
 
   while (tgaPtr != NULL) {
-    int replacementChoice = (int)(mrand_pop_long(mr) % 3); // Generate a random number between 0 and 2
+    int replacementChoice = (int)(mrand_pop(mr) * 3);
     switch (replacementChoice){
       case 0:
         strncpy(tgaPtr, "TGC", 3);
@@ -138,6 +136,7 @@ void replaceTagPattern(kstring_t* sequence,int seed) {
     }
     tgaPtr = strstr(sequence->s, "TGA");
   }
+  mrand_destroy(mr);
 }
 
 
@@ -158,7 +157,6 @@ int Reference_Variant(int argc,char **argv){
       int NoStop = mypars->NoStop;
       int iter = mypars->iter;
       mrand_t *mr = mrand_alloc(0,seed);
-      long rand_val;
       
       const char *bases; 
       int ntval;
@@ -187,12 +185,12 @@ int Reference_Variant(int argc,char **argv){
       
       for (int i = 0; i < ChrNo; i++){
         fprintf(stderr,"Initiating chromosome %d \n",i+1);
+        free(RandRef->s);
         RandRef->s = NULL;
         RandRef->l = RandRef->m = 0;
         ksprintf(RandRef,">RandChr%d\n",i+1);
-        rand_val = mrand_pop_long(mr);
         for (size_t l = 1; l < RandRefLen; l++){
-          ksprintf(RandRef,"%c",bases[(int)(mrand_pop_long(mr) % ntval)]);
+          ksprintf(RandRef,"%c",bases[(int)(mrand_pop(mr) * ntval)]);
           //fprintf(stderr,"Length %lu \t seed %d \t chrNo works %d \t nt %d \t pos file %s \t Ref file %s \t base %c\n",RandRefLen,seed,i,DoNnt,RandRef_out,bases[(int)(mrand_pop_long(mr) %4)]);
         }
         ksprintf(RandRef,"\n");
@@ -211,6 +209,7 @@ int Reference_Variant(int argc,char **argv){
       free(RandRef);
       bgzf_close(bgzf_fp[0]);
       free(bgzf_fp);
+      mrand_destroy(mr);
     }  
 
     return 0;
