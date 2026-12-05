@@ -88,7 +88,10 @@ int main_Mis(int argc,char **argv){
         Chr	End	Std	Pos	A	C	G	T	Total	G>A	C>T	A>G	T>C	A>C	A>T	C>G	C>A	T>G	T>A	G>C	G>T	A>-	T>-	C>-	G>-	->A	->T	->C	->G	S
         */
         gz = gzopen(MapDMG_input,"r");
-        assert(gz!=Z_NULL);
+        if(gz == Z_NULL){
+          fprintf(stderr,"\t-> Could not open the mapDamage misincorporation file '%s'\n",MapDMG_input);
+          exit(1);
+        }
         std::vector<char *> all_chr_lines;   
         while(gzgets(gz,buf,length)){
             if (buf[0] != '#' && buf[0] != 'C'){//disregard the first couple of lines staring with '#' (description) or 'C' (column names)
@@ -113,7 +116,10 @@ int main_Mis(int argc,char **argv){
         int* C_A_Count = new int[256]();int* C_T_Count = new int[256]();int* C_G_Count = new int[256]();int* C_Count = new int[256]();int* C_sum = new int[256]();
 
         gz = gzopen(MapDMG_input,"r");
-        assert(gz!=Z_NULL);
+        if(gz == Z_NULL){
+          fprintf(stderr,"\t-> Could not open the mapDamage misincorporation file '%s'\n",MapDMG_input);
+          exit(1);
+        }
         int i = 0;
         while(gzgets(gz,buf,length)){
             if (buf[0] != '#' && buf[0] != 'C'){//disregard the first couple of lines staring with '#' (description) or 'C' (column names)

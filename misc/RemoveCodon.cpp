@@ -233,9 +233,7 @@ int ProcessRef(int argc,char **argv){
 
       const char *bases = "ACGTN";
 
-      const char* SubsetChr = NULL;
-
-      fasta_sampler *fs = fasta_sampler_alloc(Ref_input,SubsetChr);
+      fasta_sampler *fs = fasta_sampler_alloc_full(Ref_input);
 
       // name fs->seqs_names[fs->nref-1]
       // length of chr fs->seqs_l[fs->nref-1]

@@ -49,6 +49,7 @@ typedef struct{
   int BedReferenceCount;
 }fasta_sampler;
 
+faidx_t *load_fasta_index(const char *fa);
 fasta_sampler *fasta_sampler_alloc_full(const char *fa);
 fasta_sampler *fasta_sampler_alloc_subset(const char *fa,const char *SpecificChr);
 fasta_sampler *fasta_sampler_alloc_bedentry(const char *fa,const char *bedfilename,size_t flanking);

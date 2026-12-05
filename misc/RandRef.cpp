@@ -1,5 +1,6 @@
 #include "../mrand.h"
 #include "../fasta_sampler.h"
+#include "../NGSNGS_misc.h"
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
@@ -203,7 +204,7 @@ int Reference_Variant(int argc,char **argv){
           }
         }
 
-        assert(bgzf_write(bgzf_fp[0],RandRef->s,RandRef->l)!=0);
+        write_bgzf_or_die(bgzf_fp[0],RandRef->s,RandRef->l);
       }
 
       free(RandRef->s);

@@ -144,7 +144,6 @@ int Reference_Variant(int argc,char **argv){
       int generation = mypars->generation;
       size_t var_operations = mypars->VarNumber;
       const char* Coord_file = mypars->PosFile;
-      const char* SubsetChr = NULL;
       double Mutation = mypars->Mutation;
 
       if(Mutation > 0.0 && var_operations > 0){
@@ -158,7 +157,7 @@ int Reference_Variant(int argc,char **argv){
       }
 
       const char *bases = "ACGTN";
-      fasta_sampler *fs = fasta_sampler_alloc(Ref_input,SubsetChr);
+      fasta_sampler *fs = fasta_sampler_alloc_full(Ref_input);
       //fprintf(stderr,"\t-> Chromosome name %s \t length %d\n",fs->seqs_names[fs->nref-1],fs->seqs_l[fs->nref-1]);
       mrand_t *mr = mrand_alloc(0,seed);
     

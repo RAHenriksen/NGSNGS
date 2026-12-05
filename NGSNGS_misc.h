@@ -39,4 +39,8 @@ void addVariant(BedEntry* entry, const char* variant,int position);
 
 BedEntry* VCFLinkageDisequilibrium(BedEntry* entries, int entryCount, int* mergedCount,int ploidy,size_t flanking);
 
+void write_bgzf_or_die(BGZF *fp, const char *data, size_t length);
+
+void write_sam_or_die(samFile *fp, const sam_hdr_t *hdr, const bam1_t *rec);
+
 #endif

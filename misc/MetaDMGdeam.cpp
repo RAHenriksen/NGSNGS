@@ -82,7 +82,10 @@ int main_Mis(int argc,char **argv){
         char A5prime[4096];char T5prime[4096];char G5prime[4096];char C5prime[4096];
         char A3prime[4096];char T3prime[4096];char G3prime[4096];char C3prime[4096];
         gz = gzopen(MetaDMG_mis_in,"r");
-        assert(gz!=Z_NULL);
+        if(gz == Z_NULL){
+          fprintf(stderr,"\t-> Could not open the metaDMG misincorporation file '%s'\n",MetaDMG_mis_in);
+          exit(1);
+        }
         while(gzgets(gz,buf,length)){
           if (buf[0] != '#'){
             strtok(buf,"\t"); // chr1

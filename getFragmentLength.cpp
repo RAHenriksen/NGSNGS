@@ -49,7 +49,10 @@ void ReadLengthFile(int& number,int*& Length, double*& Frequency,const char* fil
   gzFile gz = Z_NULL;
   char buf[LENS];
   gz = gzopen(filename,"r");
-  assert(gz!=Z_NULL);
+  if(gz == Z_NULL){
+    fprintf(stderr,"\t-> Could not open the fragment length file '%s'\n",filename);
+    exit(1);
+  }
   Length[0] = 0; Frequency[0] = (float) 0;
   while(gzgets(gz,buf,LENS)){
     Length[n] = atoi(strtok(buf,"\n\t "));

@@ -734,7 +734,7 @@ void* ProcessBAM(void* args){
       free(formatted_qname);
 
       pthread_mutex_lock(&amplicon_write_mutex);
-      assert(sam_write1(amplicon_out_sam, hdr, aln_out) >=0);
+      write_sam_or_die(amplicon_out_sam, hdr, aln_out);
       pthread_mutex_unlock(&amplicon_write_mutex);
 
       bam_destroy1(aln_out);

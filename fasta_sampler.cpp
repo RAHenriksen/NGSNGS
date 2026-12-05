@@ -80,6 +80,22 @@ void fasta_sampler_print2(fasta_sampler *fs){
   fprintf(stderr,"------------\n");
 }
 
+faidx_t *load_fasta_index(const char *fa){
+  /*
+  load_fasta_index - Loads (or builds) the .fai index of a FASTA file and exits with an
+  error message if that fails.
+
+  @param fa: Path to the FASTA file.
+  @return: The loaded index; never NULL.
+  */
+  faidx_t *fai = fai_load(fa);
+  if(fai == NULL){
+    fprintf(stderr,"\t-> Could not load or build the FASTA index (.fai) for '%s'\n",fa);
+    exit(1);
+  }
+  return fai;
+}
+
 fasta_sampler *fasta_sampler_alloc_full(const char *fa){
   /*
   fasta_sampler_alloc_full - Allocates and initializes a `fasta_sampler` object based on the entire input reference FASTA file (-i).
@@ -94,7 +110,7 @@ fasta_sampler *fasta_sampler_alloc_full(const char *fa){
   fasta_sampler *fs = new fasta_sampler;
   fs->ws = NULL;
   fs->fai = NULL;
-  assert(((fs->fai =fai_load(fa)))!=NULL);
+  fs->fai = load_fasta_index(fa);
 
   // Initialize the number of references and allocate memory for sequence data,
   fs->BedReferenceEntries = NULL; // the bedreference is part of the struct but remains unused in this function
@@ -163,7 +179,7 @@ fasta_sampler *fasta_sampler_alloc_subset(const char *fa,const char *SpecificChr
   fasta_sampler *fs = new fasta_sampler;
   fs->ws = NULL;
   fs->fai = NULL;
-  assert(((fs->fai =fai_load(fa)))!=NULL);
+  fs->fai = load_fasta_index(fa);
 
   fs->BedReferenceEntries = NULL;
   fs->BedReferenceCount = 0;
@@ -222,7 +238,7 @@ fasta_sampler *fasta_sampler_alloc_bedentry(const char *fa,const char *bedfilena
   fasta_sampler *fs = new fasta_sampler;
   fs->ws = NULL;
   fs->fai = NULL;
-  assert(((fs->fai =fai_load(fa)))!=NULL);
+  fs->fai = load_fasta_index(fa);
   fs->BedReferenceEntries = NULL;
   fs->BedReferenceCount = 0;
   int BedEntryCount = 0;
@@ -325,7 +341,7 @@ fasta_sampler *fasta_sampler_alloc_maskbedentry(const char *fa,const char *bedfi
   fasta_sampler *fs = new fasta_sampler;
   fs->ws = NULL;
   fs->fai = NULL;
-  assert(((fs->fai =fai_load(fa)))!=NULL);
+  fs->fai = load_fasta_index(fa);
   fs->BedReferenceEntries = NULL;
   fs->BedReferenceCount = 0;
   int BedEntryCount = 0;
@@ -407,7 +423,7 @@ fasta_sampler *fasta_sampler_alloc_vcf(const char *fa, const char *bcffilename,i
   fasta_sampler *fs = new fasta_sampler;
   fs->ws = NULL;
   fs->fai = NULL;
-  assert(((fs->fai =fai_load(fa)))!=NULL);
+  fs->fai = load_fasta_index(fa);
   fs->BedReferenceEntries = NULL;
   fs->BedReferenceCount = 0;
   int ploidy = 5;
@@ -493,7 +509,7 @@ fasta_sampler *fasta_sampler_alloc_vcf_LD(const char *fa, const char *bcffilenam
   fasta_sampler *fs = new fasta_sampler;
   fs->ws = NULL;
   fs->fai = NULL;
-  assert(((fs->fai =fai_load(fa)))!=NULL);
+  fs->fai = load_fasta_index(fa);
   fs->BedReferenceEntries = NULL;
   fs->BedReferenceCount = 0;
   int ploidy = 5;
@@ -655,13 +671,17 @@ void dump_internal(fasta_sampler *fs,const char* filename){
   const char* mode = "wu";
 
   bgzf_fp[0] = bgzf_open(filename,mode);
+  if(bgzf_fp[0] == NULL){
+    fprintf(stderr,"\t-> Could not open output file '%s' for writing\n",filename);
+    exit(1);
+  }
   bgzf_mt(bgzf_fp[0],mt_cores,bgzf_buf);
   
   for(int i=0;i<fs->nref;i++){
     ksprintf(fa_s[0],">%s\n%s\n",fs->seqs_names[i],fs->seqs[i]);
   }
   
-  assert(bgzf_write(bgzf_fp[0],fa_s[0]->s,fa_s[0]->l)!=0);
+  write_bgzf_or_die(bgzf_fp[0],fa_s[0]->s,fa_s[0]->l);
 
   free(fa_s[0]->s);
   free(fa_s[0]);

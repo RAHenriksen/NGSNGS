@@ -116,8 +116,11 @@ int main(int argc,char **argv){
         }
 
         if(mypars->QualProfile1 != NULL){
-          gzFile gz = Z_NULL;
-          assert(((gz = gzopen(mypars->QualProfile1,"rb")))!=Z_NULL && "Check the structure of the provided nucleotide quality profile, see README on https://github.com/RAHenriksen/NGSNGS");
+          gzFile gz = gzopen(mypars->QualProfile1,"rb");
+          if(gz == Z_NULL){
+            fprintf(stderr,"\t-> Could not open the nucleotide quality profile (-q1) '%s'. Check the structure of the provided nucleotide quality profile, see README on https://github.com/RAHenriksen/NGSNGS\n",mypars->QualProfile1);
+            exit(1);
+          }
           gzclose(gz);
         }
       }
@@ -126,8 +129,11 @@ int main(int argc,char **argv){
           ErrMsg(11.0);
         }
         else if (mypars->QualProfile1 != NULL){
-          gzFile gz = Z_NULL;
-          assert(((gz = gzopen(mypars->QualProfile1,"rb")))!=Z_NULL && "Check the structure of the provided nucleotide quality profile, see README on https://github.com/RAHenriksen/NGSNGS");
+          gzFile gz = gzopen(mypars->QualProfile1,"rb");
+          if(gz == Z_NULL){
+            fprintf(stderr,"\t-> Could not open the nucleotide quality profile (-q1) '%s'. Check the structure of the provided nucleotide quality profile, see README on https://github.com/RAHenriksen/NGSNGS\n",mypars->QualProfile1);
+            exit(1);
+          }
           char buf[LENS];
           while(gzgets(gz,buf,LENS))
             nlines++;
@@ -149,6 +155,10 @@ int main(int argc,char **argv){
     }
     else if (mypars->LengthFile != NULL){
       FILE *fp = fopen(mypars->LengthFile, "r");
+      if(fp == NULL){
+        fprintf(stderr,"\t-> Could not open the fragment length file (-lf) '%s'\n",mypars->LengthFile);
+        exit(1);
+      }
       int Len_prev; int Len_cur;
       float CummFreq_cur, CummFreq_prev;
 
@@ -177,6 +187,10 @@ int main(int argc,char **argv){
         int Len_cur_tmp;float CummFreq_cur_tmp;
         if(mypars->FixedQual > 0 && mypars->CycleLength == 0){
           FILE *fp_tmp = fopen(mypars->LengthFile, "r");
+          if(fp_tmp == NULL){
+            fprintf(stderr,"\t-> Could not open the fragment length file (-lf) '%s'\n",mypars->LengthFile);
+            exit(1);
+          }
           while (fscanf(fp_tmp, "%d %f", &Len_cur_tmp, &CummFreq_cur_tmp) == 2){continue;}
           fclose(fp_tmp);
           readcycle = (int) Len_cur_tmp;
@@ -237,10 +251,7 @@ int main(int argc,char **argv){
     }
 
     // read in reference genome to calculate the number of reads or coverage depending on genome length
-    faidx_t *seq_ref = NULL;
-    seq_ref  = fai_load(mypars->Reference);
-    
-    assert(seq_ref!=NULL);
+    faidx_t *seq_ref = load_fasta_index(mypars->Reference);
     
     int chr_total = faidx_nseq(seq_ref);
 

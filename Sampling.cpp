@@ -674,7 +674,7 @@ void* Sampling_threads(void *arg) {
             // write the simulated sequencing reads to sam format
             pthread_mutex_lock(&write_mutex);
             for (int k = 0; k < struct_obj->LengthData; k++){
-              assert(sam_write1(struct_obj->SAMout,struct_obj->SAMHeader,struct_obj->list_of_reads[k]) >=0 );
+              write_sam_or_die(struct_obj->SAMout,struct_obj->SAMHeader,struct_obj->list_of_reads[k]);
             }
             pthread_mutex_unlock(&write_mutex);
             struct_obj->LengthData = 0;
@@ -690,7 +690,7 @@ void* Sampling_threads(void *arg) {
         if (struct_obj->bgzf_fp[2]){
           if (indel->l > 0){
             pthread_mutex_lock(&write_mutex);
-            assert(bgzf_write(struct_obj->bgzf_fp[2],indel->s,indel->l)!=0);
+            write_bgzf_or_die(struct_obj->bgzf_fp[2],indel->s,indel->l);
             pthread_mutex_unlock(&write_mutex);
             indel->l = 0;
           }
@@ -701,9 +701,9 @@ void* Sampling_threads(void *arg) {
       if (struct_obj->bgzf_fp[0]){
         if (fqs[0]->l > BufferLength){
           pthread_mutex_lock(&write_mutex);
-          assert(bgzf_write(struct_obj->bgzf_fp[0],fqs[0]->s,fqs[0]->l)!=0);
+          write_bgzf_or_die(struct_obj->bgzf_fp[0],fqs[0]->s,fqs[0]->l);
           if (PE==struct_obj->SeqType){
-            assert(bgzf_write(struct_obj->bgzf_fp[1],fqs[1]->s,fqs[1]->l)!=0);
+            write_bgzf_or_die(struct_obj->bgzf_fp[1],fqs[1]->s,fqs[1]->l);
           }
           pthread_mutex_unlock(&write_mutex);
           fqs[0]->l = fqs[1]->l = 0;
@@ -736,9 +736,9 @@ void* Sampling_threads(void *arg) {
   if (struct_obj->bgzf_fp[0]){
     if (fqs[0]->l > 0){
       pthread_mutex_lock(&write_mutex);
-      assert(bgzf_write(struct_obj->bgzf_fp[0],fqs[0]->s,fqs[0]->l)!=0);
+      write_bgzf_or_die(struct_obj->bgzf_fp[0],fqs[0]->s,fqs[0]->l);
       if (PE==struct_obj->SeqType){
-        assert(bgzf_write(struct_obj->bgzf_fp[1],fqs[1]->s,fqs[1]->l)!=0);
+        write_bgzf_or_die(struct_obj->bgzf_fp[1],fqs[1]->s,fqs[1]->l);
       }
       pthread_mutex_unlock(&write_mutex);
 	    fqs[0]->l = fqs[1]->l = 0;
@@ -748,7 +748,7 @@ void* Sampling_threads(void *arg) {
   if (struct_obj->bgzf_fp[2]){
     if (indel->l > 0){
       pthread_mutex_lock(&write_mutex);
-      assert(bgzf_write(struct_obj->bgzf_fp[0],indel->s,indel->l)!=0);
+      write_bgzf_or_die(struct_obj->bgzf_fp[0],indel->s,indel->l);
       pthread_mutex_unlock(&write_mutex);
 	    indel->l = 0;
     } 
