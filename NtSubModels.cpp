@@ -468,8 +468,8 @@ std::map<int, mydataD> load_mismatch(const char* fname,int &printlength){
   BGZF *bgfp = NULL;
 
   if(((bgfp = bgzf_open(infile, "r")))== NULL){
-    fprintf(stderr,"Could not open input BAM file: %s\n",infile);
-    exit(0);
+    fprintf(stderr,"Could not open mismatch (.bdamage) file: %s\n",infile);
+    exit(1);
   }
 
   std::map<int,mydataD> retmap; //map to store nt count data
