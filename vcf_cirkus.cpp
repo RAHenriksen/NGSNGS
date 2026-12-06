@@ -1,4 +1,7 @@
 #include <map>
+#include <vector>
+#include <string>
+#include <algorithm>
 #include <htslib/vcf.h>
 #include "fasta_sampler.h"
 #include "vcf_cirkus.h"
@@ -6,6 +9,7 @@
 #include <cstdlib>
 
 #define INITIAL_BED_CAPACITY 100
+#define MAX_PLOIDY 5 // the size of the copy table in fasta_sampler.pldmap
 
 vcf_reader *vcf_reader_open(const char *filename,int id,const char *name){
   vcf_reader *vr = new vcf_reader;
@@ -135,349 +139,79 @@ int *fabcflookup(bcf_hdr_t *bcf_hdr,char2int &fai2idx,int &maxIndex){
   event is then updated by incrementing reference bp for indel. 
 */
 
-void add_indels_simple(fasta_sampler *fs,bcfmap &mybcfmap,bcf_hdr_t *hdr,int ploidy){
-  /*
-    add_indels_simple - Inserts simple indels (insertions and deletions) into a set of sequences based on BCF data.
+// one VCF record for the chosen sample: what each copy of the chromosome gets at pos
+typedef struct{
+  long pos;                       // 0-based
+  char *ref;
+  char *alt[MAX_PLOIDY];          // the allele of copy k; NULL = the reference (nothing to do)
+}vcf_variant;
 
-    Simple Insertions
-    #CHROM	POS	ID	REF	ALT
-    MT	10	.	T	TGTCC
-
-    Simple deletions
-    #CHROM	POS	ID	REF	ALT
-    MT	10	.	TCTATC	T
-
-
-    @param fs: A pointer to the `fasta_sampler` structure, which contains the sequences of each chromosome present within the mapped indeces.
-    @param mybcfmap: A map that associates BCF data with fasta chromosomes.
-    @param hdr: A pointer to the BCF header, which provides context for the BCF data.
-    @param ploidy: The ploidy level of the organism.
-  */
-
-  int last[ploidy];     //the last processed position
-  int last_chrid = -1;  // last processed chromosome ID
-  int reset = 1;        //flag to reset when to process next chromosome
-  int maxsize = -1;     // 
-  int *fsoffsets = NULL;//ofsett into fasta_sampler structure
-
-  // Determine the maximum sequence length in the `fasta_sampler` structure
-  for(int i=0;i<fs->nref;i++)
-    if(fs->seqs_l[i]>maxsize)
-      maxsize= fs->seqs_l[i];
-
-  maxsize += 1000; // Increase the maximum size to accommodate indels
-
-  // Allocate memory for storing indels for each chromosome set (ploidy)
-  char **indels =new char*[ploidy];
-  for(int i=0;i<ploidy;i++)
-    indels[i] =(char*) calloc(maxsize,sizeof(char));
-
-  #if 0  
-  // Debugging code to print BCF map entries (currently disabled)
-  for(bcfmap::iterator it=mybcfmap.begin();0&&it!=mybcfmap.end();it++){
-    fprintf(stderr,"%d %d\n",it->first.rid,it->first.pos);
-  }
-  #endif
-
-  // iterate over each mapped bcf chromosome, position and genotype to process indels
-  for(bcfmap::iterator it=mybcfmap.begin();it!=mybcfmap.end();it++){
-    #if 0
-    for(int i=0;0&&i<ploidy;i++)
-      fprintf(stderr,"[%s] gt[%d]: %d\n",__FUNCTION__,i,it->first.gt[i]);
-    #endif
-    
-    // check if processing new chromosome
-    if(it->first.rid!=last_chrid){
-      last_chrid = it->first.rid;
-      reset = 1;
-    }
-    
-    if(reset){
-      // process previous chromosome from final position
-      if(fsoffsets!=NULL){
-        for(int i=0;i<ploidy;i++){
-          // Append sequence data after the last processed position
-          strcat(indels[i],fs->seqs[fsoffsets[i]]+last[i]);
-          fs->seqs_l[fsoffsets[i]] = strlen(indels[i]);
-          free(fs->seqs[i]);
-          fs->seqs[i] = indels[i]; // replace fasta reference sequence with updated indel sequence
-        }
-      }
-
-      // Find the sequence offsets for the new chromosome
-      ploidymap::iterator it = fs->pldmap.find(last_chrid);
-      assert(it!=fs->pldmap.end());
-      fsoffsets = it->second;
-      for(int i=0;i<ploidy;i++)
-        last[i] = 0; // Reset the last processed position
-        
-      reset = 0;
-    }
-    #if 0
-    //Debugging code to print the last processed positions 
-    for(int i=0;i<ploidy;i++)
-      fprintf(stderr,"last[%d]: %d\n",i,last[i]);
-    #endif
-    
-    bcf1_t *brec = it->second; // Retrieve the BCF record for the current position
-    bcf_unpack(brec, BCF_UN_ALL); // extract all information stored within bcf structure
-
-    //loop over each chromosome and extract allele information (determined by ploidy)
-    for(int i=0;i<ploidy;i++) {
-      // Update reference sequences with the modified indels
-      if(last[i]>it->first.pos){
-        last[i] = it->first.pos;
-      }
-
-      int nitems2copy = brec->pos-last[i]+1; //number of bases to copy
-      assert(strlen(indels[i])+brec->pos-last[i]< (size_t)maxsize ); // ensure enough buffer for indels
-      strncat(indels[i],fs->seqs[fsoffsets[i]]+last[i],nitems2copy); // append contigous block sequence
-      
-      // retrieve genotype information for both reference and alternative allele
-      char *allele = NULL;
-      allele = it->second->d.allele[it->first.gt[i]];
-      assert(allele!=NULL);
-      
-      int ref_length = strlen(it->second->d.allele[0]);
-      int alt_length = strlen(it->second->d.allele[it->first.gt[i]]);
-      int allele_length_diff = strlen(allele)-ref_length;
-
-      #if 0
-      // Debugging code to print indel information (currently disabled)
-      int isdel = 0;
-      int isins = 0;
-      fprintf(stderr,"Position: %lld ref %s alt %s and length of ref %zu and alt: %zu\n",it->first.pos,it->second->d.allele[0],allele,strlen(it->second->d.allele[0]),strlen(allele));
-      if(it->first.gt[i]>0 && (strlen(it->second->d.allele[0]) > strlen(allele))){
-        isdel = strlen(it->second->d.allele[0])-strlen(allele);
-        fprintf(stderr,"Deletion of length: %d \n",isdel);
-      }
-      else if(it->first.gt[i]>0 && (strlen(it->second->d.allele[0]) < strlen(allele))){
-        isins = strlen(allele)-strlen(it->second->d.allele[0]);
-        fprintf(stderr,"Insertion of length: %d \n",isdel);
-      }
-      #endif
-
-      if(allele_length_diff<0){
-        // If deletion, skip the number of bases
-        last[i] = brec->pos+abs(allele_length_diff)+1;
-      }
-      else if(allele_length_diff>0){
-        // If insertion, append number of bases 
-        assert(strlen(indels[i])+strlen(allele)<strlen(indels[i])+maxsize);
-        strncat(indels[i],allele+1,strlen(allele));
-        last[i] = brec->pos+1;
-      }
-      else{
-        // no indels move on to next position
-        last[i] = brec->pos+1;
-      }
-    }
-    bcf_destroy(brec);
-    delete [] it->first.gt;
-  }
-  
-  if(fsoffsets!=NULL){
-    // Finalize the sequences for the last processed chromosome
-    for(int i=0;i<ploidy;i++){
-      
-      strcat(indels[i],fs->seqs[fsoffsets[i]]+last[i]);
-      fs->seqs_l[fsoffsets[i]] = strlen(indels[i]);
-      free(fs->seqs[i]);
-      fs->seqs[i] = indels[i];
-    }
-  }
-  delete[] indels;
+static bool variant_before(const vcf_variant &a,const vcf_variant &b){
+  return a.pos < b.pos;
 }
 
-void add_ins_complex(fasta_sampler *fs,bcfmap &mybcfmap,bcf_hdr_t *hdr,int ploidy){
-  /*
-    add_ins_complex - Inserts complex indels (insertions and deletions) into a set of sequences based on BCF data.
+// Builds every copy of chromosome chr_idx from the unchanged reference: for each variant in
+// position order, the reference bases up to it are copied, then the allele instead of REF.
+// A variant that starts inside one already applied on that copy is skipped with a warning.
+static void apply_variants(fasta_sampler *fs,int chr_idx,int ploidy,std::vector<vcf_variant> &vars){
+  std::stable_sort(vars.begin(),vars.end(),variant_before);
+  const char *ref = fs->seqs[chr_idx];
+  long ref_l = fs->seqs_l[chr_idx];
+  int *copies = fs->pldmap[chr_idx];
+  char *newseq[MAX_PLOIDY];
 
-    Multiple insertions of different lengths - useful for STR analysis (artificial examples below not empirically obtained)
-    #CHROM	POS	ID	REF	ALT
-    MT	1	.	GAT	GATGAT,GATGATGAT,GATGATGATGAT
-
-    or both insertions and deletions of different lengths
-    MT	1	.	GATGAT	G,GAT,GATGATGAT
-
-    @param fs: A pointer to the `fasta_sampler` structure, which contains the sequences of each chromosome present within the mapped indeces.
-    @param mybcfmap: A map that associates BCF data with fasta chromosomes.
-    @param hdr: A pointer to the BCF header, which provides context for the BCF data.
-    @param ploidy: The ploidy level of the organism.
-  */
-
-  int last[ploidy]; // the last processed position
-  int last_chrid = -1; // last processed chromosome ID
-  int reset = 1;
-  int maxsize = -1; //flag to reset when to process next chromosome
-  int *fsoffsets = NULL; //ofsett into fasta_sampler structure
-  
-  // Determine the maximum sequence length in the `fasta_sampler` structure
-  for(int i=0;i<fs->nref;i++)
-    if(fs->seqs_l[i]>maxsize)
-      maxsize= fs->seqs_l[i];
-
-  maxsize += 1000; // Increase the maximum size to accommodate indels
-  
-  // Allocate memory for storing indels for each chromosome set (ploidy)
-  char **indels =new char*[ploidy];
-  for(int i=0;i<ploidy;i++)
-    indels[i] =(char*) calloc(maxsize,sizeof(char));
-
-  // iterate over each mapped bcf chromosome, position and genotype to process indels
-  for(bcfmap::iterator it=mybcfmap.begin();it!=mybcfmap.end();it++){
-
-    // check if processing new chromosome
-    if(it->first.rid!=last_chrid){
-      last_chrid = it->first.rid;
-      reset = 1;
+  for(int k=0;k<ploidy;k++){
+    std::string seq;
+    seq.reserve(ref_l);
+    long last = 0; // next reference position not yet copied
+    for(size_t v=0;v<vars.size();v++){
+      const char *allele = vars[v].alt[k];
+      if(allele==NULL)
+        continue;
+      long pos = vars[v].pos;
+      long len = strlen(vars[v].ref);
+      if(pos < last){
+        fprintf(stderr,"\t-> Variant at %s:%ld overlaps an earlier variant on allele %d, will skip\n",fs->seqs_names[chr_idx],pos+1,k);
+        continue;
+      }
+      if(pos + len > ref_l){
+        fprintf(stderr,"\t-> Variant at %s:%ld extends past the end of the chromosome, will skip\n",fs->seqs_names[chr_idx],pos+1);
+        continue;
+      }
+      seq.append(ref+last,pos-last);
+      seq.append(allele);
+      last = pos + len;
     }
-
-    if(reset){
-      // process previous chromosome from final position
-      if(fsoffsets!=NULL){
-        for(int i=0;i<ploidy;i++){
-          // Update reference sequences with the modified indels
-          strcat(indels[i],fs->seqs[fsoffsets[i]]+last[i]);
-          fs->seqs_l[fsoffsets[i]] = strlen(indels[i]);
-          free(fs->seqs[i]);
-          fs->seqs[i] = indels[i];
-        }
-      }
-
-      ploidymap::iterator it = fs->pldmap.find(last_chrid);
-      assert(it!=fs->pldmap.end());
-      fsoffsets = it->second;
-      for(int i=0;i<ploidy;i++){
-	      last[i] = 0;
-      }
-      
-      reset = 0;
-    }
-
-    bcf1_t *brec = it->second; // Retrieve the BCF record for the current position
-    bcf_unpack(brec, BCF_UN_ALL); // extract all information stored within bcf structure
-
-    //loop over each chromosome and extract allele information (determined by ploidy)
-    for(int i=0;i<ploidy;i++) {
-      //first copy contigous block from last operator
-      if(last[i]>it->first.pos){
-        last[i] = it->first.pos;
-      }
-
-      // retrieve genotype information for both reference and alternative allele   
-      char *allele = NULL;
-      allele = it->second->d.allele[it->first.gt[i]];
-      assert(allele!=NULL);
-
-      int ref_length = strlen(it->second->d.allele[0]);
-      int alt_length = strlen(it->second->d.allele[it->first.gt[i]]);    
-      int allele_length_diff = strlen(allele)-ref_length;
-
-      int pos = brec->pos;
-      
-      int GT_indiv = it->first.gt[i];
-      int nitems2copy;
-      if(GT_indiv == 0){  
-        // If the genotype matches the reference, include the position itself
-        nitems2copy = pos - last[i] + 1;
-      }
-      else{
-        // For alternate alleles, do not include the position itself as we alter the sequence directly and overwrite this position
-        nitems2copy =  pos - last[i];
-      }
-
-      // Copy the contiguous sequence block before the indel
-      if (strlen(indels[i]) + nitems2copy < (size_t)maxsize) {
-        strncat(indels[i], fs->seqs[fsoffsets[i]] + last[i], nitems2copy);
-      }
-
-      if(allele_length_diff < 0){
-        // If deletion, skip the number of bases
-        last[i] = pos+abs(allele_length_diff);
-      }
-      else if(allele_length_diff > 0){
-        // If insertion, append number of bases 
-        if (it->first.gt[i] > 0){
-          if (strlen(indels[i]) + alt_length < maxsize) {
-            strncat(indels[i], allele, alt_length);
-          }
-          last[i] = pos + ref_length; // Update the last position to skip over the ref allele
-        }
-        else{
-          // no indels move on to next position
-          last[i] = pos + 1;
-        }
-      }
-      else {
-        // no indels move on to next position (SNP's)
-        last[i] = pos + 1;
-      }
-    }
-    bcf_destroy(brec);
-    delete [] it->first.gt;
+    seq.append(ref+last,ref_l-last);
+    newseq[k] = strdup(seq.c_str());
   }
-  if(fsoffsets!=NULL){
-    // Finalize the sequences for the last processed chromosome
-    for(int i=0;i<ploidy;i++){
-      
-      strcat(indels[i],fs->seqs[fsoffsets[i]]+last[i]);
-      fs->seqs_l[fsoffsets[i]] = strlen(indels[i]);
-      free(fs->seqs[i]);
-      fs->seqs[i] = indels[i];
-    }
-  }
-  delete[] indels;
-}
 
-//fasta sampler struct, index for chromosomenaem, position, the alleles, the genotypes and the ploidy. 
-void add_snp(fasta_sampler *fs, int fs_chr_idx,int pos,char **alleles, int32_t *gts, int ploidy,const char* sample_name){
-  /*
-    add_snp - Adds single nucleotide polymorphisms (SNPs) to sequences based on genotype information.
-      
-    @param fs: A pointer to the `fasta_sampler` structure containing the chromosome sequences.
-    @param fs_chr_idx: The index of the chromosome in the `fasta_sampler` structure.
-    @param pos: The position in the sequence where the SNP will be incorporated.
-    @param alleles: An array of allele strings where alleles[0] is the reference allele and other indices are alternate alleles.
-    @param gts: An array of genotypes where each value represents an allele index.
-    @param ploidy: The number of chromosome sets, indicating how many genotypes there are.
-  */
-
-  char buf[1024]; // Buffer for creating sequence names with suffixes
-
-  // Iterate over each genotype to add the SNP
-  for(int i=0;i<ploidy;i++){
-    if(i==0){
-      // For haploid organism, update the SNP directly
-      fs->seqs[fs_chr_idx][pos] = alleles[bcf_gt_allele(gts[i])][0];
-    }
-    else{
-      // create internal copies of the allele and alter that creating another entry in the fasta_sampler structure representing the reference contig with alternative genotypes
-      snprintf(buf,1024,"%s_%s_allele_%d",fs->seqs_names[fs_chr_idx],sample_name,i);
-      char2int::iterator it = fs->char2idx.find(buf);
-      assert(it!=fs->char2idx.end());
-
-      // Update the nucleotide in the sequence at the position
-      fs->seqs[it->second][pos] = alleles[bcf_gt_allele(gts[i])][0];
-      
-    }
+  // replace the copies only now, as they were all built from ref (which is copy 0)
+  for(int k=0;k<ploidy;k++){
+    free(fs->seqs[copies[k]]);
+    fs->seqs[copies[k]] = newseq[k];
+    fs->seqs_l[copies[k]] = strlen(newseq[k]);
   }
 }
 
-//if minus one then ref and alt fields are used, if nonnegative then it is used as offset to which genotype to use from the GT fields
 int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int id,const char* Name){
   /*
-    add_vcf_variants - Processes VCF (Variant Call Format) file to add SNPs, insertions, and deletions to the input reference contig sequence creating internal copies to accomodate the alternatives.
-  
+    add_vcf_variants - Adds the variants of one sample from a VCF/BCF file to the reference: every chromosome
+    with variants gets one copy per allele (ploidy), and in copy k each variant's REF is replaced by the
+    allele of the k-th genotype entry. This covers SNPs, MNPs, insertions, deletions and complex variants.
+
     @param fs: A pointer to the `fasta_sampler` structure containing the chromosome sequences.
     @param bcffilename: The path to the VCF file containing variant information.
     @param id: The index of the sample in the VCF file. If negative, the sample will be identified by name.
     @param Name: The name of the sample to be used if `id` is negative.
-    
+
     #CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	HG00096	HG00097	HG00099
 
     -id  | --indiv 0 = HG00096
     -name  | --headername HG00099 = id 2
+
+    A genotype entry that is missing (.) or absent (a haploid call in a diploid file) leaves that copy as
+    the reference. Symbolic alleles (<DEL>, *) are skipped.
   */
 
   if(bcffilename==NULL)
@@ -488,21 +222,18 @@ int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int id,const char
 
   // Open VCF file, read the header and pick the sample
   vcf_reader *vr = vcf_reader_open(bcffilename,id,Name);
-  bcf_hdr_t *bcf_head = vr->hdr;
   const char *sample_name = vr->sample_name;
 
   int max_l; //maximum index of matched chromosomes - as of 27-08-2024 it remains unused but has during testing been useful.
-  int *bcf_idx_2_fasta_idx = fabcflookup(bcf_head,fs->char2idx,max_l);
-  int inferred_ploidy = vr->ploidy;
+  int *bcf_idx_2_fasta_idx = fabcflookup(vr->hdr,fs->char2idx,max_l);
 
-  bcfmap simple_indels; // To store simple indels extracted with function void add_indels_simple(fasta_sampler *fs,bcfmap &mybcfmap,bcf_hdr_t *hdr,int ploidy);
-  bcfmap complex_insertions; // To store complex indels extracted with function void add_ins_complex(fasta_sampler *fs,bcfmap &mybcfmap,bcf_hdr_t *hdr,int ploidy);
+  std::map<int,std::vector<vcf_variant> > variants; // per chromosome (index in fs)
+  std::map<int,int> chr_ploidy;
 
-  // read the variants and information present within vcf file
+  // read the variants of the sample
   while(vcf_reader_next(vr)){
     bcf1_t *brec = vr->rec;
-    int32_t *mygt = vr->gt;
-    inferred_ploidy = vr->ploidy;
+    int ploidy = vr->ploidy;
     int fai_chr = bcf_idx_2_fasta_idx[brec->rid];
 
     if (fai_chr == -1) {
@@ -510,105 +241,73 @@ int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int id,const char
       vcf_reader_close(vr);
       exit(1);
     }
+    if(ploidy > MAX_PLOIDY){
+      fprintf(stderr, "Error: Ploidy %d at %s:%ld is above the maximum of %d\n",ploidy,bcf_hdr_id2name(vr->hdr,brec->rid),(long)brec->pos+1,MAX_PLOIDY);
+      exit(1);
+    }
 
     //check if internal copy of chromosomes with alternative alleles exists otherwise extend the fasta_sampler structure them
-    extend_fasta_sampler(fs,fai_chr,inferred_ploidy,sample_name);
+    extend_fasta_sampler(fs,fai_chr,ploidy,sample_name);
+    if(ploidy > chr_ploidy[fai_chr])
+      chr_ploidy[fai_chr] = ploidy;
 
-    bcfkey key;
-    key.gt = new int[inferred_ploidy];
-    for(int i=0;i<inferred_ploidy;i++){
-      int issnp = 0;
-      int isindel  = 0;
-      key.gt[i] = bcf_gt_allele(mygt[i]);
-
-      int ref_length = strlen(brec->d.allele[0]);
-      int alt_length = strlen(brec->d.allele[bcf_gt_allele(mygt[i])]);
-      //fprintf(stderr,"GT %d | %d \t Ref %s \t Len %d \t ALT %s \t Len %d \n",key.gt[0],key.gt[1],brec->d.allele[0],ref_length,brec->d.allele[bcf_gt_allele(mygt[i])],alt_length);
-      
-      if(ref_length == 1 && alt_length == 1){
-        //snp
-        issnp = 1;
-        add_snp(fs,fai_chr,brec->pos,brec->d.allele,mygt,inferred_ploidy,sample_name);
+    vcf_variant var;
+    var.pos = brec->pos;
+    var.ref = strdup(brec->d.allele[0]);
+    int any = 0;
+    for(int k=0;k<MAX_PLOIDY;k++){
+      var.alt[k] = NULL;
+      if(k >= ploidy || vr->gt[k]==bcf_int32_vector_end || bcf_gt_is_missing(vr->gt[k]))
+        continue;
+      int a = bcf_gt_allele(vr->gt[k]);
+      if(a==0)
+        continue;
+      if(a >= brec->n_allele){
+        fprintf(stderr,"\t-> Genotype allele %d at %s:%ld is not in ALT, will skip\n",a,bcf_hdr_id2name(vr->hdr,brec->rid),(long)brec->pos+1);
+        continue;
       }
-      else if(ref_length > alt_length){
-        //deletion
-        if(alt_length == 1){
-          // simple deletion -> MT	10	.	TCTATC	T
-          //fprintf(stderr,"Simple deletion with ref length %d \t alt length %d\n",ref_length,alt_length);
-          isindel = 1;
-          key.rid=fai_chr;
-          key.pos= (int) brec->pos;
-          bcf1_t *simpl_del_dup= bcf_dup(brec);
-          simple_indels[key] =simpl_del_dup;
-        }
-      } 
-      else if(alt_length > ref_length){
-        if(ref_length == 1){
-          // simple insertions ->  MT	10	.	T	TGTCC
-          //fprintf(stderr,"Simple insertion with ref length %d \t alt length %d\n",ref_length,alt_length);
-          isindel = 1;
-          key.rid=fai_chr;
-          key.pos= (int) brec->pos;
-          bcf1_t *simpl_ins_dup= bcf_dup(brec);
-          simple_indels[key] =simpl_ins_dup;
-        }
-        else if(ref_length > 1){
-          // complex insertions -> MT	1	.	GAT	GATGAT,GATGATGAT,GATGATGATGAT
-
-          //fprintf(stderr,"Complex insertion with ref length %d \t alt length %d\n",ref_length,alt_length);
-          isindel = 1;
-          key.rid=fai_chr;
-          key.pos= (int) brec->pos;
-          bcf1_t *complex_ins_dup= bcf_dup(brec);
-          complex_insertions[key] = complex_ins_dup;
-        }
+      const char *allele = brec->d.allele[a];
+      if(allele[0]=='<' || allele[0]=='*'){
+        fprintf(stderr,"\t-> Symbolic allele %s at %s:%ld is not supported, will skip\n",allele,bcf_hdr_id2name(vr->hdr,brec->rid),(long)brec->pos+1);
+        continue;
       }
+      var.alt[k] = strdup(allele);
+      any = 1;
+    }
+    if(any)
+      variants[fai_chr].push_back(var);
+    else
+      free(var.ref);
+  }
+  fprintf(stderr,"\t-> Done reading the provided variants from the -vcf\n");
+
+  // build the copies of each chromosome with variants
+  for(std::map<int,std::vector<vcf_variant> >::iterator it=variants.begin();it!=variants.end();it++){
+    apply_variants(fs,it->first,chr_ploidy[it->first],it->second);
+    for(size_t v=0;v<it->second.size();v++){
+      free(it->second[v].ref);
+      for(int k=0;k<MAX_PLOIDY;k++)
+        free(it->second[v].alt[k]);
     }
   }
 
-  inferred_ploidy = vr->ploidy;
-  fprintf(stderr,"\t-> Done adding the provided variants from the -vcf\n");
-  if(simple_indels.size()>0){
-    // add the simple indels
-    //fprintf(stderr,"\t-> Found some indels, these will now be added to internal datastructures\n");
-    add_indels_simple(fs,simple_indels,bcf_head,inferred_ploidy);
-  }
-  if(complex_insertions.size()>0){
-    // add the complex insertions
-    //fprintf(stderr,"\t-> Found some indels, these will now be added to internal datastructures\n");
-    add_ins_complex(fs,complex_insertions,bcf_head,inferred_ploidy);
-  }
-
-  
-  /*
-  rename chromosomes
-  int new_length = snprintf(NULL, 0, "%sallele%d:%d-%d", fs->BedReferenceEntries[i].chromosome, j+1, fs->BedReferenceEntries[i].start, fs->BedReferenceEntries[i].end);
-  fs->seqs_names[nref_entry] = (char*) realloc(fs->seqs_names[nref_entry], (new_length + 1) * sizeof(char));
-  fs->char2idx[fs->seqs_names[nref_entry]] = nref_entry;
-
-  snprintf(fs->seqs_names[nref_entry], new_length + 1, "%sallele%d:%d-%d", fs->BedReferenceEntries[i].chromosome, j+1, fs->BedReferenceEntries[i].start, fs->BedReferenceEntries[i].end);   
-  nref_entry++;
-  */
-  
-  // Update sequence names with sample information
+  // Update sequence names with sample information: <chr>_<sample>_allele_0
   for(int i = 0; i < OrigFastaEntry;i++){
-    char chr_reg_tmp[128];
-    snprintf(chr_reg_tmp,sizeof(chr_reg_tmp),"%s",fs->seqs_names[i]);      
-
     int new_length = snprintf(NULL, 0, "%s_%s_allele_0",fs->seqs_names[i],sample_name);
-    //fprintf(stderr,"number of ref %d \t ref name %s_%s_allele_%d \t pos %s\n",i,fs->seqs_names[j],sample_name,j,position);
-    fs->seqs_names[i] = (char*) realloc(fs->seqs_names[i], (new_length + 1) * sizeof(char));
-    fs->char2idx[fs->seqs_names[i]] = i;
-    snprintf(fs->seqs_names[i], new_length + 1, "%s_%s_allele_0",chr_reg_tmp,sample_name);
+    char *new_name = (char*) malloc(new_length + 1);
+    snprintf(new_name, new_length + 1, "%s_%s_allele_0",fs->seqs_names[i],sample_name);
+    // the old name is the key in char2idx, so remove it before freeing it
+    fs->char2idx.erase(fs->seqs_names[i]);
+    free(fs->seqs_names[i]);
+    fs->seqs_names[i] = new_name;
+    fs->char2idx[new_name] = i;
   }
-  
+
   delete[] bcf_idx_2_fasta_idx;
   fasta_sampler_setprobs(fs);
   vcf_reader_close(vr); // sample_name points into the header, so close only now
   return 0;
 }
-
-
 
 fasta_sampler *fasta_sampler_alloc_vcf(const char *fa, const char *bcffilename,int id,const char* Name,size_t flanking){
    /*
