@@ -10,6 +10,7 @@ NGSNGS is a new program, therefore we are very interested in feedback to solve p
 
 # Table of Contents
 [Installation](#installation--requirements)
+- [Running the tests](#Running-the-tests)
 
 [Additions, Improvements, Alterations](#additions-improvements-alterations)
 
@@ -18,6 +19,8 @@ NGSNGS is a new program, therefore we are very interested in feedback to solve p
 - [NGSNGS - amplicon alteration](#AMPLICON)
 
 [Tutorial](#QUICK-TUTORIAL)
+
+[Example data](#Example-data)
 
 [Input file structure](#Input-file-structure)
 - [Nucleotide quality scores](#Nucleotide-quality-scores)
@@ -53,12 +56,21 @@ git clone https://github.com/RAHenriksen/NGSNGS.git
 cd NGSNGS; make
 ```
 
-### Install the Amplicon simulation tool
-```
-make amplicon HTSSRC=../htslib
-```
+### What make builds
+`make` builds three things:
+* `ngsngs`, the simulator
+* `amplicon`, the amplicon simulation tool, see [NGSNGS - amplicon alteration](#AMPLICON)
+* the helper tools in `misc/` (e.g. `misc/QualConvert` to convert quality profiles)
+
+To build only one of them, use `make ngsngs`, `make amplicon` or `make misc` (with `HTSSRC=../htslib` when using a local HTSlib). `make clean` removes everything that was built.
 
 **NOTE:** Newer version of htslib which includes bam_set1 is required
+
+### Running the tests
+```
+make test
+```
+runs the test scripts in `test/` (`samtools` and `md5sum` must be installed). Everything the tests write goes to `test/out/`. `make cleantest` removes `test/out/` and the index files the tests create next to the references in `data/reference/`.
 
 ## ADDITIONS, IMPROVEMENTS, ALTERATIONS
 The following features has been added since its publication in January 2023. See helppage for usage [Help page](#GENERAL)
@@ -86,15 +98,15 @@ Usage
 ./ngsngs [options] -i <input_reference.fa> -r/-c <Number of reads or depth of coverage> -l/-lf/-ld <fixed length, length file or length distribution> -seq <SE/PE> -f <output format> -o <output name prefix>
 
 Example 
-./ngsngs -i Test_Examples/Mycobacterium_leprae.fa.gz -r 100000 -t 2 -s 1 -lf Test_Examples/Size_dist_sampling.txt -seq SE -m Illumina,0.024,0.36,0.68,0.0097 -q1 Test_Examples/AccFreqL150R1.txt -f bam -o MycoBactBamSEOut
+./ngsngs -i data/reference/mycobacterium_leprae.fa.gz -r 100000 -t 2 -s 1 -lf data/length/size_dist.txt.gz -seq SE -m Illumina,0.024,0.36,0.68,0.0097 -q1 data/quality/acc_freq_l150_r1.txt.gz -f bam -o MycoBactBamSEOut
 
-./ngsngs -i Test_Examples/Mycobacterium_leprae.fa.gz -c 3 -t 2 -s 1 -l 100 -seq PE -ne -a1 AGATCGGAAGAGCACACGTCTGAACTCCAGTCACCGATTCGATCTCGTATGCCGTCTTCTGCTTG -a2 AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGTAGATCTCGGTGGTCGCCGTATCATTT -q1 Test_Examples/AccFreqL150R1.txt -q2 Test_Examples/AccFreqL150R2.txt -f fq -o MycoBactFqPEOut
+./ngsngs -i data/reference/mycobacterium_leprae.fa.gz -c 3 -t 2 -s 1 -l 100 -seq PE -ne -a1 AGATCGGAAGAGCACACGTCTGAACTCCAGTCACCGATTCGATCTCGTATGCCGTCTTCTGCTTG -a2 AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGTAGATCTCGGTGGTCGCCGTATCATTT -q1 data/quality/acc_freq_l150_r1.txt.gz -q2 data/quality/acc_freq_l150_r2.txt.gz -f fq -o MycoBactFqPEOut
 
-./ngsngs -i Test_Examples/Mycobacterium_leprae.fa.gz -r 100000 -t 1 -s 1 -ld Pois,78 -seq SE -mf Test_Examples/MisincorpFile.txt -f fa -o MycoBactFaSEOut
+./ngsngs -i data/reference/mycobacterium_leprae.fa.gz -r 100000 -t 1 -s 1 -ld Pois,78 -seq SE -mf data/damage/misincorporation.txt.gz -f fa -o MycoBactFaSEOut
 
-./ngsngs -i Test_Examples/hg19MSub.fa -r 1000 -t 1 -s 100 -l 150 -seq SE -ne -vcf Test_Examples/ChrMtSubDeletionDiploid.vcf -id 0 -q1 Test_Examples/AccFreqL150R1.txt -chr MT -DumpVCF DeltionInfo -f fq -o MtDeletionOut 
+./ngsngs -i data/reference/hg19_mt_sub.fa.gz -r 1000 -t 1 -s 100 -l 150 -seq SE -ne -vcf data/variants/mt_deletion_diploid.vcf.gz -id 0 -q1 data/quality/acc_freq_l150_r1.txt.gz -chr MT -DumpVCF DeltionInfo -f fq -o MtDeletionOut 
 
-./ngsngs -i Test_Examples/hg19MSub.fa -r 100 -t 1 -s 1 -l 100 -seq SE -qs 40 -f fq -o CircularSimulation -sim circ
+./ngsngs -i data/reference/hg19_mt_sub.fa.gz -r 100 -t 1 -s 1 -l 100 -seq SE -qs 40 -f fq -o CircularSimulation --circular
 
 -h   | --help: 			 Print help page.
 
@@ -281,10 +293,10 @@ Nucleotide Alterations:
 -mf  | --mismatch: 	 Nucleotide substitution frequency file.
 
 Example
-./amplicon --amplicon Test_Examples/Amplicon_in.fq -m Illumina,0.024,0.36,0.68,0.0097 --format fq.gz --output Amplicon_deamination
-./amplicon --amplicon Test_Examples/Amplicon_in.fq -indel 0.05,0.1,0.1,0.2 --output Amplicon_indel
-./amplicon --amplicon Test_Examples/Amplicon_in.fa --format fq -q Test_Examples/AccFreqL150R1.txt --output Amplicon_seqerr
-./amplicon --amplicon Test_Examples/Amplicon_in.bam -mf ../Test_Examples/MisincorpFile.txt --format fa.gz --output Amplicon_deamination
+./amplicon --amplicon data/amplicon/amplicon_in.fq.gz -m Illumina,0.024,0.36,0.68,0.0097 --format fq.gz --output Amplicon_deamination
+./amplicon --amplicon data/amplicon/amplicon_in.fq.gz -indel 0.05,0.1,0.1,0.2 --output Amplicon_indel
+./amplicon --amplicon data/amplicon/amplicon_in.fa.gz --format fq -q data/quality/acc_freq_l150_r1.txt.gz --output Amplicon_seqerr
+./amplicon --amplicon data/amplicon/amplicon_in.bam -mf data/damage/misincorporation.txt.gz --format fa.gz --output Amplicon_deamination
 
 ~~~~
 
@@ -292,29 +304,47 @@ Example
 Examples of which parameters to include depending on the desired simulations
 ### simulate 1000 reads (-r) from human hg19.fa (-i), generate compressed fq.gz (-f), single end (-seq), make program use one threads (-t)
 ~~~~bash
-./ngsngs -i hg19.fa -r 1000 -f fq.gz -l 100 -seq SE -t 1 -q1 Test_Examples/AccFreqL150R1.txt -o HgSim
+./ngsngs -i hg19.fa -r 1000 -f fq.gz -l 100 -seq SE -t 1 -q1 data/quality/acc_freq_l150_r1.txt.gz -o HgSim
 ~~~~
 ### simulate 1000 reads (-r) from human hg19.fa (-i), generate fq (-f), single end (-seq), with a fixed quality score (-qs) and lower fragment limit of 50 (-ll)
 ~~~~bash
-./ngsngs -i hg19.fa -r 1000 -f fq -lf Test_Examples/Size_dist_sampling.txt -ll 50 -seq SE -t 1 -qs 40 -o HgSim
+./ngsngs -i hg19.fa -r 1000 -f fq -lf data/length/size_dist.txt.gz -ll 50 -seq SE -t 1 -qs 40 -o HgSim
 ~~~~
 ### generate bam (-f), paired end (-seq), fragment length from a normal distribution mean:350,sd:20 (-ld) but fixed cycle length (-cl) with two independent quality profiles (-q1,-q2)
 ~~~~bash
-./ngsngs -i hg19.fa -r 1000 -f bam -ld norm,350,20 -cl 100 -seq PE -t 1 -q1 Test_Examples/AccFreqL150R1.txt -q2 Test_Examples/AccFreqL150R2.txt -o HgSim
+./ngsngs -i hg19.fa -r 1000 -f bam -ld norm,350,20 -cl 100 -seq PE -t 1 -q1 data/quality/acc_freq_l150_r1.txt.gz -q2 data/quality/acc_freq_l150_r2.txt.gz -o HgSim
 ~~~~
 ### Disable platform specific errors (-ne), adding deamination pattern with Briggs 2007 model (-m Roche454,...), with ancient fragment length distribution (-lf), using seed 4 (-s)
 ~~~~bash
-./ngsngs -i hg19.fa -r 1000 -f fq -s 4 -ne -lf Test_Examples/Size_dist_sampling.txt -seq SE -m Roche454,0.024,0.36,0.68,0.0097 -q1 Test_Examples/AccFreqL150R1.txt -o HgSim
+./ngsngs -i hg19.fa -r 1000 -f fq -s 4 -ne -lf data/length/size_dist.txt.gz -seq SE -m Roche454,0.024,0.36,0.68,0.0097 -q1 data/quality/acc_freq_l150_r1.txt.gz -o HgSim
 ~~~~
 ### Paired end reads, inferred cycle length from the distribution of quality profile (-q1) to be 150, fragment length (-l) 400, inner distance of 100 (400-150*2), while adding adapters
 ~~~~bash
-./ngsngs -i hg19.fa -r 1000 -f fq -l 400 -seq PE -q1 Test_Examples/AccFreqL150R1.txt -q2 Test_Examples/AccFreqL150R1.txt -a1 AGATCGGAAGAGCACACGTCTGAACTCCAGTCACCGATTCGATCTCGTATGCCGTCTTCTGCTTG -a2 AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGTAGATCTCGGTGGTCGCCGTATCATTT -o HgSim
+./ngsngs -i hg19.fa -r 1000 -f fq -l 400 -seq PE -q1 data/quality/acc_freq_l150_r1.txt.gz -q2 data/quality/acc_freq_l150_r1.txt.gz -a1 AGATCGGAAGAGCACACGTCTGAACTCCAGTCACCGATTCGATCTCGTATGCCGTCTTCTGCTTG -a2 AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGTAGATCTCGGTGGTCGCCGTATCATTT -o HgSim
 ~~~~
 ### Single end reads, adapter sequence (-a1) and poly-G tail (-p)
 ~~~~bash
-./ngsngs -i hg19.fa -r 1000 -f fq -l 80 -seq SE -q1 Test_Examples/AccFreqL150R1.txt -a1 AGATCGGAAGAGCACACGTCTGAACTCCAGTCACCGATTCGATCTCGTATGCCGTCTTCTGCTTG -p G -o HgSim
+./ngsngs -i hg19.fa -r 1000 -f fq -l 80 -seq SE -q1 data/quality/acc_freq_l150_r1.txt.gz -a1 AGATCGGAAGAGCACACGTCTGAACTCCAGTCACCGATTCGATCTCGTATGCCGTCTTCTGCTTG -p G -o HgSim
 ~~~~
 NB! the adapter sequences are only concatenated to the reads, if the inferred cycle length from quality profiles is greater than the fragment length, the poly-X tail is only added if the sequence with adapter length is still below the cycle length (Cycle length - fragment length - adapter length = 150 - 80 - 65 = 5).
+
+### Examples with the files in data/ (run from the NGSNGS directory)
+Deaminated ancient DNA, single-end reads in a sam file storing the genomic origin of each read
+~~~~bash
+./ngsngs -i data/reference/mycobacterium_leprae.fa.gz -r 1000 -t 1 -s 1 -lf data/length/size_dist.txt.gz -seq SE -m b,0.024,0.36,0.68,0.0097 -q1 data/quality/acc_freq_l150_r1.txt.gz -f sam -o MycoBactSamDeaminSE
+~~~~
+Long-read simulation in a fasta file (no cycle length limitation)
+~~~~bash
+./ngsngs -i data/reference/mycobacterium_leprae.fa.gz -r 1000 -t 1 -s 1 -ld Norm,2300,52 -seq SE -f fa -o MycoBactFASE
+~~~~
+Modern paired-end data with an insert size of 500, cycle length of 100 (inner distance 300), fixed quality score of 40 and read specific nucleotide substitutions (-mf)
+~~~~bash
+./ngsngs -i data/reference/mycobacterium_leprae.fa.gz -r 1000 -t 1 -s 1 -l 500 -cl 100 -qs 40 -mf data/damage/misincorporation.txt.gz -seq PE -f fq -o ModernPEmismatch
+~~~~
+Modern paired-end data with overlapping reads and stochastic indels (-indel), without sequencing errors
+~~~~bash
+./ngsngs -i data/reference/mycobacterium_leprae.fa.gz -indel 0.005,0.001,0.1,0.2 -c 0.5 -ne -ld Uni,180,250 -seq PE -q1 data/quality/acc_freq_l150_r1.txt.gz -q2 data/quality/acc_freq_l150_r2.txt.gz -f fq -o PEreadOverlapIndel
+~~~~
 
 ## Read ID
 All formats shares a similar read ID structure
@@ -333,9 +363,21 @@ S0 is the forward strand and S1 is the reverse strand, mod1000 equals read with 
 * Val3 signifies stochastic structural variations in the sequenced reads, 0 = no variation, 1 = insertions, 2 = deletions, 3 = insertions and deletions. 
 * Val4 signifies sequencing error (dependent on -q1,-q2 or -qs) in the sequenced reads, 0 = no sequencing error, 1 = sequencing error.
 
+## Example data
+The folder `data/` holds the example input files used in this README, in the help pages and by the tests. All files are compressed with bgzip; NGSNGS reads them directly, and `gzip -dc <file> | less` shows their content (on Linux also `zcat`; the macOS `zcat` does not read .gz files).
+
+| Folder | Content | Used with |
+|---|---|---|
+| `data/reference/` | `mycobacterium_leprae.fa.gz`, `hg19_mt_sub.fa.gz` (two small chromosomes, MT and MT_2) | `-i` |
+| `data/quality/` | `acc_freq_l150_r1.txt.gz`, `acc_freq_l150_r2.txt.gz` (quality profiles); `hiseq2500_l150_r1_counts.txt.gz`, `hiseq2500_l150_r2_counts.txt.gz` (ART profiles, input for `misc/QualConvert`) | `-q1`, `-q2` |
+| `data/length/` | `size_dist.txt.gz` (fragment length distribution) | `-lf` |
+| `data/damage/` | `misincorporation.txt.gz` (misincorporation file); `global_m3.bdamage.gz` (metaDMG mismatch matrix) | `-mf`, `-m3` |
+| `data/variants/` | `mt_{snp,insertion,deletion}_{haploid,diploid}.vcf.gz`, `mt_str.vcf.gz` (short tandem repeat); `mt_capture.bed.gz` (regions) | `-vcf`, `-incl`, `-excl` |
+| `data/amplicon/` | `amplicon_in.fq.gz`, `amplicon_in.fa.gz`, `amplicon_in.bam` (the same 1000 reads in three formats) | `amplicon --amplicon` |
+
 ## Input file structure
 ### Nucleotide quality scores
-Simulating a .fq or .sam format requires a provided nucleotide quality profile (-q1, -q2) with one example (Test_Examples/AccFreqL150R1.txt) and its structure: 
+Simulating a .fq or .sam format requires a provided nucleotide quality profile (-q1, -q2) with one example (data/quality/acc_freq_l150_r1.txt.gz) and its structure: 
 ~~~~bash
 Line1: 3		7		16		23		28		34		38		41
 Line2: 0.501187		0.199526	0.025119	0.005012	0.001585	0.000398	0.000158	0.000079
@@ -356,7 +398,7 @@ Line752: 1.000000e+00 	0.000000e+00 	0.000000e+00 	0.000000e+00 	0.000000e+00 	0
 * From the error probability depending on the simulated quality score, sequencing errors will be simulated by equally substituting between the remaining three nucleotides. When providing the '-ne' option sequencing error substitution is disabled.
 ### Misincorporation file 
 This misincorporation file (-mf) represents the type-specific probabilities of any of the bases transitioning to any other nucleotide or not transitioning for every cycle or position of the sequence.
-The structure (Test_Examples/MisincorpFile.txt) is similar to that of the nucleotide quality profiles, with the number of bases for which nucleotide substitutions can occur being inferred from the dimension.
+The structure (data/damage/misincorporation.txt.gz) is similar to that of the nucleotide quality profiles, with the number of bases for which nucleotide substitutions can occur being inferred from the dimension.
 ~~~~bash
 	A 	 	T 	 	G  		C
 Line1: 0.865434 	0.888339 	0.953086 	1.000000

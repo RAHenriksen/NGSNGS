@@ -1,9 +1,10 @@
 ##made by rasmus H 18juli 2022. Its summer!!
 #modified by tsk 5dec 2026. its vinter
 ##
-## make                      build ngsngs against a systemwide htslib (-lhts)
-## make HTSSRC=/path/htslib  build against a compiled htslib source tree (static libhts.a)
-## make -C misc              build the helper tools in misc/
+## make                      build ngsngs, amplicon and the helper tools in misc/ against a
+##                           systemwide htslib (-lhts)
+## make HTSSRC=/path/htslib  the same, against a compiled htslib source tree (static libhts.a)
+## make ngsngs               build only ngsngs (likewise amplicon, misc)
 ## make test                 run the test scripts in test/
 ##
 ## The usual CPPFLAGS, CXXFLAGS and LDFLAGS are honoured, e.g.
@@ -45,7 +46,7 @@ CSRC = $(wildcard *.c)
 CXXSRC = $(wildcard *.cpp)
 OBJ = $(CSRC:.c=.o) $(CXXSRC:.cpp=.o)
 
-all: ngsngs
+all: ngsngs amplicon misc
 
 #version, first one found of:
 # 1) git checkout: git describe, e.g. v0.9.2.2 on a tag, v0.9.2.2-3-gabc1234(-dirty) after it
@@ -90,12 +91,18 @@ AMPLICON_OBJ = mrand.o Briggs.o NtSubModels.o add_indels.o sample_qscores.o Help
 amplicon: Amplicon.cpp $(AMPLICON_OBJ)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(HTS_INCLUDE) $(LDFLAGS) -D __WITH_MAIN_AMPLICON__ $^ -o $@ $(HTSLIB) $(LIBS)
 
-clean:
+# misc/ links against some of the objects here, so build ngsngs first;
+# HTSSRC is made absolute because misc/ is one directory down
+misc: ngsngs
+	$(MAKE) -C misc $(if $(HTSSRC),HTSSRC=$(realpath $(HTSSRC)))
+
+clean: cleantest
 	rm -f ngsngs amplicon *.o *.d version.h a.out
-	rm -f test/*.fa test/*.fq* test/*.*am test/*.txt
+	$(MAKE) -C misc clean
 
 cleantest:
-	rm -f test/*.fa test/*.fq* test/*.*am test/*.txt
+	rm -rf test/out
+	rm -f data/reference/*.fai data/reference/*.gzi
 
 test:
 	echo "All subprograms is being tested"
@@ -119,4 +126,4 @@ testerrors:
 
 force:
 
-.PHONY: all clean cleantest test testfiles testsub testvariants testerrors force
+.PHONY: all misc clean cleantest test testfiles testsub testvariants testerrors force

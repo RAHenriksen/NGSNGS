@@ -43,11 +43,8 @@ jobs:
           https://github.com/samtools/htslib.git
         make -C htslib -j"$(nproc)"
 
-    - name: Compile NGSNGS
+    - name: Compile NGSNGS, amplicon and misc tools
       run: make -j"$(nproc)" HTSSRC="$PWD/htslib"
-
-    - name: Compile misc tools
-      run: make -C misc HTSSRC="$PWD/htslib"
 
     - name: Smoke test
       run: ./ngsngs 2>&1 | grep "Next Generation Simulator"
@@ -60,7 +57,7 @@ jobs:
       uses: actions/upload-artifact@v7
       with:
         name: test-output-linux-${{ matrix.compiler }}
-        path: test/
+        path: test/out/
         retention-days: 14
 
   macos:
@@ -80,11 +77,10 @@ jobs:
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
         fi
 
-    - name: Compile NGSNGS and misc tools
+    - name: Compile NGSNGS, amplicon and misc tools
       run: |
         HTS_PREFIX="$(brew --prefix htslib)"
         make -j"$(sysctl -n hw.ncpu)" CPPFLAGS="-I$HTS_PREFIX/include" LDFLAGS="-L$HTS_PREFIX/lib"
-        make -C misc CPPFLAGS="-I$HTS_PREFIX/include" LDFLAGS="-L$HTS_PREFIX/lib"
 
     - name: Smoke test
       run: ./ngsngs 2>&1 | grep "Next Generation Simulator"
@@ -97,5 +93,5 @@ jobs:
       uses: actions/upload-artifact@v7
       with:
         name: test-output-macos
-        path: test/
+        path: test/out/
         retention-days: 14

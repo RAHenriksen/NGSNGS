@@ -1,17 +1,20 @@
 #!/bin/bash
 
-PRG=../ngsngs
-IN=../Test_Examples/Mycobacterium_leprae.fa.gz
-LF=../Test_Examples/Size_dist_sampling.txt
-Q1=../Test_Examples/AccFreqL150R1.txt
-Q2=../Test_Examples/AccFreqL150R2.txt
+# everything the test writes goes to test/out
+cd "$(dirname "$0")" && mkdir -p out && cd out || exit 1
+
+PRG=../../ngsngs
+IN=../../data/reference/mycobacterium_leprae.fa.gz
+LF=../../data/length/size_dist.txt.gz
+Q1=../../data/quality/acc_freq_l150_r1.txt.gz
+Q2=../../data/quality/acc_freq_l150_r2.txt.gz
 A1=AGATCGGAAGAGCACACGTCTGAACTCCAGTCACCGATTCGATCTCGTATGCCGTCTTCTGCTTG
 A2=AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGTAGATCTCGGTGGTCGCCGTATCATTT
-MF=../Test_Examples/MisincorpFile.txt
-VCFDIR=../Test_Examples
-VCFIN=../Test_Examples/hg19MSub.fa
-BEDIN=../Test_Examples/hg19MSubCapture.bed
-VCFFILE=../Test_Examples/ChrMtSubSNPDiploid.vcf 
+MF=../../data/damage/misincorporation.txt.gz
+VCFDIR=../../data/variants
+VCFIN=../../data/reference/hg19_mt_sub.fa.gz
+BEDIN=../../data/variants/mt_capture.bed.gz
+VCFFILE=../../data/variants/mt_snp_diploid.vcf.gz 
 
 # Function to handle errors
 handle_error() {
@@ -285,7 +288,7 @@ END {
     # Print the total number of overlaps and non-overlapping reads
     print "Total overlapping reads found for capture:" total_overlap_count > "overlaps.txt";
     print "Total non-overlapping reads found for capture:" total_non_overlap_count > "nonoverlaps.txt";
-}' ${BEDIN}
+}' <(gzip -dc ${BEDIN})
 
 echo " "
 echo "---------------------------------------------------------------------------"
@@ -342,7 +345,7 @@ END {
     # Print the total number of overlaps and non-overlapping reads
     print "Total overlapping reads found for masked capture:" total_overlap_count >> "overlaps.txt";
     print "Total non-overlapping reads found for masked capture:" total_non_overlap_count >> "nonoverlaps.txt";
-}' ${BEDIN}
+}' <(gzip -dc ${BEDIN})
 
 echo " "
 echo "---------------------------------------------------------------------"
@@ -362,4 +365,4 @@ echo "--------------------------------------------------------------------------
 echo "--------------------------------------------------- MD5SUM ----------------------------------------------------"
 echo "---------------------------------------------------------------------------------------------------------------"
 echo " "
-md5sum -c TestFiles.md5 || exit 2;
+md5sum -c ../TestFiles.md5 || exit 2;

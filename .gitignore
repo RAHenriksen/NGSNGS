@@ -15,13 +15,7 @@ a.out
 /misc/RemoveCodon
 
 # Output written by the test scripts (removed again by `make cleantest`)
-/test/*.fa
-/test/*.fq
-/test/*.fq.gz
-/test/*.sam
-/test/*.bam
-/test/*.cram
-/test/*.txt
+/test/out/
 
 # Simulation output from running ngsngs in the top-level directory
 /*.fa
@@ -37,5 +31,6 @@ a.out
 /*.cram
 results_*/
 
-# Indexes created by the tests next to the example reference
-Test_Examples/Mycobacterium_leprae.fa.gz.*
+# Indexes created next to the references in data/ when they are first used
+/data/**/*.fai
+/data/**/*.gzi

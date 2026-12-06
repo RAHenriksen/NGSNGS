@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cassert>
+#include <zlib.h>
 #include <iostream>
 
 #include "NGSNGS_misc.h"
@@ -162,8 +163,8 @@ BedEntry* readBedFile(const char* filename, int* entryCount){
 
   */
 
-  // open bed file
-  FILE* file = fopen(filename, "r");
+  // open bed file (plain or gzip/bgzip compressed)
+  gzFile file = gzopen(filename, "r");
   if (!file) {
     // Check if the file opened successfully
     fprintf(stderr,"Error opening bed file");
@@ -176,7 +177,7 @@ BedEntry* readBedFile(const char* filename, int* entryCount){
   if (!bedentries) {
     // Check if memory allocation was successful
     fprintf(stderr,"Error allocating memory");
-    fclose(file);
+    gzclose(file);
     return NULL;
   }
 
@@ -184,7 +185,7 @@ BedEntry* readBedFile(const char* filename, int* entryCount){
   int tmpcount = 0; // Counter to track the number of BED entries read
   
   // Read Bed entries from the file
-  while (fgets(line, sizeof(line), file)) {
+  while (gzgets(file, line, sizeof(line))) {
     // dynamically reallocate the entry capacity
     if (tmpcount >= region_capacity) {
       region_capacity *= 2; // Double the capacity
@@ -192,7 +193,7 @@ BedEntry* readBedFile(const char* filename, int* entryCount){
       if (!temp) {
         fprintf(stderr, "Error reallocating memory for bedentries");
         free(bedentries);
-        fclose(file);
+        gzclose(file);
         return NULL;
       }
       bedentries = temp; //update pointer to the new allocated memory for the entry
@@ -212,7 +213,7 @@ BedEntry* readBedFile(const char* filename, int* entryCount){
   }
 
   *entryCount = tmpcount;
-  fclose(file);
+  gzclose(file);
   return bedentries;
 }
 
@@ -865,92 +866,3 @@ void write_sam_or_die(samFile *fp, const sam_hdr_t *hdr, const bam1_t *rec){
     exit(1);
   }
 }
-
-#ifdef __WITH_MAIN__
-//g++ NGSNGS_misc.cpp -std=c++11 -lz -lm -lbz2 -llzma -lpthread -lcurl -lcrypto ../htslib/libhts.a -D __WITH_MAIN__ -o ngsngsmisc
-
-int main(){
-  // Example usage of kstring_t and Complement_k
-  kstring_t seq;
-  char sequence[] = "ACGTN";
-  seq.s = sequence;
-  seq.l = strlen(sequence);
-  seq.m = seq.l + 1; // Just for safety, usually seq.m is set to the allocated size
-  std::cout << "Original sequence: " << seq.s << std::endl;
-
-  Complement_k(&seq);
-
-  fprintf(stderr,"----------------------\n");
-  std::cout << "Complemented sequence: " << seq.s << std::endl;
-  
-  ReversComplement_k(&seq);
-  fprintf(stderr,"----------------------\n");
-
-  std::cout << "Reverse complemented sequence: " << seq.s << std::endl;
-
-  reverseChar(seq.s, seq.l);
-  fprintf(stderr,"----------------------\n");
-
-  std::cout << "Reverse sequence: " << seq.s << std::endl;
-
-  const char* bcffilename = "Test_Examples/ChrMtSubSNPDiploid.vcf";
-  int range = 30;
-  int sample_index = 0;
-  
-  BedEntry* bedentries = NULL;
-  int entryCount = 0;
-  fprintf(stderr,"entrycount before vcftobed %d \n",entryCount);
-  int result = VCFtoBED(bcffilename, sample_index, range, &bedentries, &entryCount);
-  fprintf(stderr,"entrycount after vcftobed %d \n",entryCount);
-
-  for (int i = 0; i < entryCount; i++) {
-    fprintf(stderr,"vcf information as bed entry \t%s\t%d\t%d\n", bedentries[i].chromosome, bedentries[i].start, bedentries[i].end);
-  }
-  free(bedentries);
-  fprintf(stderr,"----------------------\n");
-
-  int entryCount2 = 0;
-  const char* bedfilename = "Coord.bed";
-  BedEntry* bedentries2 = NULL;
-
-  fprintf(stderr,"entrycount before read bed file %d \n",entryCount2);
-  bedentries2 = readBedFile(bedfilename,&entryCount2);
-  fprintf(stderr,"entrycount after read bed file %d \n",entryCount2);
-
-  for (int i = 0; i < entryCount2; i++) {
-    fprintf(stderr,"bed file information bed entry \t%s\t%d\t%d\n", bedentries2[i].chromosome, bedentries2[i].start, bedentries2[i].end);
-  }
-  free(bedentries2);
-  fprintf(stderr,"---------------------- sort ----------------------\n");
-  
-  int entryCount3 = 0;
-  const char* bedfilename2 = "Coord2.bed";
-  BedEntry* bedentries3 = NULL;
-
-  fprintf(stderr,"entrycount before read bed file %d \n",entryCount3);
-  bedentries3 = readBedFile(bedfilename2,&entryCount3);
-  fprintf(stderr,"entrycount after read bed file %d \n",entryCount3);
-  fprintf(stderr,"----\n");
-
-  for (int i = 0; i < entryCount3; i++) {
-    fprintf(stderr,"bed file information bed entry \t%s\t%d\t%d\n", bedentries3[i].chromosome, bedentries3[i].start, bedentries3[i].end);
-  }
-  fprintf(stderr,"----\n");
-  sortBedEntries(bedentries3, entryCount3);
-
-  for (int i = 0; i < entryCount3; i++) {
-    fprintf(stderr,"bed file information bed entry \t%s\t%d\t%d\n", bedentries3[i].chromosome, bedentries3[i].start, bedentries3[i].end);
-  }
-  fprintf(stderr,"---------------------- merge ----------------------\n");
-
-  int mergedCount = 0;
-  BedEntry* mergedEntries = mergeOverlappingRegions(bedentries3, entryCount3, &mergedCount);
-
-  for (int i = 0; i < mergedCount; i++) {
-    fprintf(stderr,"bed file information bed entry \t%s\t%d\t%d\n", mergedEntries[i].chromosome, mergedEntries[i].start, mergedEntries[i].end);
-  }
-
-  return 0;
-}
-
-#endif

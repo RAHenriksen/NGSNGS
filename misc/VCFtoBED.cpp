@@ -25,7 +25,7 @@ typedef struct{
 int HelpPage(FILE *fp){
   fprintf(fp,"Stochastic variation on input reference genome\n");
   fprintf(fp,"Usage\n./VCFtoBED -i <vcf_file> -r <range before and after vcf position> -o <Output file name for BED>\n");
-  fprintf(fp,"\nExample\n./VCFtoBED --input ../Test_Examples/ChrMtSubDeletionDiploid.vcf --output ChrMtSubDeletionDiploid.bed -r 50 -id 0\n");
+  fprintf(fp,"\nExample\n./VCFtoBED --input ../data/variants/mt_deletion_diploid.vcf.gz --output mt_deletion_diploid.bed -r 50 --id 0\n");
   fprintf(fp,"\nOptions: \n");
   fprintf(fp,"-h | --help: \t Print help page.\n");
   fprintf(fp,"-v | --version:  Print version.\n\n");
@@ -182,5 +182,5 @@ int main(int argc,char **argv){
 /*
 g++ VCFtoBED.cpp -std=c++11 -lz -lm -lbz2 -llzma -lpthread -lcurl -lcrypto /willerslev/users-shared/science-snm-willerslev-wql443/WP1/htslib/libhts.a -D __WITH_MAIN__ -o ChrRandVar
 
-./VCFtoBED -vcf ../Test_Examples/ChrMtSubDeletionDiploid.vcf -bed lol.bed -r 10
+./VCFtoBED -vcf ../data/variants/mt_deletion_diploid.vcf.gz -bed lol.bed -r 10
 */

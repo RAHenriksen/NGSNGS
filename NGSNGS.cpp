@@ -27,6 +27,7 @@
 #include "NGSNGS.h"
 #include "NGSNGS_cli.h"
 #include "fasta_sampler.h"
+#include "fraglen.h"
 
 #include <signal.h>
 #define LENS 10000
@@ -154,70 +155,45 @@ int main(int argc,char **argv){
       } 
     }
     else if (mypars->LengthFile != NULL){
-      FILE *fp = fopen(mypars->LengthFile, "r");
-      if(fp == NULL){
-        fprintf(stderr,"\t-> Could not open the fragment length file (-lf) '%s'\n",mypars->LengthFile);
-        exit(1);
-      }
-      int Len_prev; int Len_cur;
-      float CummFreq_cur, CummFreq_prev;
+      // read the (optionally gzipped) length file; entry 0 is (0,0)
+      int n_len = 0;
+      int *Len = new int[LENS];
+      double *Freq = new double[LENS];
+      fraglen_read_file(n_len,Len,Freq,mypars->LengthFile);
+      if(n_len < 2)
+        die("The fragment length file (-lf) '%s' has no entries",mypars->LengthFile);
+      // the frequencies used to be read as float; keep that so the mean (and -c read counts) is unchanged
+      auto F = [&](int i){ return (double)(float)Freq[i]; };
 
       if (OutputFormat==faT|| OutputFormat== fagzT) {
         // Calculate mean length for all lines, i.e. the fragment length determines the number of reads, given a specific coverage
-        if (fscanf(fp, "%d %f", &Len_prev, &CummFreq_prev) != 2) {
-          // Handle error: unable to read expected data
-          fclose(fp);
-          return 1; // Or appropriate error code
-        }
-        mean_length += Len_prev * ((double)(CummFreq_prev));
-        while (fscanf(fp, "%d %f", &Len_cur, &CummFreq_cur) == 2) {
-          mean_length += Len_cur * ((double)(CummFreq_cur-CummFreq_prev));
-          Len_prev = Len_cur;
-          CummFreq_prev = CummFreq_cur;
-        }
+        for(int i=1;i<n_len;i++)
+          mean_length += Len[i] * (F(i)-F(i-1));
       }
       else{
         // Calculate mean length up to a certain readcycle limit, i.e. the read length determines the number of reads, given a specific coverage
-        if (fscanf(fp, "%d %f", &Len_prev, &CummFreq_prev) != 2) {
-          // Handle error: unable to read expected data
-          fclose(fp);
-          return 1; // Or appropriate error code
-        }
-        
-        int Len_cur_tmp;float CummFreq_cur_tmp;
-        if(mypars->FixedQual > 0 && mypars->CycleLength == 0){
-          FILE *fp_tmp = fopen(mypars->LengthFile, "r");
-          if(fp_tmp == NULL){
-            fprintf(stderr,"\t-> Could not open the fragment length file (-lf) '%s'\n",mypars->LengthFile);
-            exit(1);
-          }
-          while (fscanf(fp_tmp, "%d %f", &Len_cur_tmp, &CummFreq_cur_tmp) == 2){continue;}
-          fclose(fp_tmp);
-          readcycle = (int) Len_cur_tmp;
-        }
-        
-        //std::cout << " s 1 " <<mean_length << " z " << Len_prev << std::endl;
-        mean_length += Len_prev * ((double)(CummFreq_prev));
-        //std::cout << " s 2 " <<mean_length << std::endl;
+        if(mypars->FixedQual > 0 && mypars->CycleLength == 0)
+          readcycle = Len[n_len-1];
 
-
-        while (fscanf(fp, "%d %f", &Len_cur, &CummFreq_cur) == 2) {
-          if (Len_prev < readcycle && Len_cur > readcycle) {
+        int prev = 1;
+        mean_length += Len[prev] * F(prev);
+        for(int cur=2;cur<n_len;cur++){
+          if (Len[prev] < readcycle && Len[cur] > readcycle) {
             // If the next line exceeds the limit, only consider the fraction of the current line up to the limit
-            double fraction = (CummFreq_prev + (CummFreq_cur-CummFreq_prev) *
-                              ((double)(readcycle-Len_prev)/(Len_cur-Len_prev)));
+            double fraction = (F(prev) + (F(cur)-F(prev)) *
+                              ((double)(readcycle-Len[prev])/(Len[cur]-Len[prev])));
             mean_length += readcycle * fraction;
             break;
           }
-          else if (Len_cur <= readcycle){
+          else if (Len[cur] <= readcycle){
             // If the current line does not exceed the limit, add its full length to the mean
-            mean_length += Len_cur * ((double)(CummFreq_cur-CummFreq_prev));
-            Len_prev = Len_cur;
-            CummFreq_prev = CummFreq_cur;
+            mean_length += Len[cur] * (F(cur)-F(prev));
+            prev = cur;
           }
         }
-      }   
-      fclose(fp);
+      }
+      delete[] Len;
+      delete[] Freq;
       fprintf(stderr,"\t-> Mean fragment length of the provided length file (-lf) is %f nt\n",mean_length);
       SizeDistType=1;
     }

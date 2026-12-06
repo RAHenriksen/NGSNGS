@@ -1,12 +1,15 @@
 #!/bin/bash
 
-PRG=../ngsngs
-IN=../Test_Examples/Mycobacterium_leprae.fa.gz
-LF=../Test_Examples/Size_dist_sampling.txt
-Q1=../Test_Examples/AccFreqL150R1.txt
-Q2=../Test_Examples/AccFreqL150R2.txt
-MF=../Test_Examples/MisincorpFile.txt
-M3=../Test_Examples/GlobalM3.bdamage.gz
+# everything the test writes goes to test/out
+cd "$(dirname "$0")" && mkdir -p out && cd out || exit 1
+
+PRG=../../ngsngs
+IN=../../data/reference/mycobacterium_leprae.fa.gz
+LF=../../data/length/size_dist.txt.gz
+Q1=../../data/quality/acc_freq_l150_r1.txt.gz
+Q2=../../data/quality/acc_freq_l150_r2.txt.gz
+MF=../../data/damage/misincorporation.txt.gz
+M3=../../data/damage/global_m3.bdamage.gz
 # Function to handle errors
 handle_error() {
     if [ $? -ne 0 ]; then
@@ -83,4 +86,4 @@ handle_error
 gzip -dc MutationRateSeqErr_R1.fq.gz > MutationRateSeqErr_R1.fq
 gzip -dc MutationRateSeqErr_R2.fq.gz > MutationRateSeqErr_R2.fq
 
-md5sum -c TestSub.md5 || exit 2;
+md5sum -c ../TestSub.md5 || exit 2;

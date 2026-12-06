@@ -29,8 +29,8 @@ typedef struct{
 int HelpPage(FILE *fp){
   fprintf(fp,"Read Quality Profile converter - converting ART profiles to NGSNGS format\n\n");
   fprintf(fp,"Usage\n./QualConvert -i <ART platform profile> -o <NGSNGS quality profile>\n");
-  fprintf(fp,"\nExample\n./QualConvert -i HiSeq2500L150R1filter.txt -o HiSeq2500L150R1_CDF.txt\n");
-  fprintf(fp,"./QualConvert --input HiSeq2500L150R1filter.txt --output HiSeq2500L150R1_CDF.txt\n");
+  fprintf(fp,"\nExample\n./QualConvert -i ../data/quality/hiseq2500_l150_r1_counts.txt.gz -o hiseq2500_l150_r1_cdf.txt\n");
+  fprintf(fp,"./QualConvert --input ../data/quality/hiseq2500_l150_r1_counts.txt.gz --output hiseq2500_l150_r1_cdf.txt\n");
   fprintf(fp,"\nOptions: \n");
   fprintf(fp,"-h | --help: \t Print help page.\n");
   fprintf(fp,"-v | --version:  Print version.\n\n");
@@ -297,4 +297,4 @@ int main(int argc,char **argv){
 
 //g++ ReadQualConverter.cpp -std=c++11 -lm -lz -I /maps/projects/lundbeck/scratch/wql443/WP1/htslib/ /maps/projects/lundbeck/scratch/wql443/WP1/htslib/libhts.a -lpthread -lhts -lgsl -lgslcblas -lm -o QualConvert
 //g++ ReadQualConverter.cpp -std=c++11 -lz -lm -I/maps/projects/lundbeck/scratch/wql443/WP1/htslib -D__WITH_MAIN__ -o QualConvert
-//./QualConvert -i ../Test_Examples/Qual_profiles/HiSeq2500L150R1filter.txt -o HiSeq2500L150R1_CDF.txt
+//./QualConvert -i ../data/quality/hiseq2500_l150_r1_counts.txt.gz -o hiseq2500_l150_r1_cdf.txt
