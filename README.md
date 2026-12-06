@@ -10,6 +10,7 @@ NGSNGS is a new program, therefore we are very interested in feedback to solve p
 
 # Table of Contents
 [Installation](#installation--requirements)
+- [Running the tests](#Running-the-tests)
 
 [Additions, Improvements, Alterations](#additions-improvements-alterations)
 
@@ -18,6 +19,8 @@ NGSNGS is a new program, therefore we are very interested in feedback to solve p
 - [NGSNGS - amplicon alteration](#AMPLICON)
 
 [Tutorial](#QUICK-TUTORIAL)
+
+[Example data](#Example-data)
 
 [Input file structure](#Input-file-structure)
 - [Nucleotide quality scores](#Nucleotide-quality-scores)
@@ -53,12 +56,21 @@ git clone https://github.com/RAHenriksen/NGSNGS.git
 cd NGSNGS; make
 ```
 
-### Install the Amplicon simulation tool
-```
-make amplicon HTSSRC=../htslib
-```
+### What make builds
+`make` builds three things:
+* `ngsngs`, the simulator
+* `amplicon`, the amplicon simulation tool, see [NGSNGS - amplicon alteration](#AMPLICON)
+* the helper tools in `misc/` (e.g. `misc/QualConvert` to convert quality profiles)
+
+To build only one of them, use `make ngsngs`, `make amplicon` or `make misc` (with `HTSSRC=../htslib` when using a local HTSlib). `make clean` removes everything that was built.
 
 **NOTE:** Newer version of htslib which includes bam_set1 is required
+
+### Running the tests
+```
+make test
+```
+runs the test scripts in `test/` (`samtools` and `md5sum` must be installed). Everything the tests write goes to `test/out/`. `make cleantest` removes `test/out/` and the index files the tests create next to the references in `data/reference/`.
 
 ## ADDITIONS, IMPROVEMENTS, ALTERATIONS
 The following features has been added since its publication in January 2023. See helppage for usage [Help page](#GENERAL)
@@ -350,6 +362,18 @@ S0 is the forward strand and S1 is the reverse strand, mod1000 equals read with 
 * Val2 signifies mismatches from file (-mf) of the simulated fragment, 0 = no mismatch, 1 = 5' mismatch, 2 = 3' mismatch, 3 = mismatch in both ends.
 * Val3 signifies stochastic structural variations in the sequenced reads, 0 = no variation, 1 = insertions, 2 = deletions, 3 = insertions and deletions. 
 * Val4 signifies sequencing error (dependent on -q1,-q2 or -qs) in the sequenced reads, 0 = no sequencing error, 1 = sequencing error.
+
+## Example data
+The folder `data/` holds the example input files used in this README, in the help pages and by the tests. All files are compressed with bgzip; NGSNGS reads them directly, and `gzip -dc <file> | less` shows their content (on Linux also `zcat`; the macOS `zcat` does not read .gz files).
+
+| Folder | Content | Used with |
+|---|---|---|
+| `data/reference/` | `mycobacterium_leprae.fa.gz`, `hg19_mt_sub.fa.gz` (two small chromosomes, MT and MT_2) | `-i` |
+| `data/quality/` | `acc_freq_l150_r1.txt.gz`, `acc_freq_l150_r2.txt.gz` (quality profiles); `hiseq2500_l150_r1_counts.txt.gz`, `hiseq2500_l150_r2_counts.txt.gz` (ART profiles, input for `misc/QualConvert`) | `-q1`, `-q2` |
+| `data/length/` | `size_dist.txt.gz` (fragment length distribution) | `-lf` |
+| `data/damage/` | `misincorporation.txt.gz` (misincorporation file); `global_m3.bdamage.gz` (metaDMG mismatch matrix) | `-mf`, `-m3` |
+| `data/variants/` | `mt_{snp,insertion,deletion}_{haploid,diploid}.vcf.gz`, `mt_str.vcf.gz` (short tandem repeat); `mt_capture.bed.gz` (regions) | `-vcf`, `-incl`, `-excl` |
+| `data/amplicon/` | `amplicon_in.fq.gz`, `amplicon_in.fa.gz`, `amplicon_in.bam` (the same 1000 reads in three formats) | `amplicon --amplicon` |
 
 ## Input file structure
 ### Nucleotide quality scores
