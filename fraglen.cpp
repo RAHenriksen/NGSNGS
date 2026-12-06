@@ -82,18 +82,14 @@ void fraglen_read_file(int& number,int*& Length,double*& Frequency,const char* f
 
 static int fraglen_draw_once(fraglen_t *sf){
   switch(sf->type){
-  case 0:
-    return sf->FixLength;
-  case 1:{
-    double rand_val = mrand_pop(sf->rand_alloc);
-    return sf->Frag_len[fraglen_bin(sf->Frequency,0,sf->noRow-1,rand_val)];
-  }
-  case 2: return sf->UniDist(sf->Gen);
-  case 3: return (int) sf->NormDist(sf->Gen);
-  case 4: return (int) sf->LogNormDist(sf->Gen);
-  case 5: return sf->PoisDist(sf->Gen);
-  case 6: return (int) sf->ExpDist(sf->Gen);
-  case 7: return (int) sf->GammaDist(sf->Gen);
+  case 0: return sf->FixLength;
+  case 1: return sf->Frag_len[fraglen_bin(sf->Frequency,0,sf->noRow-1,mrand_pop(sf->mr))];
+  case 2: return mrand_uniform_int(sf->mr,(int)sf->par1,(int)sf->par2);
+  case 3: return (int) mrand_normal(sf->mr,sf->par1,sf->par2);
+  case 4: return (int) mrand_lognormal(sf->mr,sf->par1,sf->par2);
+  case 5: return mrand_poisson(sf->mr,sf->par1);
+  case 6: return (int) mrand_exponential(sf->mr,sf->par1);
+  case 7: return (int) mrand_gamma(sf->mr,sf->par1,sf->par2);
   }
   fprintf(stderr,"\t-> Unknown fragment length type %d\n",sf->type);
   exit(1);
@@ -124,43 +120,31 @@ fraglen_t *fraglen_alloc(int type,double par1,double par2,int no_row,double* Fre
   @param no_row: Number of entries in FreqArray/FragArray (type 1).
   @param FreqArray: Cumulative frequencies (type 1), not copied.
   @param FragArray: Fragment lengths (type 1), not copied.
-  @param RandType: mrand type for type 1.
-  @param Thread_Seed: Seed for the random number generators.
+  @param RandType: mrand type.
+  @param Thread_Seed: The thread's seed.
   @return: The sampler; free with fraglen_destroy.
   */
-  fraglen_t *fp = new fraglen_t;
-  fp->type = type;
-  fp->FixLength = 0;
-  fp->noRow = 0;
-  fp->Frag_len = NULL;
-  fp->Frequency = NULL;
-  fp->rand_alloc = mrand_alloc(RandType,Thread_Seed);
-  fp->Gen = std::default_random_engine(Thread_Seed);
-
-  switch(type){
-  case 0:
-    fp->FixLength = par1;
-    break;
-  case 1:
-    fp->Frequency = FreqArray;
-    fp->Frag_len = FragArray;
-    fp->noRow = no_row;
-    break;
-  case 2: fp->UniDist = std::uniform_int_distribution<int>(par1,par2); break;
-  case 3: fp->NormDist = std::normal_distribution<double>(par1,par2); break;
-  case 4: fp->LogNormDist = std::lognormal_distribution<double>(par1,par2); break;
-  case 5: fp->PoisDist = std::poisson_distribution<int>(par1); break;
-  case 6: fp->ExpDist = std::exponential_distribution<double>(par1); break;
-  case 7: fp->GammaDist = std::gamma_distribution<double>(par1,par2); break;
-  default:
+  if(type < 0 || type > 7){
     fprintf(stderr,"\t-> Unknown fragment length type %d\n",type);
     exit(1);
   }
+  fraglen_t *fp = new fraglen_t;
+  fp->type = type;
+  fp->par1 = par1;
+  fp->par2 = par2;
+  fp->FixLength = type == 0 ? (int) par1 : 0;
+  fp->noRow = type == 1 ? no_row : 0;
+  fp->Frag_len = type == 1 ? FragArray : NULL;
+  fp->Frequency = type == 1 ? FreqArray : NULL;
+  // -ld uses its own stream: Thread_Seed is below 2^32, so this seed is never a thread's seed.
+  // -lf still uses the thread's seed, which keeps its output unchanged for now.
+  long int seed = type >= 2 ? (((long int)1 << 32) | Thread_Seed) : (long int) Thread_Seed;
+  fp->mr = mrand_alloc(RandType,seed);
   return fp;
 }
 
 void fraglen_destroy(fraglen_t *sf){
-  mrand_destroy(sf->rand_alloc);
+  mrand_destroy(sf->mr);
   delete sf;
 }
 

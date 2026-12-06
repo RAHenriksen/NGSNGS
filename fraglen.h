@@ -1,25 +1,19 @@
 #ifndef FRAGLEN_H
 #define FRAGLEN_H
 
-#include <random>
 #include "mrand.h"
 
 // Fragment length sampler.
 // type: 0 fixed (-l), 1 length file (-lf), 2 Uni, 3 Norm, 4 LogNorm, 5 Pois, 6 Exp, 7 Gam (-ld)
 typedef struct{
   int type;
+  double par1;          // types 2-7, see fraglen_alloc
+  double par2;
   int FixLength;        // type 0
   int noRow;            // type 1: number of entries in Frag_len/Frequency, including the leading 0
   int* Frag_len;        // type 1: lengths, not owned
   double* Frequency;    // type 1: cumulative frequencies, not owned
-  mrand_t *rand_alloc;  // type 1
-  std::default_random_engine Gen; // types 2-7
-  std::uniform_int_distribution<int> UniDist;
-  std::normal_distribution<double> NormDist;
-  std::lognormal_distribution<double> LogNormDist;
-  std::poisson_distribution<int> PoisDist;
-  std::exponential_distribution<double> ExpDist;
-  std::gamma_distribution<double> GammaDist;
+  mrand_t *mr;          // types 1-7
 }fraglen_t;
 
 fraglen_t *fraglen_alloc(int type,double par1,double par2,int no_row,double* FreqArray,int* FragArray,

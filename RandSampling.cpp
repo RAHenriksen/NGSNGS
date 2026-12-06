@@ -16,7 +16,6 @@
 #include <htslib/kstring.h>
 #include <zlib.h>
 #include <errno.h>
-#include <random>
 #include <map>
 #include <math.h>
 #include <pthread.h>

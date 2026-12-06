@@ -61,4 +61,12 @@ void mrand_destroy(mrand_t *mr);
 double mrand_pop(mrand_t *mr);
 long mrand_pop_long(mrand_t *mr);
 int Random_geometric_k(const double p,mrand_t *mr);
+
+// distributions, all driven by mrand_pop
+int    mrand_uniform_int(mrand_t *mr,int lo,int hi);         // [lo,hi]
+double mrand_normal(mrand_t *mr,double mu,double sd);
+double mrand_lognormal(mrand_t *mr,double mu,double sd);    // mu, sd of the log
+double mrand_exponential(mrand_t *mr,double rate);
+int    mrand_poisson(mrand_t *mr,double lambda);
+double mrand_gamma(mrand_t *mr,double shape,double scale);
 #endif

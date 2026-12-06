@@ -5,6 +5,7 @@
 #include "mrand.h"
 #include <cassert>
 #include <cstdint>
+#include <cmath>
 
 /*
   splitmix64 - Bijective 64-bit mixing function used to turn the user/thread seed into
@@ -194,6 +195,104 @@ int Random_geometric_k(const double p,mrand_t *mr){
   return floor(k);
 }
 
+
+/*
+  Distributions. They only use mrand_pop, so for a given generator type and seed they give
+  the same values on every platform (unlike std::*_distribution, which are implementation
+  defined). Each call is independent of earlier calls: no values are cached between calls.
+  mrand_pop is in [0,1); 1-mrand_pop is used where a value in (0,1] is needed for log.
+*/
+static inline double mrand_pop_pos(mrand_t *mr){
+  return 1.0 - mrand_pop(mr);
+}
+
+int mrand_uniform_int(mrand_t *mr,int lo,int hi){
+  // uniform integer in [lo,hi]
+  int res = lo + (int)(mrand_pop(mr)*((double)hi-lo+1));
+  return res > hi ? hi : res;
+}
+
+static double mrand_std_normal(mrand_t *mr){
+  // Marsaglia polar method; the second value of the pair is discarded
+  double v1,v2,s;
+  do{
+    v1 = 2.0*mrand_pop(mr)-1.0;
+    v2 = 2.0*mrand_pop(mr)-1.0;
+    s = v1*v1+v2*v2;
+  }while(s >= 1.0 || s == 0.0);
+  return v1*sqrt(-2.0*log(s)/s);
+}
+
+double mrand_normal(mrand_t *mr,double mu,double sd){
+  return mu+sd*mrand_std_normal(mr);
+}
+
+double mrand_lognormal(mrand_t *mr,double mu,double sd){
+  // mu and sd are the mean and standard deviation of the log
+  return exp(mrand_normal(mr,mu,sd));
+}
+
+double mrand_exponential(mrand_t *mr,double rate){
+  return -log(mrand_pop_pos(mr))/rate;
+}
+
+static double mrand_std_gamma(mrand_t *mr,double shape){
+  // Marsaglia and Tsang (2000) for shape >= 1; shape < 1 via Gamma(shape+1)*U^(1/shape)
+  if(shape < 1.0)
+    return mrand_std_gamma(mr,shape+1.0)*pow(mrand_pop_pos(mr),1.0/shape);
+  double d = shape-1.0/3.0;
+  double c = 1.0/sqrt(9.0*d);
+  while(1){
+    double x,v;
+    do{
+      x = mrand_std_normal(mr);
+      v = 1.0+c*x;
+    }while(v <= 0.0);
+    v = v*v*v;
+    double u = mrand_pop_pos(mr);
+    if(u < 1.0-0.0331*x*x*x*x)
+      return d*v;
+    if(log(u) < 0.5*x*x+d*(1.0-v+log(v)))
+      return d*v;
+  }
+}
+
+double mrand_gamma(mrand_t *mr,double shape,double scale){
+  return scale*mrand_std_gamma(mr,shape);
+}
+
+int mrand_poisson(mrand_t *mr,double lambda){
+  if(lambda < 10.0){
+    // Knuth: multiply uniforms until the product drops below exp(-lambda)
+    double L = exp(-lambda);
+    double p = 1.0;
+    int k = 0;
+    do{
+      k++;
+      p *= mrand_pop_pos(mr);
+    }while(p > L);
+    return k-1;
+  }
+  // PTRS, transformed rejection with squeeze (Hormann 1993)
+  double slam = sqrt(lambda);
+  double loglam = log(lambda);
+  double b = 0.931+2.53*slam;
+  double a = -0.059+0.02483*b;
+  double invalpha = 1.1239+1.1328/(b-3.4);
+  double vr = 0.9277-3.6224/(b-2.0);
+  while(1){
+    double U = mrand_pop(mr)-0.5;
+    double V = mrand_pop_pos(mr);
+    double us = 0.5-fabs(U);
+    double k = floor((2.0*a/us+b)*U+lambda+0.43);
+    if(us >= 0.07 && V <= vr)
+      return (int) k;
+    if(k < 0.0 || (us < 0.013 && V > us))
+      continue;
+    if(log(V)+log(invalpha)-log(a/(us*us)+b) <= -lambda+k*loglam-lgamma(k+1.0))
+      return (int) k;
+  }
+}
 
 #ifdef __WITH_MAIN__
 

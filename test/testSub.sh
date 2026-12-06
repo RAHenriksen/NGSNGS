@@ -79,7 +79,8 @@ echo "--------------------------------------------------------------------------
 
 ${PRG} -i ${IN} -r 1000 -f fq.gz -seq PE -s 34532 -t 1 -ld Gam,20,2 -mr 0.019 -cl 100 -qs 30 -o MutationRateSeqErr
 handle_error
-#md5sum MutationRateSeqErr_R1.fq.gz
-#md5sum MutationRateSeqErr_R2.fq.gz
+# compare the content: the gz bytes differ between zlib and libdeflate builds of htslib
+gzip -dc MutationRateSeqErr_R1.fq.gz > MutationRateSeqErr_R1.fq
+gzip -dc MutationRateSeqErr_R2.fq.gz > MutationRateSeqErr_R2.fq
 
 md5sum -c TestSub.md5 || exit 2;
