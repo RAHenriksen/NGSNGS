@@ -61,8 +61,14 @@ expect_fail "unknown -f"                   -i ${IN} -l 100 -r 10 -t 1 -s 1 -seq 
 expect_fail "fq without quality profile"   -i ${IN} -l 100 -r 10 -t 1 -s 1 -seq SE -f fq
 expect_fail "unknown option"               -i ${IN} -l 100 --nosuchoption $B
 BED=../../data/variants/mt_capture.bed.gz
-expect_fail "-fl with -bed"                 -i ${IN} -l 100 -bed ${BED} -fl 30 $B
-expect_fail "-fl with -bed-complement"      -i ${IN} -l 100 -bed-complement ${BED} -fl 30 $B
+VCF=../../data/variants/mt_snp_diploid.vcf.gz
+expect_fail "-flanking with -bed"           -i ${IN} -l 100 -bed ${BED} -flanking 30 $B
+expect_fail "-flanking with -bed-complement" -i ${IN} -l 100 -bed-complement ${BED} -flanking 30 $B
+expect_fail "-flanking without -vcf"        -i ${IN} -l 100 -flanking 30 $B
+expect_fail "-flanking below -1"            -i ${IN} -l 100 -vcf ${VCF} -id 0 -flanking -2 $B
+expect_fail "old option -fl"                -i ${IN} -l 100 -vcf ${VCF} -id 0 -fl 30 $B
+expect_fail "old option --capture"          -i ${IN} -l 100 -vcf ${VCF} -id 0 --capture $B
+expect_fail "old option -linkage"           -i ${IN} -l 100 -vcf ${VCF} -id 0 -linkage $B
 expect_fail "old option -incl"              -i ${IN} -l 100 -incl ${BED} $B
 expect_fail "old option -excl"              -i ${IN} -l 100 -excl ${BED} $B
 

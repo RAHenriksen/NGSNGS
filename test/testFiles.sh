@@ -352,16 +352,9 @@ END {
 
 echo " "
 echo "---------------------------------------------------------------------"
-echo "4) Testing single-end capture simulations of variations from vcf file"
+echo "4) Testing single-end capture simulations of the regions around the variants of a vcf file"
 echo "---------------------------------------------------------------------"
-${PRG} -i ${VCFIN} -r 1000 -s 1 -l 100 -seq SE -vcf ${VCFFILE} -id 0 -f fq -qs 40 -ne -fl 200 --capture -o DiploidCapture
-handle_error
-
-echo " "
-echo "------------------------------------------------------------------------------------"
-echo "5) Testing single-end linkage disequilibrium simulations of variations from vcf file"
-echo "------------------------------------------------------------------------------------"
-${PRG} -i ${VCFIN} -r 1000 -s 1 -l 100 -seq SE -vcf ${VCFFILE} -t 1 -id 2 -f fa -fl 200 -linkage -o DiploidLinkage
+${PRG} -i ${VCFIN} -r 1000 -s 1 -l 100 -seq SE -vcf ${VCFFILE} -id 0 -f fq -qs 40 -ne -flanking 200 -o DiploidFlanking
 handle_error
 echo " "
 echo "---------------------------------------------------------------------------------------------------------------"

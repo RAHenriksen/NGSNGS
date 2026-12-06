@@ -1,6 +1,6 @@
 #ifndef VCF_CIRKUS_H
 #define VCF_CIRKUS_H
-// everything that reads a VCF/BCF file: -vcf, --capture and -linkage
+// everything that reads a VCF/BCF file: -vcf (with -flanking)
 #include <map>
 #include <htslib/vcf.h>
 #include "fasta_sampler.h"
@@ -28,19 +28,14 @@ void vcf_reader_close(vcf_reader *vr);
 
 int *fabcflookup(bcf_hdr_t *bcf_hdr,char2int &fai2idx,int &maxIndex);
 
-// -vcf: adds the sample's variants, one copy of each chromosome with variants per allele
-int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int HeaderIndiv,const char* Name);
+// -vcf: adds the sample's variants, one copy of each chromosome with variants per allele;
+// with flanking >= 0 also sets fs->BedReferenceEntries to the regions around the variants
+int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int HeaderIndiv,const char* Name,long flanking);
 
-// -vcf: internal copies of the chromosomes per allele
+// internal copies of the chromosomes per allele
 int extend_fasta_sampler(fasta_sampler *fs,int fs_chr_idx,int ploidy,const char* Name);
 
-// --capture and -linkage: regions around the variants
-fasta_sampler *fasta_sampler_alloc_vcf(const char *fa, const char *bcffilename,int id,const char* Name,size_t flanking);
-fasta_sampler *fasta_sampler_alloc_vcf_LD(const char *fa, const char *bcffilename,int id,const char* Name,size_t flanking);
-void fasta_sampler_destroy_captureLD(fasta_sampler *fs);
-
-BedEntry* vcftobedentries(const char* bcffilename, int id,const char* Name,size_t flanking, int* entryCount,int* ploidy);
-void addVariant(BedEntry* entry, const char* variant,int position);
-BedEntry* VCFLinkageDisequilibrium(BedEntry* entries, int entryCount, int* mergedCount,int ploidy,size_t flanking);
+// replaces the sequences by the regions in fs->BedReferenceEntries
+void fasta_sampler_keep_regions(fasta_sampler *fs);
 
 #endif

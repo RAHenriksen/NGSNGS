@@ -81,8 +81,7 @@ The following features has been added since its publication in January 2023. See
 * Fixed number of stochastic SNP's (-v): adds a fixed number of randomg mutations ot the input reference genome (-i)
 * Simulate reads solely from regions of interest across the genome (-bed): the regions are given in a bed file. This can be used for CAPTURE sequencing simulation. (Called -incl in earlier versions, which also added 30 flanking nucleotides by default; widen the regions in the bed file instead, e.g. `bedtools slop -b 30`.)
 * Simulate reads from everything except the regions in a bed file (-bed-complement). (Called -excl in earlier versions.)
-* Added capture (-cap|--capture) simulations of regions solely containing variants provided by the vcf or bcf file (-vcf|-bcf)
-* Added simulation of variants in LD (-linkage), by merging those regions in vcf which overlaps with each other after adding number of flanking (-fl) nucleotide to the variant position
+* Capture simulation of the regions around the variants of a vcf or bcf file (-vcf -flanking N): only N nucleotides on each side of the sample's variants, with overlapping regions merged so nearby variants are simulated together in phase. (Replaces -cap|--capture and -linkage of earlier versions.)
 * Added -name | --headername option to provide an individuals name when simulating variants from vcf files, with the name defined in vcf header
 * Simulate mismatches from a provided mismatch matrix (-m3 || --mismatchmatrix) created from a metagenomic datasets from metaDMG https://github.com/metaDMG-dev/metaDMG-cpp
 * Store (-Dumpm3) the converted mismatch matrix (provided with -m3) into a NGSNGS format which can be used for mismatch files -mf 
@@ -160,7 +159,6 @@ Simulation mode:
 -bed | --bed: 			 Simulate sequencing reads solely from the regions in the input bed file.
 -bed-complement | --bed-complement: Simulate sequencing reads from everything except the regions in the input bed file.
 					 The bed regions are used as they are; to add flanks, widen them first (e.g. bedtools slop).
--fl | --flanking: 		 Number of nucleotides on each side of the variants for --capture and -linkage, default = 30.
 
 Reference Variations:
 
@@ -177,8 +175,9 @@ Genetic Variations:
 
 -DumpVCF:			 The prefix of an internally generated fasta file, containing the sequences representing the haplotypes with the variations from the provided
 				 vcf file, for diploid individuals the fasta file contains two copies of the reference genome with the each allelic genotype.
--cap | --capture	Simulates sequence reads solely from regions with variants provided by -vcf input, each variant is treated as an indepdent region
--linkage | --linkagedisequilibrium	Simulates sequence reads from regions with variants provided by -vcf input, where varaiants in close proximity is treated as being in LD and simulated together
+-flanking | --flanking:		 Simulate sequencing reads solely from the regions this many nucleotides on each side of the sample's variants (-vcf);
+				 regions that overlap are merged, so nearby variants stay on the same read in phase. Read names use the coordinates
+				 of each allele, as in the -DumpVCF file. Default = -1, the whole genome.
 
 Stochastic Variations:
 

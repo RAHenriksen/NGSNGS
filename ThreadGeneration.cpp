@@ -51,21 +51,21 @@ void Header_func(htsFormat *fmt_hts,const char *outfile_nam,samFile *outfile,sam
 
 void* ThreadInitialization(const char* version,char CommandArray[LENS],int thread_no,int threadwriteno,size_t BufferLength,
                         const char* refSseq,const char* Specific_Chr,int seed,int RandMacro,
-                        const char* OutputName,outputformat_e OutputFormat,int Align,seqtype_e SeqType,int simmode,size_t reads,size_t flankingregion, const char* BedFile, int MaskBed,
+                        const char* OutputName,outputformat_e OutputFormat,int Align,seqtype_e SeqType,int simmode,size_t reads,long flankingregion, const char* BedFile, int MaskBed,
                         const char* Sizefile,int FixedSize,int SizeDistType, double val1, double val2,int Lowerlimit,
                         int AddAdapt,const char* Adapter_1,const char* Adapter_2,const char* Polynt,
                         int DoSeqErr,const char* QualStringFlag,int qualstringoffset,const char* QualProfile1,const char* QualProfile2,int FixedQual,int readcycle,int readcycle_fix,
                         int doMisMatchErr,const char* SubProfile,int MisLength,const char* MisMatchMatrix,const char* M3outname,
                         float BriggsParam[4],int DoNonBiotin,int DoBiotin,int Duplicates,
                         double mutationrate, size_t referencevariations, int generations,char* VariationfileDump,
-                        const char *VariantFile,int HeaderIndivIdx,const char* NameIndiv,const char* VCFfileDump,int CaptureVCF,int linkage,
+                        const char *VariantFile,int HeaderIndivIdx,const char* NameIndiv,const char* VCFfileDump,
                         float IndelFuncParam[4],int DoIndel,const char* IndelDumpFile){
 
 
   /*
   NGSNGS overall -                        @param const char* version,char CommandArray[LENS],int thread_no,int threadwriteno,size_t BufferLength
   Reference specific -                    @param const char* refSseq,const char* Specific_Chr,int seed,int RandMacro,
-  simulation and output specific -        @param const char* OutputName,outputformat_e OutputFormat,int Align,seqtype_e SeqType,int simmode,size_t reads,size_t flankingregion, const char* BedFile, int MaskBed,
+  simulation and output specific -        @param const char* OutputName,outputformat_e OutputFormat,int Align,seqtype_e SeqType,int simmode,size_t reads,long flankingregion, const char* BedFile, int MaskBed,
   fragment length specific -              @param const char* Sizefile,int FixedSize,int SizeDistType, double val1, double val2,int Lowerlimit,
   
   Additional nucleotide post 
@@ -75,7 +75,7 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
   PMD specific -                          @param float BriggsParam[4],int DoNonBiotin,int DoBiotin,int Duplicates,
   Reference specific 
     stochastic variation -                @param double mutationrate, size_t referencevariations, int generations,
-  Allele specific variations -            @param const char *VariantFile,int HeaderIndivIdx,const char* NameIndiv,const char* VCFfileDump,int CaptureVCF,int linkage,
+  Allele specific variations -            @param const char *VariantFile,int HeaderIndivIdx,const char* NameIndiv,const char* VCFfileDump,
   sequencing read specific stochastic 
     indels variations -                   @param float IndelFuncParam[4],int DoIndel,const char* IndelDumpFile
   */
@@ -90,8 +90,6 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
   fasta_sampler *reffasta;
 
   int bedfilesample = 0;
-  int vcfcapture = 0;
-  int LD = 0;
   
   /*
 
@@ -100,17 +98,17 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
   */ 
 
   // Allocation for reference genomes depending on simulation type
-  if(Specific_Chr == NULL && BedFile == NULL && MaskBed == 0 && CaptureVCF == 0 && linkage == 0){
+  if(Specific_Chr == NULL && BedFile == NULL && MaskBed == 0){
     // all chromosomes/contigs/scaffolds from input reference genome
     reffasta = fasta_sampler_alloc_full(refSseq);
     fprintf(stderr,"\t-> Allocated memory for full genome with %d chromosomes/contigs/scaffolds from input reference genome (-i) with the full length %zu nt\n",reffasta->nref,reffasta->seq_l_total);
   }
-  else if(Specific_Chr != NULL && BedFile == NULL && MaskBed == 0 && CaptureVCF == 0 && linkage == 0){
+  else if(Specific_Chr != NULL && BedFile == NULL && MaskBed == 0){
     // Subset of chromosomes/contigs/scaffolds from input reference genome
     reffasta = fasta_sampler_alloc_subset(refSseq,Specific_Chr);
     fprintf(stderr,"\t-> Allocated memory for subset (-chr) of the input reference genome (-i) with %d chromosomes/contigs/scaffolds with the full length %zu nt\n",reffasta->nref,reffasta->seq_l_total);
   }
-  else if(Specific_Chr == NULL && BedFile != NULL && MaskBed == 0 && CaptureVCF == 0 && linkage == 0){
+  else if(Specific_Chr == NULL && BedFile != NULL && MaskBed == 0){
     // Creating pseudo chromosomes/contigs/scaffolds from input reference genome from regions of interest in bed file
 
     reffasta = fasta_sampler_alloc_bedentry(refSseq,BedFile);
@@ -118,7 +116,7 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
     
     fprintf(stderr,"\t-> Allocated memory for regions of interest (-bed) from the input reference genome (-i) with %d chromosomes/contigs/scaffolds with the full length %zu nt\n",reffasta->nref,reffasta->seq_l_total);
   }
-  else if(Specific_Chr == NULL && BedFile != NULL && MaskBed == 1 && CaptureVCF == 0 && linkage == 0){
+  else if(Specific_Chr == NULL && BedFile != NULL && MaskBed == 1){
     // Creating pseudo chromosomes/contigs/scaffolds from input reference genome and masking specified genomic regions in bed file
 
     reffasta = fasta_sampler_alloc_maskbedentry(refSseq,BedFile);
@@ -126,35 +124,9 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
 
     fprintf(stderr,"\t-> Allocated memory masking regions (-bed-complement) within the genome from the input reference genome (-i) with a total of %d chromosomes/contigs/scaffolds with the full length %zu nt\n",reffasta->nref,reffasta->seq_l_total);
   }
-  else if(Specific_Chr == NULL && BedFile == NULL && MaskBed == 0 && CaptureVCF == 1 && linkage == 0){
-    // Creating pseudo chromosomes/contigs/scaffolds from those defined in both reference genome and vcf file, creating genome of interest with variations 
-
-    if(VariantFile){
-      reffasta = fasta_sampler_alloc_vcf(refSseq,VariantFile,HeaderIndivIdx,NameIndiv,flankingregion);
-      vcfcapture = 1;
-    }
-    else{
-      fprintf(stderr,"For --capture simulation, please provide -vcf file or consider simulating regions of interest (-bed) or mask regions (-bed-complement) using bed file\n");
-      exit(1);
-    }
-    fprintf(stderr,"\t-> Allocated memory capturing regions (--capture) with variants (-vcf) within the genome from the input reference genome (-i) with %d chromosomes/contigs/scaffolds with the full length %zu nt\n",reffasta->nref,reffasta->seq_l_total);
-  }
-  else if(Specific_Chr == NULL && BedFile == NULL && MaskBed == 0 && CaptureVCF == 0 && linkage == 1){
-    // Creating pseudo chromosomes/contigs/scaffolds from those defined in both reference genome and vcf file, creating genome of interest with variations in LD 
-
-    if(VariantFile){
-      reffasta = fasta_sampler_alloc_vcf_LD(refSseq,VariantFile,HeaderIndivIdx,NameIndiv,flankingregion);
-      LD = 1;
-    }
-    else{
-      fprintf(stderr,"For linkage disequilibrium simulation, please provide -vcf file or consider simulating regions of interest (-bed) or mask regions (-bed-complement) using bed file\n");
-      exit(1);
-    }
-
-  }
   else{
     fprintf(stderr,"\t-> error allocation memory for %d chromosomes/contigs/scaffolds from input reference genome - please check with helppage in terms of parameters and the simulation mode\n",reffasta->nref);
-    fprintf(stderr,"\t\t conflicts might arise depending on chosen -i, -chr, -bed, -vcf & -capture\n");
+    fprintf(stderr,"\t\t conflicts might arise depending on chosen -i, -chr, -bed, -bed-complement & -vcf\n");
     exit(1);
   }
   
@@ -168,8 +140,9 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
   */ 
 
   // biological variants for a given individual within a population
-  if(VariantFile && CaptureVCF == 0 && linkage == 0){
-    add_vcf_variants(reffasta,VariantFile,HeaderIndivIdx,NameIndiv);
+  if(VariantFile){
+    add_vcf_variants(reffasta,VariantFile,HeaderIndivIdx,NameIndiv,flankingregion);
+    // the dump holds the whole chromosomes of each allele, also with -flanking
     if(VCFfileDump!=NULL){
       char dumpfile1[512];
       const char* dumpfile1prefix = VCFfileDump;
@@ -178,6 +151,12 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
       strcat(dumpfile1,dumpfile1suffix);
       const char* dumpfilefull = dumpfile1;
       dump_internal(reffasta,dumpfilefull);
+    }
+    if(flankingregion >= 0){
+      // only the regions around the variants, read names in the coordinates of each allele (as for -bed)
+      fasta_sampler_keep_regions(reffasta);
+      bedfilesample = 1;
+      fprintf(stderr,"\t-> Kept %d regions of %ld nt on each side of the variants (-flanking) with the full length %zu nt\n",reffasta->nref,flankingregion,reffasta->seq_l_total);
     }
     fprintf(stderr, "\t-> Done adding variants from variant calling format, walltime used =  %.2f sec\n", (float)(time(NULL) - t_ref));
   }
@@ -525,7 +504,6 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
       struct_for_threads[i].rng_type = RandMacro;
       struct_for_threads[i].simmode = simmode;
       struct_for_threads[i].bedfilesample = bedfilesample;
-      struct_for_threads[i].VCFcapture = vcfcapture;
 
       // Sequence alteration models
         // 1) nucleotide quality score and sequencing errors,  
@@ -624,12 +602,7 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
     if (p.pool)
       hts_tpool_destroy(p.pool);
     
-    if(CaptureVCF == 0 && linkage == 0){
-      fasta_sampler_destroy(reffasta);
-    }
-    else{
-      fasta_sampler_destroy_captureLD(reffasta);
-    }
+    fasta_sampler_destroy(reffasta);
 
     // clean up memory
     for(int i=0;i<nthreads;i++)

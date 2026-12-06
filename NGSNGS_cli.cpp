@@ -12,7 +12,7 @@ argStruct *getpars(int argc,char ** argv){
   mypars->SamplThreads = 1;
   mypars->CompressThreads = 1;
   int compress_t_y_n = 0; // set to no pr default
-  int flanking_given = 0; // -fl seen on the command line
+  int flanking_given = 0; // -flanking seen on the command line
 
   // Simulation mode
   mypars->simmode = 0;
@@ -39,10 +39,8 @@ argStruct *getpars(int argc,char ** argv){
   mypars->Glob_seed_binary = 0;
   mypars->rng_type = -1;
   mypars->BedFile = NULL;
-  mypars->flankingregion = 30;
+  mypars->flankingregion = -1; // -1: the whole genome; N >= 0 with -vcf: only N nt on each side of the variants
   mypars->MaskBed = 0;
-  mypars->CaptureVCF = 0;
-  mypars->linkage = 0;
 
   // Sequence alteration models
   // 1) nucleotide quality score and sequencing errors,  
@@ -276,7 +274,7 @@ argStruct *getpars(int argc,char ** argv){
     else if(strcasecmp("-circ",*argv)==0 || strcasecmp("--circular",*argv)==0){
       mypars->simmode = 1;
     }
-    else if(strcasecmp("-fl",*argv)==0 || strcasecmp("--flanking",*argv)==0){
+    else if(strcasecmp("-flanking",*argv)==0 || strcasecmp("--flanking",*argv)==0){
       mypars->flankingregion = atol(*(++argv));
       flanking_given = 1;
     }
@@ -286,12 +284,6 @@ argStruct *getpars(int argc,char ** argv){
     else if(strcasecmp("-bed-complement",*argv)==0 || strcasecmp("--bed-complement",*argv)==0){
       mypars->BedFile = strdup(*(++argv));
       mypars->MaskBed = 1;
-    }
-    else if(strcasecmp("-cap",*argv)==0 || strcasecmp("--capture",*argv)==0){
-      mypars->CaptureVCF = 1;
-    }
-    else if(strcasecmp("-linkage",*argv)==0 || strcasecmp("--linkagedisequilibrium",*argv)==0){
-      mypars->linkage = 1;
     }
     else{
       fprintf(stderr,"Unrecognized input option %s, see NGSNGS help page\n\n",*(argv));
@@ -313,13 +305,16 @@ argStruct *getpars(int argc,char ** argv){
   }
 
   if(flanking_given && mypars->BedFile){
-    fprintf(stderr,"-fl does not apply to -bed or -bed-complement, which use the BED regions as they are; widen the regions in the BED file instead (e.g. bedtools slop)\n");
+    fprintf(stderr,"-flanking does not apply to -bed or -bed-complement, which use the BED regions as they are; widen the regions in the BED file instead (e.g. bedtools slop)\n");
     exit(1);
   }
-
-  if(mypars->linkage == 1 && mypars->CaptureVCF == 1){
-    fprintf(stderr,"Conflicting simulations for genome-of-interest with variants, please provide either -linkage or -capture");
-    exit(1);  
+  if(flanking_given && mypars->vcffile == NULL){
+    fprintf(stderr,"-flanking only applies to -vcf\n");
+    exit(1);
+  }
+  if(mypars->flankingregion < -1){
+    fprintf(stderr,"-flanking must be -1 (the whole genome) or a number of nucleotides >= 0, not %ld\n",mypars->flankingregion);
+    exit(1);
   }
 
   // Ensure the required argument are parsed after all arguments have been provided

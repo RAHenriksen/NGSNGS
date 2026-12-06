@@ -5,10 +5,8 @@
 #include <htslib/vcf.h>
 #include "fasta_sampler.h"
 #include "vcf_cirkus.h"
-#include "NGSNGS_misc.h"
 #include <cstdlib>
 
-#define INITIAL_BED_CAPACITY 100
 #define MAX_PLOIDY 5 // the size of the copy table in fasta_sampler.pldmap
 
 vcf_reader *vcf_reader_open(const char *filename,int id,const char *name){
@@ -153,7 +151,15 @@ static bool variant_before(const vcf_variant &a,const vcf_variant &b){
 // Builds every copy of chromosome chr_idx from the unchanged reference: for each variant in
 // position order, the reference bases up to it are copied, then the allele instead of REF.
 // A variant that starts inside one already applied on that copy is skipped with a warning.
-static void apply_variants(fasta_sampler *fs,int chr_idx,int ploidy,std::vector<vcf_variant> &vars){
+// a variant as applied to one copy: reference position, REF length and the change in length
+typedef struct{
+  long pos;
+  long ref_len;
+  long delta;
+}applied_variant;
+
+static void apply_variants(fasta_sampler *fs,int chr_idx,int ploidy,std::vector<vcf_variant> &vars,
+                           std::vector<applied_variant> *applied){
   std::stable_sort(vars.begin(),vars.end(),variant_before);
   const char *ref = fs->seqs[chr_idx];
   long ref_l = fs->seqs_l[chr_idx];
@@ -181,6 +187,8 @@ static void apply_variants(fasta_sampler *fs,int chr_idx,int ploidy,std::vector<
       seq.append(ref+last,pos-last);
       seq.append(allele);
       last = pos + len;
+      applied_variant av = {pos, len, (long) strlen(allele) - len};
+      applied[k].push_back(av);
     }
     seq.append(ref+last,ref_l-last);
     newseq[k] = strdup(seq.c_str());
@@ -194,7 +202,75 @@ static void apply_variants(fasta_sampler *fs,int chr_idx,int ploidy,std::vector<
   }
 }
 
-int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int id,const char* Name){
+// -flanking: the regions around the variants of one chromosome
+typedef struct{
+  int chr_idx;                                     // the chromosome (copy 0) in fs
+  int ploidy;
+  std::vector<applied_variant> applied[MAX_PLOIDY]; // per copy
+  std::vector<std::pair<long,long> > ref_regions;  // half-open, reference coordinates
+}region_set;
+
+// [pos - flanking, pos + len(REF) + flanking) around every variant, clamped to the chromosome,
+// with overlapping or adjacent regions merged; vars are sorted by position
+static std::vector<std::pair<long,long> > flank_and_merge(const std::vector<vcf_variant> &vars,long ref_l,long flanking){
+  std::vector<std::pair<long,long> > out;
+  for(size_t v=0;v<vars.size();v++){
+    long b = vars[v].pos - flanking;
+    long e = vars[v].pos + (long) strlen(vars[v].ref) + flanking;
+    if(b < 0) b = 0;
+    if(e > ref_l) e = ref_l;
+    if(!out.empty() && b <= out.back().second){
+      if(e > out.back().second)
+        out.back().second = e;
+    }
+    else
+      out.push_back(std::make_pair(b,e));
+  }
+  return out;
+}
+
+// a reference position in the coordinates of a copy: shifted by the length changes of the variants
+// applied to that copy that end at or before it (a region boundary is never inside a variant)
+static long ref_to_copy(const std::vector<applied_variant> &applied,long p){
+  long shift = 0;
+  for(size_t i=0;i<applied.size() && applied[i].pos + applied[i].ref_len <= p;i++)
+    shift += applied[i].delta;
+  return p + shift;
+}
+
+// sets fs->BedReferenceEntries to the regions of every copy, in the coordinates of that copy
+// (1-based, inclusive, like -bed), named after the copy
+static void vcf_set_regions(fasta_sampler *fs,std::vector<region_set> &regions){
+  std::vector<BedEntry> entries;
+  for(size_t r=0;r<regions.size();r++){
+    int *copies = fs->pldmap[regions[r].chr_idx];
+    for(int k=0;k<regions[r].ploidy;k++){
+      const char *name = fs->seqs_names[copies[k]];
+      if(strlen(name) >= MAX_CHROM_NAME_LEN){
+        fprintf(stderr,"Error: the name %s is longer than %d characters\n",name,MAX_CHROM_NAME_LEN-1);
+        exit(1);
+      }
+      for(size_t i=0;i<regions[r].ref_regions.size();i++){
+        BedEntry be;
+        memset(&be,0,sizeof(be));
+        strcpy(be.chromosome,name);
+        be.start = ref_to_copy(regions[r].applied[k],regions[r].ref_regions[i].first) + 1;
+        be.end = ref_to_copy(regions[r].applied[k],regions[r].ref_regions[i].second);
+        entries.push_back(be);
+      }
+    }
+  }
+  if(entries.empty()){
+    fprintf(stderr,"Error: the sample has no variants, so -flanking leaves nothing to simulate from\n");
+    exit(1);
+  }
+  free(fs->BedReferenceEntries);
+  fs->BedReferenceEntries = (BedEntry*) malloc(entries.size()*sizeof(BedEntry));
+  memcpy(fs->BedReferenceEntries,&entries[0],entries.size()*sizeof(BedEntry));
+  fs->BedReferenceCount = entries.size();
+}
+
+int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int id,const char* Name,long flanking){
   /*
     add_vcf_variants - Adds the variants of one sample from a VCF/BCF file to the reference: every chromosome
     with variants gets one copy per allele (ploidy), and in copy k each variant's REF is replaced by the
@@ -204,6 +280,8 @@ int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int id,const char
     @param bcffilename: The path to the VCF file containing variant information.
     @param id: The index of the sample in the VCF file. If negative, the sample will be identified by name.
     @param Name: The name of the sample to be used if `id` is negative.
+    @param flanking: -1 to keep the whole chromosomes; N >= 0 to set fs->BedReferenceEntries to the regions
+                     N nucleotides on each side of the variants (see vcf_set_regions), for fasta_sampler_keep_regions
 
     #CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	HG00096	HG00097	HG00099
 
@@ -281,9 +359,17 @@ int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int id,const char
   }
   fprintf(stderr,"\t-> Done reading the provided variants from the -vcf\n");
 
-  // build the copies of each chromosome with variants
+  // build the copies of each chromosome with variants, and with -flanking the regions around the variants
+  std::vector<region_set> regions;
   for(std::map<int,std::vector<vcf_variant> >::iterator it=variants.begin();it!=variants.end();it++){
-    apply_variants(fs,it->first,chr_ploidy[it->first],it->second);
+    region_set rs;
+    rs.chr_idx = it->first;
+    rs.ploidy = chr_ploidy[it->first];
+    long ref_l = fs->seqs_l[it->first];
+    apply_variants(fs,it->first,rs.ploidy,it->second,rs.applied);
+    if(flanking >= 0)
+      rs.ref_regions = flank_and_merge(it->second,ref_l,flanking);
+    regions.push_back(rs);
     for(size_t v=0;v<it->second.size();v++){
       free(it->second[v].ref);
       for(int k=0;k<MAX_PLOIDY;k++)
@@ -303,274 +389,13 @@ int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int id,const char
     fs->char2idx[new_name] = i;
   }
 
+  if(flanking >= 0)
+    vcf_set_regions(fs,regions);
+
   delete[] bcf_idx_2_fasta_idx;
   fasta_sampler_setprobs(fs);
   vcf_reader_close(vr); // sample_name points into the header, so close only now
   return 0;
-}
-
-fasta_sampler *fasta_sampler_alloc_vcf(const char *fa, const char *bcffilename,int id,const char* Name,size_t flanking){
-   /*
-  fasta_sampler_alloc_vcf - Allocates and initializes a `fasta_sampler` object from an input reference FASTA file (-i) based on capture simulations 
-    extracting regions of interest in close proximity to the variant positions from a provided vcf
-  
-  @param fa: A string representing the path to the FASTA file from which sequences will be loaded.
-  @param bcffilename: A string representing the path to the VCF file containing the variant information.
-  @param id: An integer representing the identifier of an individual defined in the VCF header.
-  @param Name: A string representing the name of an individual defined in the VCF header.
-  @param flanking: A size_t value specifying the number of bases to include as flanking regions around the position in each VCF entry.
- 
-  similar to fasta_sampler_alloc_bedentry function
-  */
-  
-  // Allocate memory for the fasta_sampler object and load index
-  fasta_sampler *fs = new fasta_sampler;
-  fs->ws = NULL;
-  fs->fai = NULL;
-  fs->fai = load_fasta_index(fa);
-  fs->BedReferenceEntries = NULL;
-  fs->BedReferenceCount = 0;
-  int ploidy = 5;
-  
-  //Convert positions of vcf entries into a bed format with the provided flanking regions
-  fs->BedReferenceEntries = vcftobedentries(bcffilename,id,Name,flanking, &fs->BedReferenceCount,&ploidy);
-
-  // Initialize the number of references and allocate memory for sequence data,
-  fs->nref = fs->BedReferenceCount*ploidy; 
-  fs->seqs = new char* [fs->nref];
-  fs->seqs_l = new int[fs->nref];
-  fs->seqs_names = new char *[fs->nref];
-  fs->realnameidx = new int[fs->nref];
-
-  int nref_entry=0;
-
-  //create the names to extract the region obtained from variant positions using fai_fetch by also creating internal copies of the contigs depending on the ploidy
-  for(int i = 0; i < fs->BedReferenceCount; i++) {
-    for(int j = 0; j < ploidy; j++) {
-      int length = snprintf(NULL, 0, "%s:%d-%d", fs->BedReferenceEntries[i].chromosome, fs->BedReferenceEntries[i].start, fs->BedReferenceEntries[i].end);
-      fs->seqs_names[nref_entry] = (char*) malloc((length + 1) * sizeof(char));
-      if (fs->seqs_names[nref_entry] == NULL) {
-        fprintf(stderr, "Error allocating memory for seqs_names\n");
-        exit(1);
-      }
-      memset(fs->seqs_names[nref_entry], 0, (length + 1) * sizeof(char));
-      
-      //sprintf(fs->seqs_names[nref_entry], "%s:%d-%d", fs->BedReferenceEntries[i].chromosome, tmp_start, fs->BedReferenceEntries[i].end);
-
-      char chr_reg_tmp[128];
-      snprintf(chr_reg_tmp,sizeof(chr_reg_tmp),"%s:%d-%d", fs->BedReferenceEntries[i].chromosome, fs->BedReferenceEntries[i].start, fs->BedReferenceEntries[i].end);      
-
-      fs->seqs[nref_entry] = fai_fetch(fs->fai,chr_reg_tmp,fs->seqs_l+nref_entry);
-
-      if (fs->seqs[nref_entry] == NULL) {
-          fprintf(stderr, "Error fetching sequence from fai\n");
-          exit(1);
-      }
-
-      // Modify the fasta_sampler contig sequence to include variant
-      fs->seqs[nref_entry][fs->BedReferenceEntries[i].overlappositions[0]-fs->BedReferenceEntries[i].start] = *fs->BedReferenceEntries[i].variants[j];
-
-      // Update sequence name to reflect the allele and region
-      int new_length = snprintf(NULL, 0, "%sallele%d:%d-%d", fs->BedReferenceEntries[i].chromosome, j+1, fs->BedReferenceEntries[i].start, fs->BedReferenceEntries[i].end);
-      fs->seqs_names[nref_entry] = (char*) realloc(fs->seqs_names[nref_entry], (new_length + 1) * sizeof(char));
-      fs->char2idx[fs->seqs_names[nref_entry]] = nref_entry;
-
-      snprintf(fs->seqs_names[nref_entry], new_length + 1, "%sallele%d:%d-%d", fs->BedReferenceEntries[i].chromosome, j+1, fs->BedReferenceEntries[i].start, fs->BedReferenceEntries[i].end);
-
-      nref_entry++;
-    }
-  }
-
-  for(int i=0;i<fs->nref;i++){
-    fs->realnameidx[i] = i;
-  }
-  if(fs->nref==0){
-    exit(1);
-  }
-  fasta_sampler_setprobs(fs);
-
-  // the initialized fasta_sampler object with regions solely overlapping the desired variant entries within a vcf file, each contig contains only one vcf entry
-
-  return fs;
-}
-
-fasta_sampler *fasta_sampler_alloc_vcf_LD(const char *fa, const char *bcffilename,int id,const char* Name,size_t flanking){
-  /*
-  fasta_sampler_alloc_vcf_LD - Allocates and initializes a `fasta_sampler` object from an input reference FASTA file (-i) based on capture simulations 
-    extracting regions of interest in close proximity to the variant positions from a provided vcf, assuming those regions with variants which overlap is in Linkage Disequilibrium
-    such that the copies of the contigs can contain numerous variants
-  
-  @param fa: A string representing the path to the FASTA file from which sequences will be loaded.
-  @param bcffilename: A string representing the path to the VCF file containing the variant information.
-  @param id: An integer representing the identifier of an individual defined in the VCF header.
-  @param Name: A string representing the name of an individual defined in the VCF header.
-  @param flanking: A size_t value specifying the number of bases to include as flanking regions around the position in each VCF entry.
- 
-  similar to fasta_sampler_alloc_vcf function
-  */
-
-  // Allocate memory for the fasta_sampler object and load index
-  fasta_sampler *fs = new fasta_sampler;
-  fs->ws = NULL;
-  fs->fai = NULL;
-  fs->fai = load_fasta_index(fa);
-  fs->BedReferenceEntries = NULL;
-  fs->BedReferenceCount = 0;
-  int ploidy = 5;
-
-  int BedEntryCount = 0;
-  BedEntry* BedEntries = NULL;
-
-  //Convert positions of vcf entries into a bed format with the provided flanking regions
-  BedEntries = vcftobedentries(bcffilename,id,Name,flanking,&BedEntryCount,&ploidy);
-
-  //merge those regions after flanking nucleotides has been added to variant position - assuming variants in LD
-  int mergedCount = 0;
-  fs->BedReferenceEntries = VCFLinkageDisequilibrium(BedEntries,BedEntryCount, &fs->BedReferenceCount,ploidy,flanking);
-  
-  // Free memory created from the vcf file
-  for(int i = 0; i<BedEntryCount;i++){
-    for(int j = 0; j < BedEntries[i].ploidy; j++){
-      free(BedEntries[i].variants[j]);
-    }
-    free(BedEntries[i].overlappositions);
-    free(BedEntries[i].variants);
-  }
-  free(BedEntries);
-
-  // Initialize the number of references and allocate memory for sequence data,
-  fs->nref = fs->BedReferenceCount*ploidy; 
-  //fprintf(stderr,"total entries %d\n",fs->nref);
-  fs->seqs = new char* [fs->nref];
-  fs->seqs_l = new int[fs->nref];
-  fs->seqs_names = new char *[fs->nref];
-  fs->realnameidx = new int[fs->nref];
-
-  int nref_entry=0;
-
-  //create the names to extract the region obtained from variant positions using fai_fetch by also creating internal copies of the contigs depending on the ploidy
-  for(int i = 0; i < fs->BedReferenceCount; i++) {
-    for(int j = 0; j < ploidy; j++) {
-
-      int length = snprintf(NULL, 0, "%s:%d-%d", fs->BedReferenceEntries[i].chromosome,fs->BedReferenceEntries[i].start, fs->BedReferenceEntries[i].end);
-      fs->seqs_names[nref_entry] = (char*) malloc((length + 1) * sizeof(char));
-      if (fs->seqs_names[nref_entry] == NULL) {
-        fprintf(stderr, "Error allocating memory for seqs_names\n");
-        exit(1);
-      }
-      memset(fs->seqs_names[nref_entry], 0, (length + 1) * sizeof(char));
-      //sprintf(fs->seqs_names[nref_entry], "%s:%d-%d", fs->BedReferenceEntries[i].chromosome, tmp_start, fs->BedReferenceEntries[i].end);
-      char chr_reg_tmp[128];
-      snprintf(chr_reg_tmp,sizeof(chr_reg_tmp),"%s:%d-%d", fs->BedReferenceEntries[i].chromosome,fs->BedReferenceEntries[i].start, fs->BedReferenceEntries[i].end);
-
-      fs->seqs[nref_entry] = fai_fetch(fs->fai,chr_reg_tmp,fs->seqs_l+nref_entry);
-      
-      if (fs->seqs[nref_entry] == NULL) {
-        fprintf(stderr, "Error fetching sequence from fai\n");
-        exit(1);
-      }
-      //fprintf(stderr,"fs->seqs_names[i] %d \t %s\n",i,chr_reg_tmp);
-      
-      for (int v=0;v<(fs->BedReferenceEntries[i].variantCount/ploidy);v++){
-        // adding the variations stored within each merged bed entry
-        int var_tmp_idx = v*ploidy+j;
-        int var_pos_tmp = fs->BedReferenceEntries[i].overlappositions[var_tmp_idx] - fs->BedReferenceEntries[i].start+1;
-        
-        // Modify the fasta_sampler contig sequence to include variant
-        if (var_pos_tmp >= 0 && var_pos_tmp < fs->seqs_l[nref_entry]) {
-          fs->seqs[nref_entry][var_pos_tmp] = *fs->BedReferenceEntries[i].variants[var_tmp_idx];
-        }
-        else {
-          fprintf(stderr, "Error: var_pos_tmp out of bounds.\n");
-        }
-
-        fs->seqs[nref_entry][var_pos_tmp] = *fs->BedReferenceEntries[i].variants[var_tmp_idx];
-      }
-      fs->seqs[nref_entry][fs->BedReferenceEntries[i].overlappositions[0]-1] = *fs->BedReferenceEntries[i].variants[j];
-      
-      // Update sequence name to reflect the allele and region
-      int new_length = snprintf(NULL, 0, "%sallele%d:%d-%d", fs->BedReferenceEntries[i].chromosome, j+1, fs->BedReferenceEntries[i].start, fs->BedReferenceEntries[i].end);
-      fs->seqs_names[nref_entry] = (char*) realloc(fs->seqs_names[nref_entry], (new_length + 1) * sizeof(char));
-      fs->char2idx[fs->seqs_names[nref_entry]] = nref_entry;
-
-      snprintf(fs->seqs_names[nref_entry], new_length + 1, "%sallele%d:%d-%d", fs->BedReferenceEntries[i].chromosome, j+1, fs->BedReferenceEntries[i].start, fs->BedReferenceEntries[i].end);   
-      nref_entry++;
-    }
-  }
-  
-  // Initialize the realnameidx with indices
-  for(int i=0;i<fs->nref;i++){
-    fs->realnameidx[i] = i;
-  }
-  if(fs->nref==0){
-    fprintf(stderr,"\t-> Possible error, no sequences loaded\n");
-    exit(1);
-  }
-  fasta_sampler_setprobs(fs);
-  
-  // the initialized fasta_sampler object with regions solely overlapping the desired variant entries within a vcf file, assuming variants in LD are present within the same contig 
-
-  return fs;
-}
-
-void fasta_sampler_destroy_captureLD(fasta_sampler *fs){
-    /*
-  fasta_sampler_destroy_captureLD - cleans up allocated memory for the fasta_sampler object created when assuming variants are in LD
-  
-  @param fs: A pointer to the `fasta_sampler` struct containing the sequences.
-  */
-
-  if (fs == NULL) return;
-
-  fai_destroy(fs->fai);
-  
-  for(int i=0;i<fs->nref;i++){
-    free(fs->seqs[i]);
-    free(fs->seqs_names[i]);
-  }
-  delete [] fs->seqs_names;
-  delete [] fs->seqs_l;
-  delete [] fs->seqs;
-  delete [] fs->realnameidx;
-
-  for(ploidymap::iterator it=fs->pldmap.begin();it!=fs->pldmap.end();it++){
-    delete [] it->second;
-  }
-  ransampl_free(fs->ws);
-
-  //handle the capture memory leak
-  if(fs->BedReferenceEntries[0].variantCount == 0){
-    for(int i = 0; i < (fs->nref/fs->BedReferenceEntries[0].ploidy); i++){
-      for(int j = 0; j < fs->BedReferenceEntries[i].ploidy; j++){
-        free(fs->BedReferenceEntries[i].variants[j]);
-      }
-      free(fs->BedReferenceEntries[i].overlappositions);
-      free(fs->BedReferenceEntries[i].variants);
-    }
-  }
-  else{
-    //fprintf(stderr,"entry count %d \t nref %d \t ploidy %d\n",fs->BedReferenceCount,fs->nref,fs->BedReferenceEntries[0].ploidy);
-    for(int i = 0; i < fs->BedReferenceCount; i++){
-      if (fs->BedReferenceEntries[i].variants){
-        for(int j = 0; j < fs->BedReferenceEntries[i].variantCount; j++){ //variantCount
-          free(fs->BedReferenceEntries[i].variants[j]);
-        }
-        free(fs->BedReferenceEntries[i].variants);
-      }
-      if (fs->BedReferenceEntries[i].overlappositions) {
-        free(fs->BedReferenceEntries[i].overlappositions); // Free the positions array
-      }
-      //fprintf(stderr,"TEST %d \n",fs->BedReferenceEntries[i].variantCount);
-    }
-  }
-
-  free(fs->BedReferenceEntries);
-
-  //bedentries[variant_number].overlappositions = (int*) malloc(sizeof(int));
-
-  //fs->BedReferenceCount;
-
-  delete fs;
 }
 
 int extend_fasta_sampler(fasta_sampler *fs,int fs_chr_idx,int ploidy,const char* sample_name){
@@ -658,264 +483,50 @@ int extend_fasta_sampler(fasta_sampler *fs,int fs_chr_idx,int ploidy,const char*
   return 0;
 }
 
-BedEntry* vcftobedentries(const char* bcffilename, int id,const char* Name,size_t flanking, int* entryCount,int* ploidy){
+void fasta_sampler_keep_regions(fasta_sampler *fs){
   /*
-  vcftobedentries - Reads a BCF/VCF file and extracts variant information to create BED entries with flanking regions in each end, to create pseudo-contigs from which we can sample.
-
-  @param bcffilename: The name of the BCF/VCF file to read.
-  @param id: The index of the sample; if negative, the sample name is used instead. (-id 0)
-  @param Name: The name of the sample to extract; used if id is negative. (-name HG00096)
-  @param flanking: The size of the flanking region to add around each variant position.
-  @param entryCount: A pointer to an integer updated with the count of BED entries created.
-  @param ploidy: A pointer to an integer with the inferred ploidy of the sample.
+  fasta_sampler_keep_regions - Replaces the sequences of a `fasta_sampler` by the regions in fs->BedReferenceEntries
+  (sequence name, 1-based inclusive start and end), named <sequence>:<start>-<end>. Used for -vcf with -flanking.
   */
+  int nref = fs->BedReferenceCount;
+  char **seqs = new char*[nref];
+  char **seqs_names = new char*[nref];
+  int *seqs_l = new int[nref];
+  int *realnameidx = new int[nref];
 
-  // initialize bed entries
-  int region_capacity = INITIAL_BED_CAPACITY;
-  BedEntry* bedentries = (BedEntry*) malloc(region_capacity * sizeof(BedEntry));
-  if (!bedentries) {
-    fprintf(stderr,"Error allocating memory");
-    exit(1);
+  for(int i=0;i<nref;i++){
+    BedEntry *be = fs->BedReferenceEntries+i;
+    char2int::iterator it = fs->char2idx.find(be->chromosome);
+    assert(it!=fs->char2idx.end());
+    seqs_l[i] = be->end - be->start + 1;
+    seqs[i] = strndup(fs->seqs[it->second] + be->start - 1, seqs_l[i]);
+    int len = snprintf(NULL,0,"%s:%d-%d",be->chromosome,be->start,be->end);
+    seqs_names[i] = (char*) malloc(len+1);
+    snprintf(seqs_names[i],len+1,"%s:%d-%d",be->chromosome,be->start,be->end);
+    realnameidx[i] = i;
   }
 
-  //open the vcf file, read the header and pick the sample
-  vcf_reader *vr = vcf_reader_open(bcffilename,id,Name);
-  bcf_hdr_t *bcf_head = vr->hdr;
-  int inferred_ploidy = vr->ploidy;
-  int variant_number = 0;
-  bcf_idpair_t *chr_info = bcf_head->id[BCF_DT_CTG];
-
-  // Iterate through each record in the BCF file to create BedEntry struct
-  while (vcf_reader_next(vr)) {
-    bcf1_t *brec = vr->rec;
-    int32_t *mygt = vr->gt;
-    inferred_ploidy = vr->ploidy;
-
-    // create the coordinate information in our internal bed struct from which we sample data
-    int fai_chr = brec->rid;
-    if (fai_chr == -1) {
-      fprintf(stderr, "Error: Chromosome name not found in the reference\n");
-      vcf_reader_close(vr);
-      free(bedentries);
-      exit(1);
-    }
-    int chr_end = chr_info[fai_chr].val->info[0];
-
-    // Ensure enough memory for BedEntry depending on variants
-    if (variant_number >= region_capacity) {
-      region_capacity *= 2;
-      BedEntry* temp = (BedEntry*) realloc(bedentries, region_capacity * sizeof(BedEntry));
-
-      if (!temp) {
-        fprintf(stderr,"Error reallocating memory for bed entries\n");
-        free(bedentries);
-        vcf_reader_close(vr);
-        exit(1);
-      }
-      bedentries = temp;
-      //free(temp);
-    }
-    
-    //initialize the variables for the struct despite remaining unused for the vcf capture
-    bedentries[variant_number].variantCount = 0; 
-    bedentries[variant_number].variants = (char**) malloc(inferred_ploidy * sizeof(char*));
-    
-    if (!bedentries[variant_number].variants){
-      fprintf(stderr, "Error allocating memory for variants\n");
-      free(bedentries[variant_number].overlappositions);
-      free(bedentries);
-      vcf_reader_close(vr);
-      exit(1);
-    }
-
-    int n = 1;
-    bedentries[variant_number].overlappositions = (int*) malloc(n * sizeof(int));
-      
-    if (!bedentries[variant_number].overlappositions) {
-      fprintf(stderr, "Error allocating memory for overlappositions\n");
-      free(bedentries);
-      vcf_reader_close(vr);
-      exit(1);
-    }
-
-    bedentries[variant_number].chromosome[0] = '\0'; // Ensure it's empty initially
-
-    //Assign initial values to struct
-    bedentries[variant_number].overlappositions[0] = (int)(brec->pos +1);
-    strcpy(bedentries[variant_number].chromosome,bcf_hdr_id2name(bcf_head, brec->rid));
-
-    //sscanf(line, "%s %d %d", bedentries[*entryCount].chromosome, &bedentries[*entryCount].start, &bedentries[*entryCount].end);  
-    int tmp_start = (size_t) brec->pos - (size_t) flanking; //size_t is unsigned integer thus non-negative values
-    size_t tmp_end = (size_t) brec->pos + (size_t) flanking; //size_t is unsigned integer thus non-negative values
-
-    if(tmp_start < 1){
-      // if flanking extend beyond chromosome start coordinate 
-      bedentries[variant_number].start = 1;
-      bedentries[variant_number].end = brec->pos + flanking;
-    }
-    else if(tmp_end > chr_end){
-      // if flanking extend beyond chromosome end coordinate  
-      bedentries[variant_number].start = brec->pos - flanking;
-      bedentries[variant_number].end = chr_end;
-    }
-    else{
-      bedentries[variant_number].start = brec->pos - flanking;
-      bedentries[variant_number].end = brec->pos + flanking;
-    }
-
-    /*
-    fprintf(stderr,"flanking start %d \t flanking end %d \t variation %d \n",bedentries[variant_number].start,bedentries[variant_number].end,bedentries[variant_number].overlappositions[0]);
-    fprintf(stderr,"postition %d \t allele 1 is %s \t allele 2 is %s \n",brec->pos+1,brec->d.allele[bcf_gt_allele(mygt[0])],brec->d.allele[bcf_gt_allele(mygt[1])]);
-    */
-
-    //bedentries[variant_number].variants = new char *[inferred_ploidy];
-
-    // Iterate through alleles from the inferred ploidy
-    for (int v = 0; v < inferred_ploidy; v++){
-      bedentries[variant_number].variants[v] = NULL;
-
-      const char* allele_str = brec->d.allele[bcf_gt_allele(mygt[v])];
-
-      if (allele_str != NULL) {
-        bedentries[variant_number].variants[v] = strdup(allele_str); // Duplicate the variant
-        if (bedentries[variant_number].variants[v] == NULL) {
-          fprintf(stderr, "Error duplicating allele string\n");
-          free(bedentries[variant_number].overlappositions);
-          free(bedentries[variant_number].variants);
-          free(bedentries);
-          vcf_reader_close(vr);
-          exit(1);
-        }
-      }
-
-      //fprintf(stderr,"NGSNGS_misc.cpp \t bed entry allele is %d \t %d \t %d \t %d \t %s \n",variant_number,v,bedentries[variant_number].start,bedentries[variant_number].end,bedentries[variant_number].variants[v]);
-      //brec->d.allele[bcf_gt_allele(mygt[v])]
-    }
-    //fprintf(stderr,"postition %d \t allele 1 is %s \t allele 2 is %s \n",brec->pos+1,brec->d.allele[bcf_gt_allele(mygt[0])],brec->d.allele[bcf_gt_allele(mygt[1])]);
-    bedentries[variant_number].ploidy = inferred_ploidy;
-    variant_number++;
+  for(int i=0;i<fs->nref;i++){
+    free(fs->seqs[i]);
+    free(fs->seqs_names[i]);
   }
+  delete [] fs->seqs;
+  delete [] fs->seqs_names;
+  delete [] fs->seqs_l;
+  delete [] fs->realnameidx;
+  for(ploidymap::iterator it=fs->pldmap.begin();it!=fs->pldmap.end();it++)
+    delete [] it->second;
+  fs->pldmap.clear();
 
-  inferred_ploidy = vr->ploidy;
-  *ploidy = inferred_ploidy;
-  *entryCount = variant_number;
-
-  vcf_reader_close(vr);
-
-  return bedentries;
-}
-
-void addVariant(BedEntry* entry, const char* variant,int position) {
-  /*
-  addVariant - Adds a new variant to its position in the BedEntry struct.
-
-  @param entry: Pointer to the BedEntry to which the variant will be added.
-  @param variant: The allele to be added.
-  @param position: The genomic position extracted from the bcf file for the variant.
-  */
-  
-  // Reallocate memory for the list of variants
-  char** newVariants = (char**) realloc(entry->variants, (entry->variantCount + 1) * sizeof(char*));
-  int* newPositions = (int*) realloc(entry->overlappositions, (entry->variantCount + 1) * sizeof(int));
-
-  if (!newVariants || !newPositions) {
-    fprintf(stderr, "Error reallocating memory for variants or positions\n");
-    
-    // If either allocation failed, avoid memory leaks by ensuring consistent state
-    if (newVariants) {
-      entry->variants = newVariants; // Ensure old memory is not lost
-    }
-    if (newPositions) {
-      entry->overlappositions = newPositions; // Ensure old memory is not lost
-    }
-    return;
-  }
-
-  // Update entries after reallocation
-  entry->variants = newVariants;
-  entry->overlappositions = newPositions;
-
-  // Add the new variant to the array
-  entry->variants[entry->variantCount] = strdup(variant);
-  if (!entry->variants[entry->variantCount]) {
-    fprintf(stderr, "Error allocating memory for variant string\n");
-    return;
-  }
-  
-  // Store the position in the overlap positions array
-  entry->overlappositions[entry->variantCount] = position; // Store the position
-
-  // Update the variant count
-  entry->variantCount++;
-}
-
-BedEntry* VCFLinkageDisequilibrium(BedEntry* entries, int entryCount, int* mergedCount,int ploidy,size_t flanking) {
-  /*
-  VCFLinkageDisequilibrium - Merges overlapping BedEntry regions with inserted variants to mimic variants in LD inherited together.
-
-  @param entries: Pointer to an array of BedEntry structures representing VCF regions.
-  @param entryCount: The number of entries in the input array.
-  @param mergedCount: Pointer to an integer to store the count of merged entries.
-  @param ploidy: The ploidy level of the variants.
-  @param flanking: The flanking size added to positions when adding variants.
-  */
-  
-  // Check for empty input
-  if (entryCount == 0) {
-    *mergedCount = 0;
-    return NULL;
-  }
-
-  // Allocate memory for the merged entries array
-  BedEntry* mergedEntries = (BedEntry*) malloc(entryCount * sizeof(BedEntry));
-  if (!mergedEntries) {
-    fprintf(stderr,"Error allocating memory for merged entries");
-    return NULL;
-  }
-  
-  // Initialize the first entry in the merged Entries
-  int j = 0;
-  mergedEntries[j] = entries[0];
-  mergedEntries[j].variantCount = 0;
-  mergedEntries[j].variants = NULL;
-  mergedEntries[j].overlappositions = NULL;
-
-  // Add initial variants from the first entry
-  for (int k = 0; k < ploidy; k++) {
-    addVariant(&mergedEntries[j], entries[0].variants[k],entries[0].start+flanking);
-  }
-
-  // Iterate through the entries and merge where applicable
-  for (int i = 1; i < entryCount; i++) {
-
-    // Check if the current merged entry overlaps with previous
-    if (strcmp(mergedEntries[j].chromosome, entries[i].chromosome) == 0 && mergedEntries[j].end >= entries[i].start) {
-      // Merge regions which overlaps and extend end coordinate to accomodate both regions
-      if (entries[i].end > mergedEntries[j].end) {
-        mergedEntries[j].end = entries[i].end;
-      }
-      // Add variants
-      for (int k = 0; k < ploidy; k++) {
-        addVariant(&mergedEntries[j], entries[i].variants[k],entries[i].start+flanking);
-      }
-    }
-    else {
-      // No overlap, move to the next entry
-      j++;
-      mergedEntries[j] = entries[i];
-      mergedEntries[j].variantCount = 0;
-      mergedEntries[j].variants = NULL;
-      mergedEntries[j].overlappositions = NULL;
-
-      // Add variants for the new non-overlapping entry
-      for (int k = 0; k < ploidy; k++) {
-        addVariant(&mergedEntries[j], entries[i].variants[k], entries[i].start+flanking);
-      }
-    }
-  }
-
-  *mergedCount = j + 1;
-  return mergedEntries;
+  fs->nref = nref;
+  fs->seqs = seqs;
+  fs->seqs_names = seqs_names;
+  fs->seqs_l = seqs_l;
+  fs->realnameidx = realnameidx;
+  fs->char2idx.clear();
+  for(int i=0;i<nref;i++)
+    fs->char2idx[fs->seqs_names[i]] = i;
+  fasta_sampler_setprobs(fs);
 }
 
 #ifdef __WITH_MAIN__
