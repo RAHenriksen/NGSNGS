@@ -113,18 +113,18 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
   else if(Specific_Chr == NULL && BedFile != NULL && MaskBed == 0 && CaptureVCF == 0 && linkage == 0){
     // Creating pseudo chromosomes/contigs/scaffolds from input reference genome from regions of interest in bed file
 
-    reffasta = fasta_sampler_alloc_bedentry(refSseq,BedFile,flankingregion);
+    reffasta = fasta_sampler_alloc_bedentry(refSseq,BedFile);
     bedfilesample = 1; // to parse with threads to enable read id splitting chromosome name to create accurate coordinates
     
-    fprintf(stderr,"\t-> Allocated memory for regions of interest (-incl) from the input reference genome (-i) with %d chromosomes/contigs/scaffolds with the full length %zu nt\n",reffasta->nref,reffasta->seq_l_total);
+    fprintf(stderr,"\t-> Allocated memory for regions of interest (-bed) from the input reference genome (-i) with %d chromosomes/contigs/scaffolds with the full length %zu nt\n",reffasta->nref,reffasta->seq_l_total);
   }
   else if(Specific_Chr == NULL && BedFile != NULL && MaskBed == 1 && CaptureVCF == 0 && linkage == 0){
     // Creating pseudo chromosomes/contigs/scaffolds from input reference genome and masking specified genomic regions in bed file
 
-    reffasta = fasta_sampler_alloc_maskbedentry(refSseq,BedFile,flankingregion);
+    reffasta = fasta_sampler_alloc_maskbedentry(refSseq,BedFile);
     bedfilesample = 1;
 
-    fprintf(stderr,"\t-> Allocated memory masking regions (-excl) within the genome from the input reference genome (-i) with a total of %d chromosomes/contigs/scaffolds with the full length %zu nt\n",reffasta->nref,reffasta->seq_l_total);
+    fprintf(stderr,"\t-> Allocated memory masking regions (-bed-complement) within the genome from the input reference genome (-i) with a total of %d chromosomes/contigs/scaffolds with the full length %zu nt\n",reffasta->nref,reffasta->seq_l_total);
   }
   else if(Specific_Chr == NULL && BedFile == NULL && MaskBed == 0 && CaptureVCF == 1 && linkage == 0){
     // Creating pseudo chromosomes/contigs/scaffolds from those defined in both reference genome and vcf file, creating genome of interest with variations 
@@ -134,7 +134,7 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
       vcfcapture = 1;
     }
     else{
-      fprintf(stderr,"For --capture simulation, please provide -vcf file or consider simulating regions of interest (-incl) or mask regions (-excl) using bed file\n");
+      fprintf(stderr,"For --capture simulation, please provide -vcf file or consider simulating regions of interest (-bed) or mask regions (-bed-complement) using bed file\n");
       exit(1);
     }
     fprintf(stderr,"\t-> Allocated memory capturing regions (--capture) with variants (-vcf) within the genome from the input reference genome (-i) with %d chromosomes/contigs/scaffolds with the full length %zu nt\n",reffasta->nref,reffasta->seq_l_total);
@@ -147,7 +147,7 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
       LD = 1;
     }
     else{
-      fprintf(stderr,"For linkage disequilibrium simulation, please provide -vcf file or consider simulating regions of interest (-incl) or mask regions (-excl) using bed file\n");
+      fprintf(stderr,"For linkage disequilibrium simulation, please provide -vcf file or consider simulating regions of interest (-bed) or mask regions (-bed-complement) using bed file\n");
       exit(1);
     }
 

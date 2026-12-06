@@ -12,6 +12,7 @@ argStruct *getpars(int argc,char ** argv){
   mypars->SamplThreads = 1;
   mypars->CompressThreads = 1;
   int compress_t_y_n = 0; // set to no pr default
+  int flanking_given = 0; // -fl seen on the command line
 
   // Simulation mode
   mypars->simmode = 0;
@@ -277,11 +278,12 @@ argStruct *getpars(int argc,char ** argv){
     }
     else if(strcasecmp("-fl",*argv)==0 || strcasecmp("--flanking",*argv)==0){
       mypars->flankingregion = atol(*(++argv));
+      flanking_given = 1;
     }
-    else if(strcasecmp("-incl",*argv)==0 || strcasecmp("--include",*argv)==0){
+    else if(strcasecmp("-bed",*argv)==0 || strcasecmp("--bed",*argv)==0){
       mypars->BedFile = strdup(*(++argv));
     }
-    else if(strcasecmp("-excl",*argv)==0 || strcasecmp("--exclude",*argv)==0){
+    else if(strcasecmp("-bed-complement",*argv)==0 || strcasecmp("--bed-complement",*argv)==0){
       mypars->BedFile = strdup(*(++argv));
       mypars->MaskBed = 1;
     }
@@ -308,6 +310,11 @@ argStruct *getpars(int argc,char ** argv){
       //putting an upper limit on the number of compression threads
       mypars->CompressThreads = 12;
     }
+  }
+
+  if(flanking_given && mypars->BedFile){
+    fprintf(stderr,"-fl does not apply to -bed or -bed-complement, which use the BED regions as they are; widen the regions in the BED file instead (e.g. bedtools slop)\n");
+    exit(1);
   }
 
   if(mypars->linkage == 1 && mypars->CaptureVCF == 1){

@@ -79,8 +79,8 @@ The following features has been added since its publication in January 2023. See
 * Circular simulation mode (-circ): enable the possibility of simulating sequencing reads crossing the reference genome end coordinate - to simulate bacterial or mitochondria amongst others
 * Stochastic mutation rate (-mr) : adding stochastic variation to the input reference genome (-i)
 * Fixed number of stochastic SNP's (-v): adds a fixed number of randomg mutations ot the input reference genome (-i)
-* Simulate reads solely for regions of interest across the genome (-incl): the coordinates from which the reads are sampled needs to be in a bed file structure. With the possibility of adding a number of nucleotides in both the start and end of the region by providing the flanking option -fl. This can be used for CAPTURE sequencing simulation
-* Simulate reads by masking regions across the genome (-excl): the coordinates for the regions to be excluded should be in a bed file structure.
+* Simulate reads solely from regions of interest across the genome (-bed): the regions are given in a bed file. This can be used for CAPTURE sequencing simulation. (Called -incl in earlier versions, which also added 30 flanking nucleotides by default; widen the regions in the bed file instead, e.g. `bedtools slop -b 30`.)
+* Simulate reads from everything except the regions in a bed file (-bed-complement). (Called -excl in earlier versions.)
 * Added capture (-cap|--capture) simulations of regions solely containing variants provided by the vcf or bcf file (-vcf|-bcf)
 * Added simulation of variants in LD (-linkage), by merging those regions in vcf which overlaps with each other after adding number of flanking (-fl) nucleotide to the variant position
 * Added -name | --headername option to provide an individuals name when simulating variants from vcf files, with the name defined in vcf header
@@ -157,9 +157,10 @@ Format specific:
 Simulation mode:
 -circ | --circular:		 Circular simulations - Creating breakpoint reads crossing end coordinate of the reference genome for bacterial or mitochondrial simulation. 
 -chr | --chromosomes: 		 Specific chromosomes from input reference file.
--incl | --include: 		 Simulate sequencing reads solely from regions of interest within the input bed file.
--excl | --exclude: 		 Simulate sequencing reads masking the regions within the input bed file.
--fl | --flanking: 		 Fixed number of nucleotides flanking the regions of interest (-incl) in both ends, default = 30.
+-bed | --bed: 			 Simulate sequencing reads solely from the regions in the input bed file.
+-bed-complement | --bed-complement: Simulate sequencing reads from everything except the regions in the input bed file.
+					 The bed regions are used as they are; to add flanks, widen them first (e.g. bedtools slop).
+-fl | --flanking: 		 Number of nucleotides on each side of the variants for --capture and -linkage, default = 30.
 
 Reference Variations:
 
@@ -372,7 +373,7 @@ The folder `data/` holds the example input files used in this README, in the hel
 | `data/quality/` | `acc_freq_l150_r1.txt.gz`, `acc_freq_l150_r2.txt.gz` (quality profiles); `hiseq2500_l150_r1_counts.txt.gz`, `hiseq2500_l150_r2_counts.txt.gz` (ART profiles, input for `misc/QualConvert`) | `-q1`, `-q2` |
 | `data/length/` | `size_dist.txt.gz` (fragment length distribution) | `-lf` |
 | `data/damage/` | `misincorporation.txt.gz` (misincorporation file); `global_m3.bdamage.gz` (metaDMG mismatch matrix) | `-mf`, `-m3` |
-| `data/variants/` | `mt_{snp,insertion,deletion}_{haploid,diploid}.vcf.gz`, `mt_str.vcf.gz` (short tandem repeat); `mt_capture.bed.gz` (regions) | `-vcf`, `-incl`, `-excl` |
+| `data/variants/` | `mt_{snp,insertion,deletion}_{haploid,diploid}.vcf.gz`, `mt_str.vcf.gz` (short tandem repeat); `mt_capture.bed.gz` (regions) | `-vcf`, `-bed`, `-bed-complement` |
 | `data/amplicon/` | `amplicon_in.fq.gz`, `amplicon_in.fa.gz`, `amplicon_in.bam` (the same 1000 reads in three formats) | `amplicon --amplicon` |
 
 ## Input file structure

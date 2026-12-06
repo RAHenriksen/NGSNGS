@@ -60,6 +60,11 @@ expect_fail "unknown -seq"                 -i ${IN} -l 100 -r 10 -t 1 -s 1 -seq 
 expect_fail "unknown -f"                   -i ${IN} -l 100 -r 10 -t 1 -s 1 -seq SE -qs 30 -f xyz
 expect_fail "fq without quality profile"   -i ${IN} -l 100 -r 10 -t 1 -s 1 -seq SE -f fq
 expect_fail "unknown option"               -i ${IN} -l 100 --nosuchoption $B
+BED=../../data/variants/mt_capture.bed.gz
+expect_fail "-fl with -bed"                 -i ${IN} -l 100 -bed ${BED} -fl 30 $B
+expect_fail "-fl with -bed-complement"      -i ${IN} -l 100 -bed-complement ${BED} -fl 30 $B
+expect_fail "old option -incl"              -i ${IN} -l 100 -incl ${BED} $B
+expect_fail "old option -excl"              -i ${IN} -l 100 -excl ${BED} $B
 
 # no arguments prints the help page and is an error; asking for help is not
 ${PRG} > /dev/null 2>&1

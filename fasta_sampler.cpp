@@ -223,13 +223,12 @@ fasta_sampler *fasta_sampler_alloc_subset(const char *fa,const char *SpecificChr
   return fs;
 }
 
-fasta_sampler *fasta_sampler_alloc_bedentry(const char *fa,const char *bedfilename,size_t flanking){
+fasta_sampler *fasta_sampler_alloc_bedentry(const char *fa,const char *bedfilename){
   /*
   fasta_sampler_alloc_bedentry - Allocates and initializes a `fasta_sampler` object based on capture simulations extracting regions of interest from provided bed files from an input reference FASTA file (-i).
   
   @param fa: A string representing the path to the FASTA file from which sequences will be loaded.
   @param bedfilename: A string representing the path to the BED file containing the regions of interest
-  @param flanking: A size_t value specifying the number of bases to include as flanking regions around each BED entry.
 
   similar to fasta_sampler_alloc_full function
   */
@@ -274,15 +273,15 @@ fasta_sampler *fasta_sampler_alloc_bedentry(const char *fa,const char *bedfilena
     //ReferenceEntries[i].chromosome should still be in accordance with the reference genome
     size_t refchr_length = faidx_seq_len(fs->fai, fs->BedReferenceEntries[i].chromosome);
     // BED is 0-based half-open, the fetched region is 1-based inclusive: BED start+1 .. BED end,
-    // widened by the flank and clamped to the chromosome
-    long bedflankstart = (long) fs->BedReferenceEntries[i].start + 1 - (long) flanking;
-    long bedflankend = (long) fs->BedReferenceEntries[i].end + (long) flanking;
+    // clamped to the chromosome
+    long bedflankstart = (long) fs->BedReferenceEntries[i].start + 1;
+    long bedflankend = (long) fs->BedReferenceEntries[i].end;
     if(bedflankstart < 1)
       bedflankstart = 1;
     if(bedflankend > (long) refchr_length)
       bedflankend = (long) refchr_length;
 
-    // addjust merge bed entries coordinates according to the new flanking coordinates
+    // adjust the merged bed entries to the clamped coordinates
     fs->BedReferenceEntries[i].start = bedflankstart;
     fs->BedReferenceEntries[i].end = bedflankend;
 
@@ -312,13 +311,12 @@ fasta_sampler *fasta_sampler_alloc_bedentry(const char *fa,const char *bedfilena
   return fs;
 }
 
-fasta_sampler *fasta_sampler_alloc_maskbedentry(const char *fa,const char *bedfilename,size_t flanking){
+fasta_sampler *fasta_sampler_alloc_maskbedentry(const char *fa,const char *bedfilename){
   /*
   fasta_sampler_alloc_maskbedentry - Allocates and initializes a `fasta_sampler` object based on capture simulations excluding genomic regions from a provided bed files from an input reference FASTA file (-i).
   
   @param fa: A string representing the path to the FASTA file from which sequences will be loaded.
   @param bedfilename: A string representing the path to the BED file containing the regions to be excluded
-  @param flanking: A size_t value specifying the number of bases to include as flanking regions around each BED entry.
 
   similar to fasta_sampler_alloc_bedentry function
   */
