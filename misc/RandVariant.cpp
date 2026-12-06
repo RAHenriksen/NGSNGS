@@ -29,8 +29,12 @@ typedef struct{
 //functions returns head of chromosome, with posB, posE, chr_idx and fraglength set accordingly
 char *sample_full_chr(fasta_sampler *fs,mrand_t *mr,char **chromoname,int &chr_idx){
   chr_idx = 0;
-  if(fs->nref>1)
-    chr_idx = ransampl_draw2(fs->ws,mrand_pop(mr),mrand_pop(mr));
+  if(fs->nref>1){
+    // fixed draw order, see sample() in ../fasta_sampler.cpp
+    double r2 = mrand_pop(mr);
+    double r1 = mrand_pop(mr);
+    chr_idx = ransampl_draw2(fs->ws,r1,r2);
+  }
   *chromoname = fs->seqs_names[chr_idx];
 
   char *ret =fs->seqs[chr_idx]; 

@@ -225,8 +225,12 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
     for (size_t i = 0; i < num_variations;){
       int chr_idx = 0; //(int)(mrand_pop_long(mr) % (reffasta->nref));
       //Choose random chromosome index each time
-      if(reffasta->nref>1)
-        chr_idx = ransampl_draw2(reffasta->ws,mrand_pop(mutation_rand),mrand_pop(mutation_rand));
+      if(reffasta->nref>1){
+        // fixed draw order, see sample() in fasta_sampler.cpp
+        double r2 = mrand_pop(mutation_rand);
+        double r1 = mrand_pop(mutation_rand);
+        chr_idx = ransampl_draw2(reffasta->ws,r1,r2);
+      }
 
       // uniform position in [0, seqs_l); uses the upper bits of the generator and avoids
       // the modulo bias of (rand % len). min() guards against u*len rounding up to len.

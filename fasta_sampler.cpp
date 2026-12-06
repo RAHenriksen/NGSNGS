@@ -630,8 +630,13 @@ char *sample(fasta_sampler *fs,mrand_t *mr,char **chromoname,int &chr_idx,int &p
   chr_idx = 0;
 
   // Randomly select a chromosome index if more than one chromosome is available
-  if(fs->nref>1)
-    chr_idx = ransampl_draw2(fs->ws,mrand_pop(mr),mrand_pop(mr));
+  // Draw the two numbers in a fixed order: the evaluation order of function arguments is
+  // unspecified, so gcc and clang would otherwise pick different chromosomes
+  if(fs->nref>1){
+    double r2 = mrand_pop(mr);
+    double r1 = mrand_pop(mr);
+    chr_idx = ransampl_draw2(fs->ws,r1,r2);
+  }
 
   // Set the chromosome name, its length and the regional positions
   *chromoname = fs->seqs_names[chr_idx];
