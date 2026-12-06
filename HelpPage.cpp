@@ -106,7 +106,6 @@ int HelpPage(FILE *fp){
   fprintf(fp,"\t\t 1 :  \t\t\t std::uniform_int_distribution\n"); 
   fprintf(fp,"\t\t 2 :  \t\t\t rand_r\n"); 
   fprintf(fp,"\t\t 3 :  \t\t\t erand48, default for MacOS.\n"); 
-  exit(1);
   return 0;
 }
 
@@ -205,6 +204,5 @@ int AmpliconHelpPage(FILE *fp){
   fprintf(fp,"./amplicon --amplicon Test_Examples/Amplicon_in.fa --format fq -q Test_Examples/AccFreqL150R1.txt --output Amplicon_seqerr\n");
   fprintf(fp,"./amplicon --amplicon Test_Examples/Amplicon_in.bam -mf Test_Examples/MisincorpFile.txt --format fa.gz --output Amplicon_deamination\n");
   //./Amplicon --amplicon Amplicon_in.fq -mf ../Test_Examples/MisincorpFile.txt --output Amplicon_mismatch.fq\n");
-  exit(1);
   return 0;
 }

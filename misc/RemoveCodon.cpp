@@ -78,7 +78,7 @@ argStruct *getpars(int argc,char ** argv){
     }    
     else{
       fprintf(stderr,"unrecognized input option %s, see help page\n\n",*(argv));
-      exit(0);
+      exit(1);
     }
     ++argv;
   }
