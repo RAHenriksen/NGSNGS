@@ -2,8 +2,8 @@
 # Invalid input must be rejected: exit status != 0, no crash, no output written.
 
 PRG=${PRG:-../ngsngs}
-IN=../Test_Examples/Mycobacterium_leprae.fa.gz
-LF=../Test_Examples/Size_dist_sampling.txt
+IN=../data/Mycobacterium_leprae.fa.gz
+LF=../data/Size_dist_sampling.txt
 OUT=ErrTest
 
 echo "--------------------------------------------------------------------------------------------------------------"

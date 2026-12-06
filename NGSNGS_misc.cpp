@@ -893,7 +893,7 @@ int main(){
 
   std::cout << "Reverse sequence: " << seq.s << std::endl;
 
-  const char* bcffilename = "Test_Examples/ChrMtSubSNPDiploid.vcf";
+  const char* bcffilename = "data/ChrMtSubSNPDiploid.vcf";
   int range = 30;
   int sample_index = 0;
   

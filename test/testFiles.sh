@@ -1,17 +1,17 @@
 #!/bin/bash
 
 PRG=../ngsngs
-IN=../Test_Examples/Mycobacterium_leprae.fa.gz
-LF=../Test_Examples/Size_dist_sampling.txt
-Q1=../Test_Examples/AccFreqL150R1.txt
-Q2=../Test_Examples/AccFreqL150R2.txt
+IN=../data/Mycobacterium_leprae.fa.gz
+LF=../data/Size_dist_sampling.txt
+Q1=../data/AccFreqL150R1.txt
+Q2=../data/AccFreqL150R2.txt
 A1=AGATCGGAAGAGCACACGTCTGAACTCCAGTCACCGATTCGATCTCGTATGCCGTCTTCTGCTTG
 A2=AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGTAGATCTCGGTGGTCGCCGTATCATTT
-MF=../Test_Examples/MisincorpFile.txt
-VCFDIR=../Test_Examples
-VCFIN=../Test_Examples/hg19MSub.fa
-BEDIN=../Test_Examples/hg19MSubCapture.bed
-VCFFILE=../Test_Examples/ChrMtSubSNPDiploid.vcf 
+MF=../data/MisincorpFile.txt
+VCFDIR=../data
+VCFIN=../data/hg19MSub.fa
+BEDIN=../data/hg19MSubCapture.bed
+VCFFILE=../data/ChrMtSubSNPDiploid.vcf 
 
 # Function to handle errors
 handle_error() {

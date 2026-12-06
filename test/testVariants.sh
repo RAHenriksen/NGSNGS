@@ -1,12 +1,12 @@
 #!/bin/bash
 
 PRG=../ngsngs
-LF=../Test_Examples/Size_dist_sampling.txt
-Q1=../Test_Examples/AccFreqL150R1.txt
-Q2=../Test_Examples/AccFreqL150R2.txt
-VCFDIR=../Test_Examples
-MTREF=../Test_Examples/hg19MSub.fa
-MYCOREF=../Test_Examples/Mycobacterium_leprae.fa.gz
+LF=../data/Size_dist_sampling.txt
+Q1=../data/AccFreqL150R1.txt
+Q2=../data/AccFreqL150R2.txt
+VCFDIR=../data
+MTREF=../data/hg19MSub.fa
+MYCOREF=../data/Mycobacterium_leprae.fa.gz
 # Function to handle errors
 handle_error() {
     if [ $? -ne 0 ]; then
@@ -95,6 +95,6 @@ ${PRG} -i ${MYCOREF} -r 1000 -t 1 -s 1 -lf ${LF} -seq SE -ne -indel 0.05,0.0,0.9
 handle_error
 
 # Function to handle errors
-#for i in {0..2}; do ./ngsngs -i Test_Examples/hg19MSub.fa -r 1000 -t 1 -s 100 -l 150 -ne -chr MT -vcf ChrMT.vcf -qs 30 -seq SE -f fq -o sample${i} -id ${i} -DumpVCF Abby${i}Test;done
+#for i in {0..2}; do ./ngsngs -i data/hg19MSub.fa -r 1000 -t 1 -s 100 -l 150 -ne -chr MT -vcf ChrMT.vcf -qs 30 -seq SE -f fq -o sample${i} -id ${i} -DumpVCF Abby${i}Test;done
 #for i in {0..2}; do awk '/^>/ {print; next} {print substr($0, 1, 40)}' Abby${i}Test.fa;done
 md5sum -c TestVar.md5 || exit 2;

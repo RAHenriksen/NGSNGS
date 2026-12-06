@@ -1,12 +1,12 @@
 #!/bin/bash
 
 PRG=../ngsngs
-IN=../Test_Examples/Mycobacterium_leprae.fa.gz
-LF=../Test_Examples/Size_dist_sampling.txt
-Q1=../Test_Examples/AccFreqL150R1.txt
-Q2=../Test_Examples/AccFreqL150R2.txt
-MF=../Test_Examples/MisincorpFile.txt
-M3=../Test_Examples/GlobalM3.bdamage.gz
+IN=../data/Mycobacterium_leprae.fa.gz
+LF=../data/Size_dist_sampling.txt
+Q1=../data/AccFreqL150R1.txt
+Q2=../data/AccFreqL150R2.txt
+MF=../data/MisincorpFile.txt
+M3=../data/GlobalM3.bdamage.gz
 # Function to handle errors
 handle_error() {
     if [ $? -ne 0 ]; then

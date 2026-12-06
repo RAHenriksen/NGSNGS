@@ -38,4 +38,4 @@ a.out
 results_*/
 
 # Indexes created by the tests next to the example reference
-Test_Examples/Mycobacterium_leprae.fa.gz.*
+/data/Mycobacterium_leprae.fa.gz.*
