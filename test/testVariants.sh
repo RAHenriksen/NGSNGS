@@ -1,12 +1,15 @@
 #!/bin/bash
 
-PRG=../ngsngs
-LF=../data/Size_dist_sampling.txt
-Q1=../data/AccFreqL150R1.txt
-Q2=../data/AccFreqL150R2.txt
-VCFDIR=../data
-MTREF=../data/hg19MSub.fa
-MYCOREF=../data/Mycobacterium_leprae.fa.gz
+# everything the test writes goes to test/out
+cd "$(dirname "$0")" && mkdir -p out && cd out || exit 1
+
+PRG=../../ngsngs
+LF=../../data/Size_dist_sampling.txt
+Q1=../../data/AccFreqL150R1.txt
+Q2=../../data/AccFreqL150R2.txt
+VCFDIR=../../data
+MTREF=../../data/hg19MSub.fa
+MYCOREF=../../data/Mycobacterium_leprae.fa.gz
 # Function to handle errors
 handle_error() {
     if [ $? -ne 0 ]; then
@@ -38,7 +41,7 @@ for file in $(ls ${VCFDIR}/*Haploid*); do
         Type=$(ls ${file}| sed 's/.*Sub//'|sed 's/Haploid.vcf//');
         echo " ";
         echo ${file} Type ${Type} indiv ${indiv}; 
-        ../ngsngs -i ${MTREF} -r 100 -s 1 -l 80 -seq SE -ne -vcf ${file} -id ${indiv} -DumpVCF HaploidRef_${Type}_${indiv} -q1 ${Q1} -chr MT -f fq -o HaploidRes_${Type}_${indiv}    
+        ../../ngsngs -i ${MTREF} -r 100 -s 1 -l 80 -seq SE -ne -vcf ${file} -id ${indiv} -DumpVCF HaploidRef_${Type}_${indiv} -q1 ${Q1} -chr MT -f fq -o HaploidRes_${Type}_${indiv}    
         handle_error
         #md5sum HaploidRef_${Type}_${indiv}.fa
         #md5sum HaploidRes_${Type}_${indiv}.fq
@@ -57,7 +60,7 @@ for file in $(ls ${VCFDIR}/*Diploid*); do
         Type=$(ls ${file}| sed 's/.*Sub//'|sed 's/Diploid.vcf//');
         echo " ";
         echo ${file} Type ${Type} indiv ${indiv}; 
-        ../ngsngs -i ${MTREF} -r 100 -s 1 -l 80 -seq SE -ne -vcf ${file} -id ${indiv} -DumpVCF DiploidRef_${Type}_${indiv} -q1 ${Q1} -chr MT -f fq -o DiploidRes_${Type}_${indiv}   
+        ../../ngsngs -i ${MTREF} -r 100 -s 1 -l 80 -seq SE -ne -vcf ${file} -id ${indiv} -DumpVCF DiploidRef_${Type}_${indiv} -q1 ${Q1} -chr MT -f fq -o DiploidRes_${Type}_${indiv}   
         handle_error
         #md5sum DiploidRef_${Type}_${indiv}.fa
         #md5sum DiploidRes_${Type}_${indiv}.fq
@@ -70,7 +73,7 @@ echo "--------------------------------------------------------------------------
 
 for indiv in 0 1 2; do 
     echo " ";
-    ../ngsngs -i ${MTREF} -r 1000 -t 1 -s 100 -l 150 -ne -chr MT -vcf ${VCFDIR}/ChrMTcomplex.vcf -qs 30 -seq SE -f fq -o STR_${indiv} -id ${indiv} -DumpVCF STR_internal_${indiv}
+    ../../ngsngs -i ${MTREF} -r 1000 -t 1 -s 100 -l 150 -ne -chr MT -vcf ${VCFDIR}/ChrMTcomplex.vcf -qs 30 -seq SE -f fq -o STR_${indiv} -id ${indiv} -DumpVCF STR_internal_${indiv}
     handle_error
     #md5sum STR_internal_${indiv}.fa
     #md5sum STR_${indiv}.fq
@@ -97,4 +100,4 @@ handle_error
 # Function to handle errors
 #for i in {0..2}; do ./ngsngs -i data/hg19MSub.fa -r 1000 -t 1 -s 100 -l 150 -ne -chr MT -vcf ChrMT.vcf -qs 30 -seq SE -f fq -o sample${i} -id ${i} -DumpVCF Abby${i}Test;done
 #for i in {0..2}; do awk '/^>/ {print; next} {print substr($0, 1, 40)}' Abby${i}Test.fa;done
-md5sum -c TestVar.md5 || exit 2;
+md5sum -c ../TestVar.md5 || exit 2;

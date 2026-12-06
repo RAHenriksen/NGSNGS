@@ -92,10 +92,10 @@ amplicon: Amplicon.cpp $(AMPLICON_OBJ)
 
 clean:
 	rm -f ngsngs amplicon *.o *.d version.h a.out
-	rm -f test/*.fa test/*.fq* test/*.*am test/*.txt
+	rm -rf test/out
 
 cleantest:
-	rm -f test/*.fa test/*.fq* test/*.*am test/*.txt
+	rm -rf test/out
 
 test:
 	echo "All subprograms is being tested"

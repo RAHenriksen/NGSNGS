@@ -1,17 +1,20 @@
 #!/bin/bash
 
-PRG=../ngsngs
-IN=../data/Mycobacterium_leprae.fa.gz
-LF=../data/Size_dist_sampling.txt
-Q1=../data/AccFreqL150R1.txt
-Q2=../data/AccFreqL150R2.txt
+# everything the test writes goes to test/out
+cd "$(dirname "$0")" && mkdir -p out && cd out || exit 1
+
+PRG=../../ngsngs
+IN=../../data/Mycobacterium_leprae.fa.gz
+LF=../../data/Size_dist_sampling.txt
+Q1=../../data/AccFreqL150R1.txt
+Q2=../../data/AccFreqL150R2.txt
 A1=AGATCGGAAGAGCACACGTCTGAACTCCAGTCACCGATTCGATCTCGTATGCCGTCTTCTGCTTG
 A2=AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGTAGATCTCGGTGGTCGCCGTATCATTT
-MF=../data/MisincorpFile.txt
-VCFDIR=../data
-VCFIN=../data/hg19MSub.fa
-BEDIN=../data/hg19MSubCapture.bed
-VCFFILE=../data/ChrMtSubSNPDiploid.vcf 
+MF=../../data/MisincorpFile.txt
+VCFDIR=../../data
+VCFIN=../../data/hg19MSub.fa
+BEDIN=../../data/hg19MSubCapture.bed
+VCFFILE=../../data/ChrMtSubSNPDiploid.vcf 
 
 # Function to handle errors
 handle_error() {
@@ -362,4 +365,4 @@ echo "--------------------------------------------------------------------------
 echo "--------------------------------------------------- MD5SUM ----------------------------------------------------"
 echo "---------------------------------------------------------------------------------------------------------------"
 echo " "
-md5sum -c TestFiles.md5 || exit 2;
+md5sum -c ../TestFiles.md5 || exit 2;

@@ -1,9 +1,12 @@
 #!/bin/bash
+
+# everything the test writes goes to test/out
+cd "$(dirname "$0")" && mkdir -p out && cd out || exit 1
 # Invalid input must be rejected: exit status != 0, no crash, no output written.
 
-PRG=${PRG:-../ngsngs}
-IN=../data/Mycobacterium_leprae.fa.gz
-LF=../data/Size_dist_sampling.txt
+PRG=${PRG:-../../ngsngs}
+IN=../../data/Mycobacterium_leprae.fa.gz
+LF=../../data/Size_dist_sampling.txt
 OUT=ErrTest
 
 echo "--------------------------------------------------------------------------------------------------------------"

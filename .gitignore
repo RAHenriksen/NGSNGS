@@ -15,13 +15,7 @@ a.out
 /misc/RemoveCodon
 
 # Output written by the test scripts (removed again by `make cleantest`)
-/test/*.fa
-/test/*.fq
-/test/*.fq.gz
-/test/*.sam
-/test/*.bam
-/test/*.cram
-/test/*.txt
+/test/out/
 
 # Simulation output from running ngsngs in the top-level directory
 /*.fa
