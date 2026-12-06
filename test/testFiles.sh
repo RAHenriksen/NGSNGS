@@ -41,11 +41,11 @@ ${PRG} -i ${IN} -r 1000 -t 1 -s 5643 -lf ${LF} -seq SE -q1 ${Q1} -f cram -o Myco
 handle_error
 
 # Check file sizes and ordering
-sam_size=$(stat -c%s MycoBactSamSEOut.sam)
-bam_size=$(stat -c%s MycoBactBamSEOut.bam)
-cram_size=$(stat -c%s MycoBactCramSEOut.cram)
+sam_size=$(wc -c < MycoBactSamSEOut.sam | tr -d " ")
+bam_size=$(wc -c < MycoBactBamSEOut.bam | tr -d " ")
+cram_size=$(wc -c < MycoBactCramSEOut.cram | tr -d " ")
 echo " "
-if [ $sam_size -gt $bam_size ] && [ $bam_size -gt $cram_size ]; then
+if [ "$sam_size" -gt "$bam_size" ] && [ "$bam_size" -gt "$cram_size" ]; then
     echo "File sizes are in correct order: sam ("${sam_size}") > bam ("${bam_size}") > cram ("${cram_size}")"
 else
     echo "File sizes are in incorrect order: sam ("${sam_size}") & bam ("${bam_size}") & cram ("${cram_size}")"; exit 1;
@@ -87,11 +87,11 @@ handle_error
 ${PRG} -i ${IN} -r 1000 -t 1 -s 22 -l 100 -seq SE -qs 20 -f fq.gz -o MycoBactFqGzout
 handle_error
 # Check file sizes and ordering
-fq_size=$(stat -c%s MycoBactFqout.fq)
-fqgz_size=$(stat -c%s MycoBactFqGzout.fq.gz)
+fq_size=$(wc -c < MycoBactFqout.fq | tr -d " ")
+fqgz_size=$(wc -c < MycoBactFqGzout.fq.gz | tr -d " ")
 
 echo " "
-if [ $fq_size -gt $fqgz_size ]; then
+if [ "$fq_size" -gt "$fqgz_size" ]; then
     echo "Fastq file sizes are in correct order: fq ("${fq_size}") > fq.gz ("${fqgz_size}")"
 else
     echo "Fastq file sizes are in incorrect order: fq ("${fq_size}") < fq.gz ("${fqgz_size}")"; exit 1;
@@ -213,13 +213,18 @@ echo "------------------------------------------------------------------------"
 ${PRG} -i ${VCFIN} -r 1000 -t 1 -s 1 -l 100 -seq SE --circular -qs 35 -f fq -o TestMSubCircular
 handle_error
 
+# count the reads whose end coordinate passes the end of MT (500 bp), i.e. crossing the breakpoint
+# (plain POSIX awk, so it also works with mawk and the macOS awk)
 awk '/@.*MT:[0-9]+-[0-9]+_length:[0-9]+/ {
-    match($0, /MT:[0-9]+-([0-9]+)_length:[0-9]+/, arr)
-    if (arr[1] > 500) {
-        count++
+    if (match($0, /MT:[0-9]+-[0-9]+_length:/)) {
+        end = substr($0, RSTART, RLENGTH)
+        sub(/^MT:[0-9]+-/, "", end)
+        sub(/_length:$/, "", end)
+        if (end + 0 > 500)
+            count++
     }
 }
-END {print count}' TestMSubCircular.fq &> BreakPointReadsMT.txt
+END {print count}' TestMSubCircular.fq > BreakPointReadsMT.txt
 
 echo " "
 echo "------------------------------------------------------------------------"
@@ -228,7 +233,7 @@ echo "------------------------------------------------------------------------"
 ${PRG} -i ${VCFIN} -r 1000 -t 1 -s 1 -l 100 -seq SE -incl ${BEDIN} -f fa -o TestMSubCapture
 handle_error
 
-ranges=$(grep '>' TestMSubCapture.fa | cut -f4 -d_ | cut -f2 -d:)
+ranges=$(grep '>' TestMSubCapture.fa | cut -f4 -d_ | cut -f2 -d: | tr '\n' ' ')
 
 awk -v ranges="$ranges" '
 BEGIN {
@@ -285,7 +290,7 @@ echo "--------------------------------------------------------------------------
 ${PRG} -i ${VCFIN} -r 1000 -t 1 -s 1 -l 100 -seq SE -excl ${BEDIN} -f fa -o TestMSubMaskCapture
 handle_error
 
-ranges=$(grep '>' TestMSubMaskCapture.fa | cut -f4 -d_ | cut -f2 -d:)
+ranges=$(grep '>' TestMSubMaskCapture.fa | cut -f4 -d_ | cut -f2 -d: | tr '\n' ' ')
 
 awk -v ranges="$ranges" '
 BEGIN {

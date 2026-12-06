@@ -77,7 +77,7 @@ for indiv in 0 1 2; do
 done;
 
 for indiv in 0 1 2; do 
-    awk '/^>/ {print; next} {print substr($0, 1, 40)}' STR_internal_${indiv}.fa &>> GAT_matches.txt;
+    awk '/^>/ {print; next} {print substr($0, 1, 40)}' STR_internal_${indiv}.fa >> GAT_matches.txt 2>&1;
 done
 
 awk -v OFS="\t" '{count=gsub(/GAT/, ""); print count}' GAT_matches.txt |  paste GAT_matches.txt - > STR_GAT_Count.txt
