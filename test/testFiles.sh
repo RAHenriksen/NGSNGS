@@ -4,17 +4,17 @@
 cd "$(dirname "$0")" && mkdir -p out && cd out || exit 1
 
 PRG=../../ngsngs
-IN=../../data/Mycobacterium_leprae.fa.gz
-LF=../../data/Size_dist_sampling.txt
-Q1=../../data/AccFreqL150R1.txt
-Q2=../../data/AccFreqL150R2.txt
+IN=../../data/reference/Mycobacterium_leprae.fa.gz
+LF=../../data/length/Size_dist_sampling.txt.gz
+Q1=../../data/quality/AccFreqL150R1.txt.gz
+Q2=../../data/quality/AccFreqL150R2.txt.gz
 A1=AGATCGGAAGAGCACACGTCTGAACTCCAGTCACCGATTCGATCTCGTATGCCGTCTTCTGCTTG
 A2=AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGTAGATCTCGGTGGTCGCCGTATCATTT
-MF=../../data/MisincorpFile.txt
-VCFDIR=../../data
-VCFIN=../../data/hg19MSub.fa
-BEDIN=../../data/hg19MSubCapture.bed
-VCFFILE=../../data/ChrMtSubSNPDiploid.vcf 
+MF=../../data/damage/MisincorpFile.txt.gz
+VCFDIR=../../data/variants
+VCFIN=../../data/reference/hg19MSub.fa.gz
+BEDIN=../../data/variants/hg19MSubCapture.bed.gz
+VCFFILE=../../data/variants/ChrMtSubSNPDiploid.vcf.gz 
 
 # Function to handle errors
 handle_error() {
@@ -288,7 +288,7 @@ END {
     # Print the total number of overlaps and non-overlapping reads
     print "Total overlapping reads found for capture:" total_overlap_count > "overlaps.txt";
     print "Total non-overlapping reads found for capture:" total_non_overlap_count > "nonoverlaps.txt";
-}' ${BEDIN}
+}' <(gzip -dc ${BEDIN})
 
 echo " "
 echo "---------------------------------------------------------------------------"
@@ -345,7 +345,7 @@ END {
     # Print the total number of overlaps and non-overlapping reads
     print "Total overlapping reads found for masked capture:" total_overlap_count >> "overlaps.txt";
     print "Total non-overlapping reads found for masked capture:" total_non_overlap_count >> "nonoverlaps.txt";
-}' ${BEDIN}
+}' <(gzip -dc ${BEDIN})
 
 echo " "
 echo "---------------------------------------------------------------------"

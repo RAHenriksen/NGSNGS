@@ -298,7 +298,7 @@ int sample_qscores_fix_amplicon(mrand_t *mr,kstring_t* seq,int qscoresval,int nt
 
 #ifdef __WITH_MAIN__
 int main(int argc, char **argv){
-  const char *profile_fname = "data/AccFreqL150R1.txt";
+  const char *profile_fname = "data/quality/AccFreqL150R1.txt.gz";
   char ntquals[1024];
   double errorArray[1024];
   int maxreadcycles = 150;

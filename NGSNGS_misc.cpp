@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cassert>
+#include <zlib.h>
 #include <iostream>
 
 #include "NGSNGS_misc.h"
@@ -162,8 +163,8 @@ BedEntry* readBedFile(const char* filename, int* entryCount){
 
   */
 
-  // open bed file
-  FILE* file = fopen(filename, "r");
+  // open bed file (plain or gzip/bgzip compressed)
+  gzFile file = gzopen(filename, "r");
   if (!file) {
     // Check if the file opened successfully
     fprintf(stderr,"Error opening bed file");
@@ -176,7 +177,7 @@ BedEntry* readBedFile(const char* filename, int* entryCount){
   if (!bedentries) {
     // Check if memory allocation was successful
     fprintf(stderr,"Error allocating memory");
-    fclose(file);
+    gzclose(file);
     return NULL;
   }
 
@@ -184,7 +185,7 @@ BedEntry* readBedFile(const char* filename, int* entryCount){
   int tmpcount = 0; // Counter to track the number of BED entries read
   
   // Read Bed entries from the file
-  while (fgets(line, sizeof(line), file)) {
+  while (gzgets(file, line, sizeof(line))) {
     // dynamically reallocate the entry capacity
     if (tmpcount >= region_capacity) {
       region_capacity *= 2; // Double the capacity
@@ -192,7 +193,7 @@ BedEntry* readBedFile(const char* filename, int* entryCount){
       if (!temp) {
         fprintf(stderr, "Error reallocating memory for bedentries");
         free(bedentries);
-        fclose(file);
+        gzclose(file);
         return NULL;
       }
       bedentries = temp; //update pointer to the new allocated memory for the entry
@@ -212,7 +213,7 @@ BedEntry* readBedFile(const char* filename, int* entryCount){
   }
 
   *entryCount = tmpcount;
-  fclose(file);
+  gzclose(file);
   return bedentries;
 }
 
@@ -893,7 +894,7 @@ int main(){
 
   std::cout << "Reverse sequence: " << seq.s << std::endl;
 
-  const char* bcffilename = "data/ChrMtSubSNPDiploid.vcf";
+  const char* bcffilename = "data/variants/ChrMtSubSNPDiploid.vcf.gz";
   int range = 30;
   int sample_index = 0;
   

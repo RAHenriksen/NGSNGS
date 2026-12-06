@@ -297,4 +297,4 @@ int main(int argc,char **argv){
 
 //g++ ReadQualConverter.cpp -std=c++11 -lm -lz -I /maps/projects/lundbeck/scratch/wql443/WP1/htslib/ /maps/projects/lundbeck/scratch/wql443/WP1/htslib/libhts.a -lpthread -lhts -lgsl -lgslcblas -lm -o QualConvert
 //g++ ReadQualConverter.cpp -std=c++11 -lz -lm -I/maps/projects/lundbeck/scratch/wql443/WP1/htslib -D__WITH_MAIN__ -o QualConvert
-//./QualConvert -i ../data/Qual_profiles/HiSeq2500L150R1filter.txt -o HiSeq2500L150R1_CDF.txt
+//./QualConvert -i ../data/quality/HiSeq2500L150R1filter.txt.gz -o HiSeq2500L150R1_CDF.txt

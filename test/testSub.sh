@@ -4,12 +4,12 @@
 cd "$(dirname "$0")" && mkdir -p out && cd out || exit 1
 
 PRG=../../ngsngs
-IN=../../data/Mycobacterium_leprae.fa.gz
-LF=../../data/Size_dist_sampling.txt
-Q1=../../data/AccFreqL150R1.txt
-Q2=../../data/AccFreqL150R2.txt
-MF=../../data/MisincorpFile.txt
-M3=../../data/GlobalM3.bdamage.gz
+IN=../../data/reference/Mycobacterium_leprae.fa.gz
+LF=../../data/length/Size_dist_sampling.txt.gz
+Q1=../../data/quality/AccFreqL150R1.txt.gz
+Q2=../../data/quality/AccFreqL150R2.txt.gz
+MF=../../data/damage/MisincorpFile.txt.gz
+M3=../../data/damage/GlobalM3.bdamage.gz
 # Function to handle errors
 handle_error() {
     if [ $? -ne 0 ]; then
