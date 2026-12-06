@@ -94,7 +94,7 @@ Example
 
 ./ngsngs -i data/reference/hg19MSub.fa.gz -r 1000 -t 1 -s 100 -l 150 -seq SE -ne -vcf data/variants/ChrMtSubDeletionDiploid.vcf.gz -id 0 -q1 data/quality/AccFreqL150R1.txt.gz -chr MT -DumpVCF DeltionInfo -f fq -o MtDeletionOut 
 
-./ngsngs -i data/reference/hg19MSub.fa.gz -r 100 -t 1 -s 1 -l 100 -seq SE -qs 40 -f fq -o CircularSimulation -sim circ
+./ngsngs -i data/reference/hg19MSub.fa.gz -r 100 -t 1 -s 1 -l 100 -seq SE -qs 40 -f fq -o CircularSimulation --circular
 
 -h   | --help: 			 Print help page.
 

@@ -25,7 +25,7 @@ typedef struct{
 int HelpPage(FILE *fp){
   fprintf(fp,"Stochastic variation on input reference genome\n");
   fprintf(fp,"Usage\n./VCFtoBED -i <vcf_file> -r <range before and after vcf position> -o <Output file name for BED>\n");
-  fprintf(fp,"\nExample\n./VCFtoBED --input ../data/variants/ChrMtSubDeletionDiploid.vcf.gz --output ChrMtSubDeletionDiploid.bed -r 50 -id 0\n");
+  fprintf(fp,"\nExample\n./VCFtoBED --input ../data/variants/ChrMtSubDeletionDiploid.vcf.gz --output ChrMtSubDeletionDiploid.bed -r 50 --id 0\n");
   fprintf(fp,"\nOptions: \n");
   fprintf(fp,"-h | --help: \t Print help page.\n");
   fprintf(fp,"-v | --version:  Print version.\n\n");
