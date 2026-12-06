@@ -4,17 +4,17 @@
 cd "$(dirname "$0")" && mkdir -p out && cd out || exit 1
 
 PRG=../../ngsngs
-IN=../../data/reference/Mycobacterium_leprae.fa.gz
-LF=../../data/length/Size_dist_sampling.txt.gz
-Q1=../../data/quality/AccFreqL150R1.txt.gz
-Q2=../../data/quality/AccFreqL150R2.txt.gz
+IN=../../data/reference/mycobacterium_leprae.fa.gz
+LF=../../data/length/size_dist.txt.gz
+Q1=../../data/quality/acc_freq_l150_r1.txt.gz
+Q2=../../data/quality/acc_freq_l150_r2.txt.gz
 A1=AGATCGGAAGAGCACACGTCTGAACTCCAGTCACCGATTCGATCTCGTATGCCGTCTTCTGCTTG
 A2=AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGTAGATCTCGGTGGTCGCCGTATCATTT
-MF=../../data/damage/MisincorpFile.txt.gz
+MF=../../data/damage/misincorporation.txt.gz
 VCFDIR=../../data/variants
-VCFIN=../../data/reference/hg19MSub.fa.gz
-BEDIN=../../data/variants/hg19MSubCapture.bed.gz
-VCFFILE=../../data/variants/ChrMtSubSNPDiploid.vcf.gz 
+VCFIN=../../data/reference/hg19_mt_sub.fa.gz
+BEDIN=../../data/variants/mt_capture.bed.gz
+VCFFILE=../../data/variants/mt_snp_diploid.vcf.gz 
 
 # Function to handle errors
 handle_error() {

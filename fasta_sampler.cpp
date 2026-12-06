@@ -866,7 +866,7 @@ int main(int argc,char**argv){
 
   int seed = 101;
   mrand_t *mr = mrand_alloc(3,seed);
-  char ref[] = "data/reference/Mycobacterium_leprae.fa.gz";
+  char ref[] = "data/reference/mycobacterium_leprae.fa.gz";
   fasta_sampler *fs = fasta_sampler_alloc(ref,SubsetChr);
   
   char *chr; //this is an unallocated pointer to a chromosome name, eg chr1, chrMT etc

@@ -13,11 +13,11 @@
 int HelpPage(FILE *fp){
   fprintf(fp,"Next Generation Simulator for Next Generation Sequencing Data version %s: %s\n\n",NGSNGS_RELEASE,NGSNGS_VERSION);
   fprintf(fp,"Usage\n./ngsngs [options] -i <input_reference.fa> -r/-c <Number of reads or depth of coverage> -l/-lf/-ld <fixed length, length file or length distribution> -seq <SE/PE> -f <output format> -o <output name prefix>\n");
-  fprintf(fp,"\nExample \n./ngsngs -i data/reference/Mycobacterium_leprae.fa.gz -r 100000 -t 2 -s 1 -lf data/length/Size_dist_sampling.txt.gz -seq SE -m Illumina,0.024,0.36,0.68,0.0097 -q1 data/quality/AccFreqL150R1.txt.gz -f bam -o MycoBactBamSEOut\n");
-  fprintf(fp,"\n./ngsngs -i data/reference/Mycobacterium_leprae.fa.gz -c 3 -t 2 -s 1 -l 100 -seq PE -ne -a1 AGATCGGAAGAGCACACGTCTGAACTCCAGTCACCGATTCGATCTCGTATGCCGTCTTCTGCTTG -a2 AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGTAGATCTCGGTGGTCGCCGTATCATTT -q1 data/quality/AccFreqL150R1.txt.gz -q2 data/quality/AccFreqL150R2.txt.gz -f fq -o MycoBactFqPEOut\n");  
-  fprintf(fp,"\n./ngsngs -i data/reference/Mycobacterium_leprae.fa.gz -r 100000 -t 1 -s 1 -ld Pois,78 -seq SE -mf data/damage/MisincorpFile.txt.gz -f fa -o MycoBactFaSEOut\n");  
-  fprintf(fp,"\n./ngsngs -i data/reference/Mycobacterium_leprae.fa.gz -r 100000 -t 1 -s 1 -lf data/length/Size_dist_sampling.txt.gz -ll 50 -seq SE -qs 40 -f fq -o MycoBactFqQsLlSEOut\n");  
-  fprintf(fp,"\n./ngsngs -i data/reference/hg19MSub.fa.gz -r 1000 -t 1 -s 100 -l 150 -seq SE -ne -vcf data/variants/ChrMtSubDeletionDiploid.vcf.gz -id 0 -q1 data/quality/AccFreqL150R1.txt.gz -chr MT -DumpVCF DeltionInfo -f fq -o MtDeletionOut \n");  
+  fprintf(fp,"\nExample \n./ngsngs -i data/reference/mycobacterium_leprae.fa.gz -r 100000 -t 2 -s 1 -lf data/length/size_dist.txt.gz -seq SE -m Illumina,0.024,0.36,0.68,0.0097 -q1 data/quality/acc_freq_l150_r1.txt.gz -f bam -o MycoBactBamSEOut\n");
+  fprintf(fp,"\n./ngsngs -i data/reference/mycobacterium_leprae.fa.gz -c 3 -t 2 -s 1 -l 100 -seq PE -ne -a1 AGATCGGAAGAGCACACGTCTGAACTCCAGTCACCGATTCGATCTCGTATGCCGTCTTCTGCTTG -a2 AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGTAGATCTCGGTGGTCGCCGTATCATTT -q1 data/quality/acc_freq_l150_r1.txt.gz -q2 data/quality/acc_freq_l150_r2.txt.gz -f fq -o MycoBactFqPEOut\n");  
+  fprintf(fp,"\n./ngsngs -i data/reference/mycobacterium_leprae.fa.gz -r 100000 -t 1 -s 1 -ld Pois,78 -seq SE -mf data/damage/misincorporation.txt.gz -f fa -o MycoBactFaSEOut\n");  
+  fprintf(fp,"\n./ngsngs -i data/reference/mycobacterium_leprae.fa.gz -r 100000 -t 1 -s 1 -lf data/length/size_dist.txt.gz -ll 50 -seq SE -qs 40 -f fq -o MycoBactFqQsLlSEOut\n");  
+  fprintf(fp,"\n./ngsngs -i data/reference/hg19_mt_sub.fa.gz -r 1000 -t 1 -s 100 -l 150 -seq SE -ne -vcf data/variants/mt_deletion_diploid.vcf.gz -id 0 -q1 data/quality/acc_freq_l150_r1.txt.gz -chr MT -DumpVCF DeltionInfo -f fq -o MtDeletionOut \n");  
   fprintf(fp,"\n-h   | --help: \t\t\t Print help page.\n");
   fprintf(fp,"\n-v   | --version: \t\t\t Print NGSNGS version, git commit and htslib library.\n");
   fprintf(fp,"\n----- Required ----- \n\n");
@@ -179,10 +179,10 @@ int AmpliconHelpPage(FILE *fp){
   fprintf(fp,"-mf  | --mismatch: \t Nucleotide substitution frequency file.\n");
 
   fprintf(fp,"\nExample\n");
-  fprintf(fp,"./amplicon --amplicon data/amplicon/Amplicon_in.fq.gz -m Illumina,0.024,0.36,0.68,0.0097 --format fq.gz --output Amplicon_deamination\n");
-  fprintf(fp,"./amplicon --amplicon data/amplicon/Amplicon_in.fq.gz -indel 0.05,0.1,0.1,0.2 --output Amplicon_indel\n");
-  fprintf(fp,"./amplicon --amplicon data/amplicon/Amplicon_in.fa.gz --format fq -q data/quality/AccFreqL150R1.txt.gz --output Amplicon_seqerr\n");
-  fprintf(fp,"./amplicon --amplicon data/amplicon/Amplicon_in.bam -mf data/damage/MisincorpFile.txt.gz --format fa.gz --output Amplicon_deamination\n");
-  //./Amplicon --amplicon Amplicon_in.fq -mf ../data/damage/MisincorpFile.txt.gz --output Amplicon_mismatch.fq\n");
+  fprintf(fp,"./amplicon --amplicon data/amplicon/amplicon_in.fq.gz -m Illumina,0.024,0.36,0.68,0.0097 --format fq.gz --output Amplicon_deamination\n");
+  fprintf(fp,"./amplicon --amplicon data/amplicon/amplicon_in.fq.gz -indel 0.05,0.1,0.1,0.2 --output Amplicon_indel\n");
+  fprintf(fp,"./amplicon --amplicon data/amplicon/amplicon_in.fa.gz --format fq -q data/quality/acc_freq_l150_r1.txt.gz --output Amplicon_seqerr\n");
+  fprintf(fp,"./amplicon --amplicon data/amplicon/amplicon_in.bam -mf data/damage/misincorporation.txt.gz --format fa.gz --output Amplicon_deamination\n");
+  //./Amplicon --amplicon Amplicon_in.fq -mf ../data/damage/misincorporation.txt.gz --output Amplicon_mismatch.fq\n");
   return 0;
 }

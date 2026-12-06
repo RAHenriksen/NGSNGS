@@ -5,8 +5,8 @@ cd "$(dirname "$0")" && mkdir -p out && cd out || exit 1
 # Invalid input must be rejected: exit status != 0, no crash, no output written.
 
 PRG=${PRG:-../../ngsngs}
-IN=../../data/reference/Mycobacterium_leprae.fa.gz
-LF=../../data/length/Size_dist_sampling.txt.gz
+IN=../../data/reference/mycobacterium_leprae.fa.gz
+LF=../../data/length/size_dist.txt.gz
 OUT=ErrTest
 
 echo "--------------------------------------------------------------------------------------------------------------"
