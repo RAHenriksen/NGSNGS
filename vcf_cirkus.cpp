@@ -7,6 +7,73 @@
 
 #define INITIAL_BED_CAPACITY 100
 
+vcf_reader *vcf_reader_open(const char *filename,int id,const char *name){
+  vcf_reader *vr = new vcf_reader;
+  vr->fp = bcf_open(filename, "r");
+  if(!vr->fp){
+    fprintf(stderr, "Error: Unable to open BCF file: %s\n", filename);
+    exit(1);
+  }
+  vr->hdr = bcf_hdr_read(vr->fp);
+  if(!vr->hdr){
+    fprintf(stderr, "Error: Unable to read BCF header\n");
+    exit(1);
+  }
+  vr->rec = bcf_init();
+  vr->nsamples = bcf_hdr_nsamples(vr->hdr);
+  vr->gt_arr = NULL;
+  vr->ngt_arr = 0;
+  vr->ploidy = 5; //assume max ploidy is five, this will be adjusted when parsing data
+  vr->gt = NULL;
+
+  // the sample: by index (-id), or by name (-name) if the index is negative
+  vr->sample = -1;
+  if(id < 0){
+    for(int i = 0; i < vr->nsamples; i++){
+      if(strcasecmp(bcf_hdr_int2id(vr->hdr, BCF_DT_SAMPLE, i),name)==0){
+        vr->sample = i;
+        break;
+      }
+    }
+  }
+  else
+    vr->sample = id;
+
+  if(vr->sample < 0){
+    fprintf(stderr, "Error: Sample index out of range\n");
+    exit(1);
+  }
+  vr->sample_name = bcf_hdr_int2id(vr->hdr, BCF_DT_SAMPLE, vr->sample);
+  return vr;
+}
+
+int vcf_reader_next(vcf_reader *vr){
+  while(bcf_read(vr->fp,vr->hdr,vr->rec)==0){
+    bcf_unpack(vr->rec, BCF_UN_ALL);
+
+    int ngt = bcf_get_genotypes(vr->hdr, vr->rec, &vr->gt_arr, &vr->ngt_arr);
+    assert(ngt>0);
+    assert((ngt % vr->nsamples)==0);
+    vr->ploidy = ngt/vr->nsamples;
+    vr->gt = vr->gt_arr + vr->ploidy*vr->sample;
+
+    if(bcf_gt_is_missing(vr->gt[0])){
+      fprintf(stderr,"\t-> Genotype is missing for pos: %ld will skip\n",vr->rec->pos+1);
+      continue;
+    }
+    return 1;
+  }
+  return 0;
+}
+
+void vcf_reader_close(vcf_reader *vr){
+  free(vr->gt_arr);
+  bcf_destroy(vr->rec);
+  bcf_hdr_destroy(vr->hdr);
+  bcf_close(vr->fp);
+  delete vr;
+}
+
 int ChromCounterErrMsg = 0;
 int *fabcflookup(bcf_hdr_t *bcf_hdr,char2int &fai2idx,int &maxIndex){
   /*
@@ -419,79 +486,29 @@ int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int id,const char
   // store the original fasta file entries, as the number is altered during sequence alteration and duplication
   int OrigFastaEntry = fs->nref;
 
-  // Open VCF file and read header and initialize all information stored within
-
-  htsFile *bcf = bcf_open(bcffilename, "r");
-  bcf_hdr_t *bcf_head = bcf_hdr_read(bcf);
-  bcf1_t *brec = bcf_init();
+  // Open VCF file, read the header and pick the sample
+  vcf_reader *vr = vcf_reader_open(bcffilename,id,Name);
+  bcf_hdr_t *bcf_head = vr->hdr;
+  const char *sample_name = vr->sample_name;
 
   int max_l; //maximum index of matched chromosomes - as of 27-08-2024 it remains unused but has during testing been useful.
   int *bcf_idx_2_fasta_idx = fabcflookup(bcf_head,fs->char2idx,max_l);
-  int ret = -1;
-  int nsamples = bcf_hdr_nsamples(bcf_head);
-  int32_t ngt_arr = 0;     
-  int32_t *gt_arr = NULL;
-  int ngt;
-  int inferred_ploidy =5;//assume max ploidy is five, this will be adjusted when parsing data
-  int32_t nodatagt[2]={bcf_gt_unphased(0),bcf_gt_unphased(1)};
+  int inferred_ploidy = vr->ploidy;
 
-  //int32_t nodatagt[2]={bcf_gt_unphased(0),bcf_gt_unphased(1)};
-  int32_t *mygt=NULL;
-  
-  // Determine the sample index based on provided ID or name
-  int whichsample = -1;
-  const char *sample_name;
-  if((int)id < 0){
-    for (int i = 0; i < nsamples; i++){
-      sample_name = bcf_hdr_int2id(bcf_head, BCF_DT_SAMPLE, i);
-      //fprintf(stderr,"sample name %s and provide input %s \n",sample_name,Name);
-      if(strcasecmp(sample_name,Name)==0){
-        //fprintf(stderr,"provided index is %d with name %s and option name %s\n",i,sample_name,Name);
-        whichsample = (int)i;
-        break;
-      }
-    }
-  }
-  else{
-    whichsample = (int)id; //index of individual
-    sample_name = bcf_hdr_int2id(bcf_head, BCF_DT_SAMPLE, whichsample);
-  }
-  
-  // Check if the sample index is valid
-  if ((int)whichsample < 0 ) {
-    fprintf(stderr, "Error: Sample index out of range\n");
-    bcf_hdr_destroy(bcf_head);
-    bcf_destroy(brec);
-    bcf_close(bcf);
-    exit(1);
-  }
-  
   bcfmap simple_indels; // To store simple indels extracted with function void add_indels_simple(fasta_sampler *fs,bcfmap &mybcfmap,bcf_hdr_t *hdr,int ploidy);
   bcfmap complex_insertions; // To store complex indels extracted with function void add_ins_complex(fasta_sampler *fs,bcfmap &mybcfmap,bcf_hdr_t *hdr,int ploidy);
 
   // read the variants and information present within vcf file
-  while(((ret=bcf_read(bcf,bcf_head,brec)))==0){
-    bcf_unpack((bcf1_t*)brec, BCF_UN_ALL); // extract info
+  while(vcf_reader_next(vr)){
+    bcf1_t *brec = vr->rec;
+    int32_t *mygt = vr->gt;
+    inferred_ploidy = vr->ploidy;
     int fai_chr = bcf_idx_2_fasta_idx[brec->rid];
-    
+
     if (fai_chr == -1) {
       fprintf(stderr, "Error: Chromosome name not found in the reference\n");
-      bcf_hdr_destroy(bcf_head);
-      bcf_destroy(brec);
-      bcf_close(bcf);
+      vcf_reader_close(vr);
       exit(1);
-    }
-
-    // extract genotype information
-    ngt = bcf_get_genotypes(bcf_head, brec, &gt_arr, &ngt_arr);
-    assert(ngt>0);
-    assert((ngt %nsamples)==0);
-    inferred_ploidy = ngt/nsamples;
-
-    mygt = gt_arr+inferred_ploidy*whichsample;
-    if(bcf_gt_is_missing(mygt[0])){
-      fprintf(stderr,"\t-> Genotype is missing for pos: %ld will skip\n",brec->pos+1);
-      continue;
     }
 
     //check if internal copy of chromosomes with alternative alleles exists otherwise extend the fasta_sampler structure them
@@ -549,6 +566,7 @@ int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int id,const char
     }
   }
 
+  inferred_ploidy = vr->ploidy;
   fprintf(stderr,"\t-> Done adding the provided variants from the -vcf\n");
   if(simple_indels.size()>0){
     // add the simple indels
@@ -584,12 +602,9 @@ int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int id,const char
     snprintf(fs->seqs_names[i], new_length + 1, "%s_%s_allele_0",chr_reg_tmp,sample_name);
   }
   
-  free(gt_arr);
   delete[] bcf_idx_2_fasta_idx;
   fasta_sampler_setprobs(fs);
-  bcf_hdr_destroy(bcf_head);
-  bcf_destroy(brec); 
-  bcf_close(bcf);
+  vcf_reader_close(vr); // sample_name points into the header, so close only now
   return 0;
 }
 
@@ -964,118 +979,24 @@ BedEntry* vcftobedentries(const char* bcffilename, int id,const char* Name,size_
     exit(1);
   }
 
-  //open the vcf file and store the header information
-  htsFile *bcf = bcf_open(bcffilename, "r");
-
-  if (!bcf) {
-    fprintf(stderr, "Error: Unable to open BCF file: %s\n", bcffilename);
-    free(bedentries);
-    exit(1);
-  }
-
-  // initialize and read header
-  bcf_hdr_t *bcf_head = bcf_hdr_read(bcf);
-  if (!bcf_head) {
-    fprintf(stderr, "Error: Unable to read BCF header\n");
-    bcf_close(bcf);
-    free(bedentries);
-    exit(1);
-  }
-
-  // Initialize a BCF record structure
-  bcf1_t *brec = bcf_init();
-  /*
-  https://github.com/samtools/htslib/blob/develop/htslib/vcf.h
-
-  typedef struct bcf1_t {
-    hts_pos_t pos;  // POS
-    hts_pos_t rlen; // length of REF
-    int32_t rid;  // CHROM
-    float qual;   // QUAL
-    uint32_t n_info:16, n_allele:16;
-    uint32_t n_fmt:8, n_sample:24;
-    kstring_t shared, indiv;
-    bcf_dec_t d;            // lazy evaluation: $d is not generated by bcf_read(), but by explicitly calling bcf_unpack()
-    int max_unpack;         // Set to BCF_UN_STR, BCF_UN_FLT, or BCF_UN_INFO to boost performance of vcf_parse when some of the fields won't be needed
-    int unpacked;           // remember what has been unpacked to allow calling bcf_unpack() repeatedly without redoing the work
-    int unpack_size[3];     // the original block size of ID, REF+ALT and FILTER
-    int errcode;    // one of BCF_ERR_* codes
-  } bcf1_t;
-  */
-
-  if (!brec) {
-    fprintf(stderr, "Error: Unable to initialize BCF record\n");
-    bcf_hdr_destroy(bcf_head);
-    bcf_close(bcf);
-    free(bedentries);
-    exit(1);
-  }
-
-  // extracting sample information
-  int nsamples = bcf_hdr_nsamples(bcf_head);
-  int32_t ngt_arr = 0;     
-  int32_t *gt_arr = NULL;
-  int ngt;
-  int inferred_ploidy =5;//assume max ploidy is five, this will be adjusted when parsing data
-  //int32_t nodatagt[2]={bcf_gt_unphased(0),bcf_gt_unphased(1)};
-  int32_t *mygt=NULL;
-  int seqnames_l;
-  int whichsample = -1;
+  //open the vcf file, read the header and pick the sample
+  vcf_reader *vr = vcf_reader_open(bcffilename,id,Name);
+  bcf_hdr_t *bcf_head = vr->hdr;
+  int inferred_ploidy = vr->ploidy;
   int variant_number = 0;
-  
-  if(id < 0){
-    //if sample name is provided - identify sample index
-    for (int i = 0; i < nsamples; i++){
-      const char *sample_name = bcf_hdr_int2id(bcf_head, BCF_DT_SAMPLE, i);
-      //fprintf(stderr,"Current sample name is %s \t and index %d \t while provide -name is \n",sample_name,i,Name);
-      if(strcasecmp(sample_name,Name)==0){
-        whichsample = (int)i;
-        break;
-      }
-    }
-  }
-  else{
-    whichsample = (int)id; //index of individual
-  }
-    
-  if ((int)whichsample < 0 ) {
-    fprintf(stderr, "Error: Sample index out of range\n");
-    bcf_hdr_destroy(bcf_head);
-    bcf_destroy(brec);
-    bcf_close(bcf);
-    free(bedentries);
-    exit(1);
-  }
-  //fprintf(stderr,"NGSNGS_misc.cpp \t The number of individuals present in the bcf header is %d with the chosen individual being %s\n",nsamples,sample_name);
-
-  //const char **bcf_chrom_names = bcf_hdr_seqnames(bcf_head,&seqnames_l);
   bcf_idpair_t *chr_info = bcf_head->id[BCF_DT_CTG];
 
   // Iterate through each record in the BCF file to create BedEntry struct
+  while (vcf_reader_next(vr)) {
+    bcf1_t *brec = vr->rec;
+    int32_t *mygt = vr->gt;
+    inferred_ploidy = vr->ploidy;
 
-  while (bcf_read(bcf, bcf_head, brec) == 0) {
-    bcf_unpack((bcf1_t *)brec, BCF_UN_ALL);
-
-    //extract genotype information
-    ngt = bcf_get_genotypes(bcf_head, brec, &gt_arr, &ngt_arr);
-    assert(ngt>0);
-    assert((ngt %nsamples)==0);
-    inferred_ploidy = ngt/nsamples;
-      
-    mygt = gt_arr+inferred_ploidy*whichsample;
-    if(bcf_gt_is_missing(mygt[0])){
-      fprintf(stderr,"\t-> Genotype is missing for pos: %ld will skip\n",brec->pos+1);
-      continue;
-    }
-
-    
     // create the coordinate information in our internal bed struct from which we sample data
     int fai_chr = brec->rid;
     if (fai_chr == -1) {
       fprintf(stderr, "Error: Chromosome name not found in the reference\n");
-      bcf_hdr_destroy(bcf_head);
-      bcf_destroy(brec);
-      bcf_close(bcf);
+      vcf_reader_close(vr);
       free(bedentries);
       exit(1);
     }
@@ -1089,9 +1010,7 @@ BedEntry* vcftobedentries(const char* bcffilename, int id,const char* Name,size_
       if (!temp) {
         fprintf(stderr,"Error reallocating memory for bed entries\n");
         free(bedentries);
-        bcf_hdr_destroy(bcf_head);
-        bcf_destroy(brec);
-        bcf_close(bcf);
+        vcf_reader_close(vr);
         exit(1);
       }
       bedentries = temp;
@@ -1106,9 +1025,7 @@ BedEntry* vcftobedentries(const char* bcffilename, int id,const char* Name,size_
       fprintf(stderr, "Error allocating memory for variants\n");
       free(bedentries[variant_number].overlappositions);
       free(bedentries);
-      bcf_hdr_destroy(bcf_head);
-      bcf_destroy(brec);
-      bcf_close(bcf);
+      vcf_reader_close(vr);
       exit(1);
     }
 
@@ -1118,9 +1035,7 @@ BedEntry* vcftobedentries(const char* bcffilename, int id,const char* Name,size_
     if (!bedentries[variant_number].overlappositions) {
       fprintf(stderr, "Error allocating memory for overlappositions\n");
       free(bedentries);
-      bcf_hdr_destroy(bcf_head);
-      bcf_destroy(brec);
-      bcf_close(bcf);
+      vcf_reader_close(vr);
       exit(1);
     }
 
@@ -1169,9 +1084,7 @@ BedEntry* vcftobedentries(const char* bcffilename, int id,const char* Name,size_
           free(bedentries[variant_number].overlappositions);
           free(bedentries[variant_number].variants);
           free(bedentries);
-          bcf_hdr_destroy(bcf_head);
-          bcf_destroy(brec);
-          bcf_close(bcf);
+          vcf_reader_close(vr);
           exit(1);
         }
       }
@@ -1184,12 +1097,11 @@ BedEntry* vcftobedentries(const char* bcffilename, int id,const char* Name,size_
     variant_number++;
   }
 
+  inferred_ploidy = vr->ploidy;
   *ploidy = inferred_ploidy;
   *entryCount = variant_number;
 
-  bcf_hdr_destroy(bcf_head);
-  bcf_destroy(brec);
-  bcf_close(bcf);
+  vcf_reader_close(vr);
 
   return bedentries;
 }
