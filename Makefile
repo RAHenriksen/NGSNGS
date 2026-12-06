@@ -93,9 +93,11 @@ amplicon: Amplicon.cpp $(AMPLICON_OBJ)
 clean:
 	rm -f ngsngs amplicon *.o *.d version.h a.out
 	rm -rf test/out
+	rm -f data/reference/*.fai data/reference/*.gzi
 
 cleantest:
 	rm -rf test/out
+	rm -f data/reference/*.fai data/reference/*.gzi
 
 test:
 	echo "All subprograms is being tested"
