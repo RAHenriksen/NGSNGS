@@ -24,7 +24,7 @@
 #include "Briggs2.h"
 #include "NtSubModels.h"
 #include "RandSampling.h"
-#include "getFragmentLength.h"
+#include "fraglen.h"
 #include "ThreadGeneration.h"
 #include "Sampling.h"
 #include "sample_qscores.h"
@@ -106,14 +106,9 @@ void* Sampling_threads(void *arg) {
 
   extern int SIG_COND;
 
-  std::default_random_engine RndGen(loc_seed);
-  
   // sample fragments of the original molecule
-  sim_fragment *sf;
-  if (struct_obj->LengthType==0)
-    sf = sim_fragment_alloc(struct_obj->LengthType,struct_obj->FixedSize,struct_obj->distparam2,struct_obj->No_Len_Val,struct_obj->FragFreq,struct_obj->FragLen,struct_obj->rng_type,loc_seed,RndGen);
-  else
-    sf = sim_fragment_alloc(struct_obj->LengthType,struct_obj->distparam1,struct_obj->distparam2,struct_obj->No_Len_Val,struct_obj->FragFreq,struct_obj->FragLen,struct_obj->rng_type,loc_seed,RndGen);
+  double lenpar1 = struct_obj->LengthType==0 ? struct_obj->FixedSize : struct_obj->distparam1;
+  fraglen_t *sf = fraglen_alloc(struct_obj->LengthType,lenpar1,struct_obj->distparam2,struct_obj->No_Len_Val,struct_obj->FragFreq,struct_obj->FragLen,struct_obj->rng_type,loc_seed);
   
   // PMD specific substitution counts 
   int C_to_T_counter = 0;int C_total = 0;
@@ -129,14 +124,14 @@ void* Sampling_threads(void *arg) {
 
     //sample fragmentlength
     int fraglength = 0;
-    fraglength = getFragmentLength(sf); 
+    fraglength = fraglen_draw(sf); 
 
     if(fraglength < struct_obj->lowerlimit){
       if (struct_obj->LengthType>=2){
-        fraglength = getFragmentLength(sf);
+        fraglength = fraglen_draw(sf);
         while (fraglength < struct_obj->lowerlimit) {
           //printf("%d\n", fraglength);
-          fraglength = getFragmentLength(sf);
+          fraglength = fraglen_draw(sf);
         }
       }
       else{
@@ -767,8 +762,7 @@ void* Sampling_threads(void *arg) {
     bam_destroy1(struct_obj->list_of_reads[j]);
   }
   
-  mrand_destroy(sf->rand_alloc);
-  delete sf;
+  fraglen_destroy(sf);
 
   if(fqs[0]->s)
     free(fqs[0]->s);

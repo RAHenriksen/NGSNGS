@@ -17,7 +17,7 @@
 #include "Briggs.h"
 #include "NtSubModels.h"
 #include "RandSampling.h"
-#include "getFragmentLength.h"
+#include "fraglen.h"
 #include "Sampling.h"
 #include "sample_qscores.h"
 #include "NGSNGS_cli.h"
@@ -426,7 +426,7 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
     int no_elem;double* Frag_freq;int* Frag_len;
     if(SizeDistType==1){
         Frag_len = new int[LENS];Frag_freq = new double[LENS];
-        ReadLengthFile(no_elem,Frag_len,Frag_freq,Sizefile);
+        fraglen_read_file(no_elem,Frag_len,Frag_freq,Sizefile);
     }
     else{no_elem = -1;}
 
