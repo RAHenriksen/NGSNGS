@@ -65,7 +65,7 @@ int main(int argc,char **argv){
   argStruct *mypars = NULL;
   if(argc==1||(argc==2&&(strcasecmp(argv[1],"--help")==0||strcasecmp(argv[1],"-h")==0))){
     HelpPage(stderr);
-    return 0;
+    return argc==1 ? 1 : 0; // no arguments is an error, asking for help is not
   }
   else if(argc==1||(argc==2&&(strcasecmp(argv[1],"--version")==0||strcasecmp(argv[1],"-v")==0))){
     fprintf(stderr,"\t-> ngsngs version %s: %s (htslib: %s) build(%s %s)\n",NGSNGS_RELEASE,NGSNGS_VERSION,hts_version(),__DATE__,__TIME__); 
@@ -98,8 +98,8 @@ int main(int argc,char **argv){
       #endif
     }
     
-    if (mypars->Reference == NULL){ErrMsg(1.0);}
-    if (mypars->OutName == NULL){ErrMsg(8.0);}
+    if (mypars->Reference == NULL){die("Input reference file not recognized, provide -i | --input");}
+    if (mypars->OutName == NULL){die("Output filename not provided, provide -o.");}
     
     int readcycle = 0;
     int nlines = 0;
@@ -112,7 +112,7 @@ int main(int argc,char **argv){
       if (mypars->CycleLength != 0){
         readcycle = mypars->CycleLength;
         if (mypars->QualProfile1 == NULL && mypars->FixedQual == 0){
-          ErrMsg(11.0);
+          die("Could not parse the Nucleotide Quality profile(s), for format <fq, fq.gz, sam, bam, cram> provide -q1 for SE and -q1, -q2 for PE.");
         }
 
         if(mypars->QualProfile1 != NULL){
@@ -126,7 +126,7 @@ int main(int argc,char **argv){
       }
       else{
         if (mypars->QualProfile1 == NULL && mypars->FixedQual == 0){
-          ErrMsg(11.0);
+          die("Could not parse the Nucleotide Quality profile(s), for format <fq, fq.gz, sam, bam, cram> provide -q1 for SE and -q1, -q2 for PE.");
         }
         else if (mypars->QualProfile1 != NULL){
           gzFile gz = gzopen(mypars->QualProfile1,"rb");
@@ -145,7 +145,7 @@ int main(int argc,char **argv){
 
     // Fragment length (-l, -lf, -ld)
     if (mypars->Length != 0){
-      if (mypars->Length < 0){ErrMsg(3.0);}
+      if (mypars->Length < 0){die("Unable to simulate reads of the desired fixed length (-l), use integers above 0.");}
       else{
         mean_length = mypars->Length;
         //fprintf(stderr,"Mean_length mypars-length %f\n",mean_length);
@@ -219,26 +219,39 @@ int main(int argc,char **argv){
       }   
       fclose(fp);
       fprintf(stderr,"\t-> Mean fragment length of the provided length file (-lf) is %f nt\n",mean_length);
-      if (mypars->Length <0){fprintf(stderr,"Fixed fragment length %d",mypars->Length);ErrMsg(5.0);}
       SizeDistType=1;
     }
     else if (SizeDist != NULL){
-      char* Dist;
+      // -ld <Name,par1[,par2]>
       char* DistParam = strdup(SizeDist);
-      Dist = strtok(DistParam,",");
-      SizeDistval1 = atof(strtok (NULL, ","));
-      char* tmp = strtok(NULL, ",");
-      if(tmp == NULL){SizeDistval2 = 0;}
-      else{SizeDistval2 = atof(tmp);}
-      
-      if (strcasecmp(Dist,"Uni")==0){SizeDistType=2;mean_length=(double)(0.5*(SizeDistval1+SizeDistval2));}
-      else if (strcasecmp(Dist,"Norm")==0){SizeDistType=3;mean_length= (double)SizeDistval1;}
-      else if (strcasecmp(Dist,"LogNorm")==0){SizeDistType=4;mean_length= (double)exp((SizeDistval1+((SizeDistval2*SizeDistval2)/2)));}
-      else if (strcasecmp(Dist,"Pois")==0){SizeDistType=5;mean_length= (double)SizeDistval1;}
-      else if (strcasecmp(Dist,"Exp")==0){SizeDistType=6;mean_length= (double)(1/SizeDistval1);}
-      else if (strcasecmp(Dist,"Gam")==0){SizeDistType=7;mean_length= (double)(SizeDistval1*SizeDistval2);}
-      else if (mypars->Length >0){ErrMsg(5.0);}
-      free((char *)Dist);
+      char* Dist = strtok(DistParam,",");
+      char* tok1 = strtok(NULL,",");
+      char* tok2 = strtok(NULL,",");
+      char* tok3 = strtok(NULL,",");
+      int npar = (tok1 != NULL) + (tok2 != NULL);
+      SizeDistval1 = tok1 ? atof(tok1) : 0;
+      SizeDistval2 = tok2 ? atof(tok2) : 0;
+
+      int needpar = 0;
+      int valid = 0;
+      if (Dist == NULL){}
+      else if (strcasecmp(Dist,"Uni")==0){SizeDistType=2;needpar=2;valid=SizeDistval1>=0 && SizeDistval1<=SizeDistval2;mean_length=(double)(0.5*(SizeDistval1+SizeDistval2));}
+      else if (strcasecmp(Dist,"Norm")==0){SizeDistType=3;needpar=2;valid=SizeDistval2>0;mean_length= (double)SizeDistval1;}
+      else if (strcasecmp(Dist,"LogNorm")==0){SizeDistType=4;needpar=2;valid=SizeDistval2>0;mean_length= (double)exp((SizeDistval1+((SizeDistval2*SizeDistval2)/2)));}
+      else if (strcasecmp(Dist,"Pois")==0){SizeDistType=5;needpar=1;valid=SizeDistval1>0;mean_length= (double)SizeDistval1;}
+      else if (strcasecmp(Dist,"Exp")==0){SizeDistType=6;needpar=1;valid=SizeDistval1>0;mean_length= (double)(1/SizeDistval1);}
+      else if (strcasecmp(Dist,"Gam")==0){SizeDistType=7;needpar=2;valid=SizeDistval1>0 && SizeDistval2>0;mean_length= (double)(SizeDistval1*SizeDistval2);}
+
+      if (needpar == 0){
+        die("Unknown length distribution (-ld) '%s', use Uni, Norm, LogNorm, Pois, Exp or Gam.",SizeDist);
+      }
+      if (npar != needpar || tok3 != NULL){
+        die("The length distribution (-ld) '%s' takes %d parameter%s.",SizeDist,needpar,needpar==1?"":"s");
+      }
+      if (!valid){
+        die("Invalid parameters for the length distribution (-ld) '%s'.",SizeDist);
+      }
+      free(DistParam);
       fprintf(stderr,"\t-> Mean fragment length calculated from the provided length distribution (-ld) and parameters is %f nt\n",mean_length);
     }
 
@@ -307,7 +320,7 @@ int main(int argc,char **argv){
       else{Polynt = "F";}
     }
     else{
-      if (mypars->Poly != NULL){ErrMsg(14.0);}
+      if (mypars->Poly != NULL){die("Poly tail error: Missing adapter sequence, provide adapter sequence (-a1,-a2) as well");}
       else{Polynt = "F";}
     }
     
@@ -320,26 +333,19 @@ int main(int argc,char **argv){
       if(OutputFormat==fqT|| OutputFormat== fqgzT ||OutputFormat==samT ||OutputFormat==bamT|| OutputFormat== cramT){
         if (mypars->seq_type == PE && mypars->QualProfile2 == NULL && mypars->FixedQual == 0){
           //fprintf(stderr,"OUTPUTFORMAT 1");
-          ErrMsg(11.0);
+          die("Could not parse the Nucleotide Quality profile(s), for format <fq, fq.gz, sam, bam, cram> provide -q1 for SE and -q1, -q2 for PE.");
         }
       }
     }
     else{
       if(OutputFormat== fqT ||OutputFormat==fqgzT){
         //fprintf(stderr,"OUTPUTFORMAT 2");
-        ErrMsg(11.0);
+        die("Could not parse the Nucleotide Quality profile(s), for format <fq, fq.gz, sam, bam, cram> provide -q1 for SE and -q1, -q2 for PE.");
       }
     }
 
-    //NB!
-    /*if (strcasecmp("false",QualStringFlag)==0){
-      if(strcasecmp("true",Adapt_flag==0 && mypars->Poly != NULL){WarMsg(2.0);}
-      //if(mypars->ErrorFlag == NULL){WarMsg(3.0);}
-    }
-    if (strcasecmp("true",QualStringFlag)==0){
-      if(OutputFormat== faT|| fagzT==OutputFormat)
-	    WarMsg(4.0);
-    }*/
+    if((OutputFormat==faT || OutputFormat==fagzT) && (mypars->QualProfile1 != NULL || mypars->QualProfile2 != NULL || mypars->FixedQual != 0))
+      warn("The quality options (-q1, -q2, -qs) are not used for the output format <fa, fa.gz>; no sequencing errors are added.");
 
     int qualstringoffset = 0;
     if(fqT==OutputFormat|| fqgzT==OutputFormat)
@@ -391,13 +397,13 @@ int main(int argc,char **argv){
       doMisMatchErr = 2;
     
     if(mypars->SubProfile != NULL && mypars->PMD_NonBiotin != NULL){
-      ErrMsg(12.0);
+      die("Conflicting deamination parameters, provide only one of Briggs parameters (-m), a mismatch file (-mf) or a mismatch matrix (-m3).");
     }
     else if(mypars->SubProfile != NULL && mypars->MisMatchMatrix_bdam != NULL){
-      ErrMsg(12.0);
+      die("Conflicting deamination parameters, provide only one of Briggs parameters (-m), a mismatch file (-mf) or a mismatch matrix (-m3).");
     }
     else if(mypars->MisMatchMatrix_bdam != NULL && mypars->PMD_NonBiotin != NULL){
-      ErrMsg(12.0);
+      die("Conflicting deamination parameters, provide only one of Briggs parameters (-m), a mismatch file (-mf) or a mismatch matrix (-m3).");
     }
 
 

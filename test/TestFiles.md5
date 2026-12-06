@@ -3,7 +3,6 @@ bc423010c88f5005ae15524627fc0686  BamSE.txt
 900c3aa743025d909702e194e452c2e7  BamPE.txt
 d483b9aa84d66866056fab24403941e1  BamPEna.txt
 d3d963bf928464fbbc1c5041aa463fab  MycoBactFqout.fq
-552fc3ef149151e5e65626ba14e94a3b  MycoBactFqGzout.fq.gz
 4074ffc2b8e8fa5ff048906f2f23b25e  MycoBactFqPEOut_R1.fq
 ada2bacecc25bb0b0bb36c3b816cdccb  MycoBactFqPEOut_R2.fq
 8a1e2448bfb4bea86cd41b188ed0a114  MycoBactFqSEPolyOut.fq
@@ -14,9 +13,9 @@ ada2bacecc25bb0b0bb36c3b816cdccb  MycoBactFqPEOut_R2.fq
 c64eefc892e93c3994ad20827101b5f6  L1000PESortMD.txt
 929ad9494d911e47cd54ce0d30472ccc  BreakPointReadsMT.txt
 465caf8fc326dfc7a2a1004366328461  TestMSubCircular.fq
-1fa20968b7664347dc006f1fe26410f8  TestMSubCapture.fa
-302e07fda84e31b900a21173f91879f8  TestMSubMaskCapture.fa
-7163fe9e7c0bd347f426455ee6457595  overlaps.txt
+7d43cb8573495fd371fef6b78c2dcbe9  TestMSubCapture.fa
+de91125460e5201f04e3a9403a882358  TestMSubMaskCapture.fa
+ce119077502f2bccdddd77492e2ac9eb  overlaps.txt
 d95cbd7904437dfca9cb2fed3ed450e3  nonoverlaps.txt
 b5ecf5166889d2811e0a234d528841e2  DiploidCapture.fq
 bc6af232c4b070bffdec60e0620d17a0  DiploidLinkage.fa

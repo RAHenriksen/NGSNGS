@@ -108,8 +108,7 @@ argStruct *getpars(int argc,char ** argv){
       if(strcasecmp("cram",tok)==0)
 	      mypars->OutFormat = cramT;
       if(mypars->OutFormat==unknownT){
-	      fprintf(stderr,"\nNext Generation Simulator for Next Generator Sequencing Data\nWarning:\n");
-        ErrMsg(7.0);
+        die("Output format not recognized, provide -f | --format : <fa, fa.gz, fq, fq.gz, sam, bam, cram>.");
       }
     }
     else if(strcasecmp("-i",*argv)==0 || strcasecmp("--input",*argv)==0){
@@ -120,30 +119,25 @@ argStruct *getpars(int argc,char ** argv){
     }
     else if(strcasecmp("-t",*argv)==0 || strcasecmp("--threads",*argv)==0){
       mypars->SamplThreads = atoi(*(++argv));
-      if (mypars->SamplThreads < 1){ErrMsg(9.0);}
+      if (mypars->SamplThreads < 1){die("Unable to utilize the provided number of threads, use integers above 0.");}
     }
     else if(strcasecmp("-t2",*argv)==0 || strcasecmp("--threads2",*argv)==0){
       compress_t_y_n = 1; //yes the compression are using the threads
       mypars->CompressThreads = atoi(*(++argv));
-      if (mypars->CompressThreads < 0){ErrMsg(9.0);}
+      if (mypars->CompressThreads < 0){die("Unable to utilize the provided number of threads, use integers above 0.");}
     }
     else if(strcasecmp("-r",*argv)==0 || strcasecmp("--reads",*argv)==0){
       mypars->nreads = atol(*(++argv));
-      if (mypars->nreads <= 0){ErrMsg(2.4);}
+      if (mypars->nreads <= 0){die("Unable to utilize the desired number of reads to simulate (-r), use integers above 0.");}
     }
     else if(strcasecmp("-bl",*argv)==0 || strcasecmp("--bufferlength",*argv)==0){
       mypars->KstrBuf = atol(*(++argv));
     }
     else if(strcasecmp("-c",*argv)==0 || strcasecmp("--coverage",*argv)==0){
       mypars->coverage = atof(*(++argv));
-      if (mypars->coverage <= 0.0){ErrMsg(2.2);}
+      if (mypars->coverage <= 0.0){die("Unable to utilize the desired number for depth of coverage (-c), use values above 0.");}
     }
     else if(strcasecmp("-o",*argv)==0 || strcasecmp("--output",*argv)==0){
-      /*if(*(++argv) == NULL){
- 	      fprintf(stderr,"\nNext Generation Simulator for Next Generator Sequencing Data\nWarning:\n");
-        ErrMsg(8.1);
-        exit(1);
-      }*/
       mypars->OutName = strdup(*(++argv));
     }
     else if(strcasecmp("-s",*argv)==0 || strcasecmp("--seed",*argv)==0){
@@ -158,7 +152,7 @@ argStruct *getpars(int argc,char ** argv){
       else if(strcasecmp("PE",tok)==0 || strcasecmp("pe",tok)==0 || strcasecmp("paired",tok)==0 || strcasecmp("paired-end",tok)==0)
 	      mypars->seq_type = PE;
       else if(mypars->seq_type==unknownTT)
-	      ErrMsg(6.5);
+	      die("Sequence type not recognized. provide either SE (single-end) or PE (paired-end).");
     }
     else if(strcasecmp("-a1",*argv)==0 || strcasecmp("--adapter1",*argv)==0){
       mypars->Adapter1 = strdup(*(++argv));
@@ -221,11 +215,11 @@ argStruct *getpars(int argc,char ** argv){
     }
     else if(strcasecmp("-cl",*argv)==0 || strcasecmp("--cycle",*argv)==0){
       mypars->CycleLength = atoi(*(++argv));
-      if (mypars->CycleLength < 0.0){ErrMsg(3.2);}
+      if (mypars->CycleLength < 0.0){die("Unable to simulate reads of the desired cycle length (-cl), use integers above 0.");}
     }
     else if(strcasecmp("-l",*argv)==0 || strcasecmp("--length",*argv)==0){
       mypars->Length = atoi(*(++argv));
-      if (mypars->Length < 0.0){ErrMsg(3.1);}
+      if (mypars->Length < 0.0){die("Unable to simulate reads of the desired fixed length (-l), use integers above 0.");}
     }
     else if(strcasecmp("-lf",*argv)==0 || strcasecmp("--lengthfile",*argv)==0){
       mypars->LengthFile = strdup(*(++argv));
@@ -235,7 +229,7 @@ argStruct *getpars(int argc,char ** argv){
     }
     else if(strcasecmp("-ll",*argv)==0 || strcasecmp("--lowerlimit",*argv)==0){
       mypars->LowerLimit = atoi(*(++argv));
-      if (mypars->LowerLimit < 30.0){ErrMsg(3.3);}
+      if (mypars->LowerLimit < 30.0){die("Unable to simulate reads of the desired lower limit length (-ll), use integers above 30, default = 30.");}
     }
     else if(strcasecmp("-chr",*argv)==0 || strcasecmp("--chromosomes",*argv)==0){
       mypars->Chromosomes = strdup(*(++argv));
@@ -246,7 +240,7 @@ argStruct *getpars(int argc,char ** argv){
       strcasecmp("G",mypars->Poly)!=0 &&
       strcasecmp("C",mypars->Poly)!=0 &&
       strcasecmp("T",mypars->Poly)!=0 &&
-      strcasecmp("N",mypars->Poly)!=0){ErrMsg(10.0);}
+      strcasecmp("N",mypars->Poly)!=0){die("Nucleotide for poly(x) homopolymers not recognized, provide -p : <A,G,C,T,N>.");}
     }
     else if(strcasecmp("-id",*argv)==0 || strcasecmp("--indiv",*argv)==0){
       mypars->HeaderIndiv = atoi(*(++argv));
@@ -323,59 +317,46 @@ argStruct *getpars(int argc,char ** argv){
 
   // Ensure the required argument are parsed after all arguments have been provided
 
-  const char* NGSNGS_msg = "Next Generation Simulator for Next Generator Sequencing Data";
   // Input
   if(mypars->Reference == NULL){
-    fprintf(stderr,"\n%s\nWarning:\n",NGSNGS_msg);
-    ErrMsg(1.0);
-    exit(1);
+    die("Input reference file not recognized, provide -i | --input");
   }
   // read numbers
   if(mypars->nreads == 0 && mypars->coverage == 0.0){
-    fprintf(stderr,"\n%s\nWarning:\n",NGSNGS_msg);
-    ErrMsg(2.5);
+    die("Number of reads or coverage not provided, provide either number of reads (-r) or depth of coverage (-c).");
   }
   // read lengths
   if(mypars->Length == 0 && mypars->LengthFile == NULL && mypars->LengthDist == NULL){
-    fprintf(stderr,"\n%s\nWarning:\n",NGSNGS_msg);
-    ErrMsg(3.0);
+    die("Could not parse the length parameters, provide either fixed length size (-l) or parse length distribution file (-lf) or parse length distribution (-ld).");
+  }
+  if((mypars->Length != 0) + (mypars->LengthFile != NULL) + (mypars->LengthDist != NULL) > 1){
+    die("Conflicting length parameters, provide only one of fixed length (-l), length distribution file (-lf) or length distribution (-ld).");
   }
   // Format
   if(mypars->OutFormat == unknownT){
-    fprintf(stderr,"\n%s\nWarning:\n",NGSNGS_msg);
-    ErrMsg(7.0);
-   exit(1);
+    die("Output format not recognized, provide -f | --format : <fa, fa.gz, fq, fq.gz, sam, bam, cram>.");
   }
   if(mypars->seq_type == unknownTT){
-    fprintf(stderr,"\n%s\nWarning:\n",NGSNGS_msg);
-    ErrMsg(6.0);
-    exit(1);
+    die("Sequence type not provided. provide -seq || --sequence : SE (single-end) or PE (paired-end).");
   }
   // quality profiles
   if(mypars->OutFormat==fqT|| mypars->OutFormat== fqgzT ||mypars->OutFormat==samT ||mypars->OutFormat==bamT|| mypars->OutFormat== cramT){
     if (mypars->QualProfile1 == NULL && mypars->FixedQual == 0){
-      fprintf(stderr,"\n%s\nWarning:\n",NGSNGS_msg);
-      ErrMsg(11.0);
-      exit(1);
+      die("Could not parse the Nucleotide Quality profile(s), for format <fq, fq.gz, sam, bam, cram> provide -q1 for SE and -q1, -q2 for PE.");
     }
   }
   // Output
   if(mypars->OutName == NULL){
-    fprintf(stderr,"\n%s\nWarning:\n",NGSNGS_msg);
-    ErrMsg(8.0);
-    exit(1);
+    die("Output filename not provided, provide -o.");
   }
   //reference variations
   if(mypars->mutationrate>0.0 && mypars->referencevariations>0){
-    fprintf(stderr,"\n%s\nWarning:\n",NGSNGS_msg);
-    ErrMsg(15.0);
-    //if(mypars->mutationrate<0.0 || mypars->referencevariations<0){ErrMsg(15.1);}
+    die("Reference variation error: provide either a mutation rate (-mr) or a number of variations (-v), not both.");
   }
 
   //vcf
   if(mypars->HeaderIndiv>=0 && mypars->NameIndiv!=NULL){
-    fprintf(stderr,"\n%s\nWarning:\n",NGSNGS_msg);
-    ErrMsg(16.0);
+    die("Conflicting parameters: cannot parse both individual index (-id) and name (-name) of the individual in vcf header to extract GT");
   }
   
   return mypars;

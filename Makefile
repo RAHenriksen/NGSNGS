@@ -99,7 +99,7 @@ cleantest:
 
 test:
 	echo "All subprograms is being tested"
-	cd test && ./testFiles.sh && ./testVariants.sh && ./testSub.sh
+	cd test && ./testFiles.sh && ./testVariants.sh && ./testSub.sh && ./testErrors.sh
 
 testfiles:
 	echo "Subprograms simulating file structure is being tested"
@@ -113,6 +113,10 @@ testvariants:
 	echo "Subprograms simulating variants is being tested"
 	cd test; ./testVariants.sh
 
+testerrors:
+	echo "Rejection of invalid input is being tested"
+	cd test; ./testErrors.sh
+
 force:
 
-.PHONY: all clean cleantest test testfiles testsub testvariants force
+.PHONY: all clean cleantest test testfiles testsub testvariants testerrors force

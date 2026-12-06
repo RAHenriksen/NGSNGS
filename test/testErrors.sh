@@ -1,0 +1,82 @@
+#!/bin/bash
+# Invalid input must be rejected: exit status != 0, no crash, no output written.
+
+PRG=${PRG:-../ngsngs}
+IN=../Test_Examples/Mycobacterium_leprae.fa.gz
+LF=../Test_Examples/Size_dist_sampling.txt
+OUT=ErrTest
+
+echo "--------------------------------------------------------------------------------------------------------------"
+echo "------------------------------------- Testing rejection of invalid input -------------------------------------"
+echo "--------------------------------------------------------------------------------------------------------------"
+
+fails=0
+expect_fail(){
+    # expect_fail <description> <ngsngs arguments...>
+    name=$1; shift
+    rm -f ${OUT}.* ${OUT}_*
+    ${PRG} "$@" -o ${OUT} > /dev/null 2> ${OUT}.log.txt
+    e=$?
+    if [ $e -eq 0 ]; then
+        echo "FAILED  $name: accepted (exit 0)"; fails=$((fails+1))
+    elif [ $e -ge 128 ]; then
+        echo "FAILED  $name: crashed (exit $e)"; fails=$((fails+1))
+    elif ls ${OUT}.f* ${OUT}_* ${OUT}.*am > /dev/null 2>&1; then
+        echo "FAILED  $name: wrote output"; fails=$((fails+1))
+    else
+        echo "OK      $name"
+    fi
+}
+
+# length files that must be rejected
+printf '50\t0.2\n80\n' > ErrLF_MissingColumn.txt
+printf '50\t0.6\n80\t0.2\n' > ErrLF_Decreasing.txt
+awk 'BEGIN{for(i=1;i<=4100;i++) print i"\t"i/4100}' > ErrLF_TooLong.txt
+
+B="-r 10 -t 1 -s 1 -seq SE -qs 30 -f fq"
+
+expect_fail "no reference"                 -l 100 $B
+expect_fail "missing reference file"       -i nofile.fa -l 100 $B
+expect_fail "no -r or -c"                  -i ${IN} -l 100 -t 1 -s 1 -seq SE -qs 30 -f fq
+expect_fail "no length option"             -i ${IN} $B
+expect_fail "negative -l"                  -i ${IN} -l -5 $B
+expect_fail "-l and -lf"                   -i ${IN} -l 100 -lf ${LF} $B
+expect_fail "-l and -ld"                   -i ${IN} -l 100 -ld Norm,80,20 $B
+expect_fail "-lf and -ld"                  -i ${IN} -lf ${LF} -ld Norm,80,20 $B
+expect_fail "unknown -ld"                  -i ${IN} -ld Foo,1,2 $B
+expect_fail "-ld missing parameters"       -i ${IN} -ld Norm $B
+expect_fail "-ld too many parameters"      -i ${IN} -ld Pois,60,3 $B
+expect_fail "-ld negative SD"              -i ${IN} -ld Norm,80,-5 $B
+expect_fail "-ld Uni min above max"        -i ${IN} -ld Uni,180,40 $B
+expect_fail "-lf file missing"             -i ${IN} -lf nofile.txt $B
+expect_fail "-lf missing column"           -i ${IN} -lf ErrLF_MissingColumn.txt $B
+expect_fail "-lf not cumulative"           -i ${IN} -lf ErrLF_Decreasing.txt $B
+expect_fail "-lf too many lines"           -i ${IN} -lf ErrLF_TooLong.txt $B
+expect_fail "unknown -m"                   -i ${IN} -l 100 -m Foo,1 $B
+expect_fail "unknown -seq"                 -i ${IN} -l 100 -r 10 -t 1 -s 1 -seq XX -qs 30 -f fq
+expect_fail "unknown -f"                   -i ${IN} -l 100 -r 10 -t 1 -s 1 -seq SE -qs 30 -f xyz
+expect_fail "fq without quality profile"   -i ${IN} -l 100 -r 10 -t 1 -s 1 -seq SE -f fq
+expect_fail "unknown option"               -i ${IN} -l 100 --nosuchoption $B
+
+# no arguments prints the help page and is an error; asking for help is not
+${PRG} > /dev/null 2>&1
+e=$?
+if [ $e -ne 0 ] && [ $e -lt 128 ]; then
+    echo "OK      no arguments exits $e"
+else
+    echo "FAILED  no arguments: exit $e"; fails=$((fails+1))
+fi
+for opt in -h --help; do
+    if ${PRG} $opt > /dev/null 2>&1; then
+        echo "OK      $opt exits 0"
+    else
+        echo "FAILED  $opt: exit $?"; fails=$((fails+1))
+    fi
+done
+
+rm -f ${OUT}.* ${OUT}_*
+
+if [ $fails -ne 0 ]; then
+    echo "$fails invalid input(s) not rejected"
+    exit 1
+fi

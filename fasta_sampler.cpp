@@ -273,37 +273,23 @@ fasta_sampler *fasta_sampler_alloc_bedentry(const char *fa,const char *bedfilena
   for(int i=0;i<fs->nref;i++){
     //ReferenceEntries[i].chromosome should still be in accordance with the reference genome
     size_t refchr_length = faidx_seq_len(fs->fai, fs->BedReferenceEntries[i].chromosome);
-    size_t bedflankstart; 
-    size_t bedflankend;   
-  
-    // Adjust start and end positions with flanking regions, ensuring they are within sequence bounds
-
-    if((int)(fs->BedReferenceEntries[i].start-flanking) < 0){
-      //Case 1: region of interest with flanking region to start coordinate extends outside chromosome start
+    // BED is 0-based half-open, the fetched region is 1-based inclusive: BED start+1 .. BED end,
+    // widened by the flank and clamped to the chromosome
+    long bedflankstart = (long) fs->BedReferenceEntries[i].start + 1 - (long) flanking;
+    long bedflankend = (long) fs->BedReferenceEntries[i].end + (long) flanking;
+    if(bedflankstart < 1)
       bedflankstart = 1;
-    }
-    else if((int)(fs->BedReferenceEntries[i].start-flanking) > 0){
-      //Case 2: region of interest has flanking nucleotides substracted from start coordinate
-      bedflankstart = fs->BedReferenceEntries[i].start-flanking; 
-    }
-    
-    if((fs->BedReferenceEntries[i].end+flanking) < refchr_length){
-      //Case 3: region of interest with flanking nucleotides added to end coordinate
-      bedflankend = fs->BedReferenceEntries[i].end + flanking;
-    }
-    if((fs->BedReferenceEntries[i].end+flanking) > refchr_length){
-      //Case 4: region of interest with flanking nucleotides added to end coordinate extends outside chromosome end
-      bedflankend = refchr_length-1;
-    }
+    if(bedflankend > (long) refchr_length)
+      bedflankend = (long) refchr_length;
 
     // addjust merge bed entries coordinates according to the new flanking coordinates
     fs->BedReferenceEntries[i].start = bedflankstart;
     fs->BedReferenceEntries[i].end = bedflankend;
 
     // Create a string representation of the sequence region for fetching to match string when using samtools faidx chr1:10000-100100
-    int length = snprintf(NULL, 0, "%s:%d-%d", fs->BedReferenceEntries[i].chromosome, bedflankstart, bedflankend);
+    int length = snprintf(NULL, 0, "%s:%ld-%ld", fs->BedReferenceEntries[i].chromosome, bedflankstart, bedflankend);
     fs->seqs_names[i] = (char*) malloc((length + 1) * sizeof(char));
-    sprintf(fs->seqs_names[i], "%s:%d-%d", fs->BedReferenceEntries[i].chromosome, bedflankstart, bedflankend);
+    sprintf(fs->seqs_names[i], "%s:%ld-%ld", fs->BedReferenceEntries[i].chromosome, bedflankstart, bedflankend);
   }
 
   // Fetch and store sequence names, lengths, and actual sequences for regions of interest
@@ -624,7 +610,8 @@ char *sample(fasta_sampler *fs,mrand_t *mr,char **chromoname,int &chr_idx,int &p
   @param chr_end: A size_t reference where the length of the selected chromosome will be stored.
   @param simmode: An integer indicating the simulation mode (0 for linear simulations and 1 for circular simulations).
    
-  @return: A pointer to the sequence of the selected chromosome.
+  @return: A pointer to the sequence of the selected chromosome, or NULL if the selected
+    chromosome/region is shorter than fraglength.
   */
 
   chr_idx = 0;
@@ -637,6 +624,11 @@ char *sample(fasta_sampler *fs,mrand_t *mr,char **chromoname,int &chr_idx,int &p
     double r1 = mrand_pop(mr);
     chr_idx = ransampl_draw2(fs->ws,r1,r2);
   }
+
+  // A region shorter than the fragment cannot hold it, neither linear nor circular (posB would be
+  // negative, or the wrap-around would read past the end). The caller draws again.
+  if(fs->seqs_l[chr_idx] < fraglength)
+    return NULL;
 
   // Set the chromosome name, its length and the regional positions
   *chromoname = fs->seqs_names[chr_idx];

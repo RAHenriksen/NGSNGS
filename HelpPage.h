@@ -6,10 +6,11 @@ int HelpPage(FILE *fp);
 
 int AmpliconHelpPage(FILE *fp);
 
-void ErrMsg(double messageno);
+// print "Error: <message>" and exit(1); printf-style
+[[noreturn]] void die(const char *fmt,...) __attribute__((format(printf,1,2)));
 
-// general warnings
-void WarMsg(double messageno);
+// print "Warning: <message>" and continue; printf-style
+void warn(const char *fmt,...) __attribute__((format(printf,1,2)));
 
 float myatof(char *str);
 

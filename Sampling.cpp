@@ -25,6 +25,7 @@
 #include "NtSubModels.h"
 #include "RandSampling.h"
 #include "fraglen.h"
+#include "HelpPage.h"
 #include "ThreadGeneration.h"
 #include "Sampling.h"
 #include "sample_qscores.h"
@@ -117,6 +118,7 @@ void* Sampling_threads(void *arg) {
 
   int sampled_skipped = 0;
   int whileiter=0;
+  int too_short_in_a_row = 0; // consecutive draws where the region was shorter than the fragment
 
   // sampling DNA molecules and simulate sequencing reads  
   while (current_reads_atom < reads && SIG_COND){
@@ -160,6 +162,13 @@ void* Sampling_threads(void *arg) {
     //get shallow copy of chromosome, offset into, is defined by posB, and posE
     size_t chr_end;
     char *chrseq = sample(struct_obj->reffasta,rand_alloc,&chr,chr_idx,posB,posE,fraglength,chr_end,struct_obj->simmode);
+    if(chrseq == NULL){
+      // the region is shorter than the fragment: draw a new fragment length and region
+      if(++too_short_in_a_row >= 10000)
+        die("No reference sequence or region is long enough for the fragment lengths (tried 10000 times). Use shorter fragments (-l, -lf, -ld) or larger regions.");
+      continue;
+    }
+    too_short_in_a_row = 0;
     
     //extracting a biological fragment of the reference genome
     if(struct_obj->simmode == 1){
