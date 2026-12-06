@@ -111,11 +111,11 @@ Fragment Length:
 -lf  | --lengthfile: 		 CDF of a length distribution, conflicts with -l & -ld option.
 -ld  | --lengthdist: 		 Discrete or continuous probability distributions, given their Probability density function, conflicts with -l & -lf option.
 	 <Uni,Min,Max> 		 Uniform distribution from a closed interval given a minimum and maximum positive integer, e.g. Uni,40,180.
-	 <Norm,Mean,Variance> 	 Normal Distribution, given a mean and variance, e.g. Norm,80,30.
-	 <LogNorm,Mean,Variance> Log-normal Distribution, given a mean and variance, e.g. LogNorm,4,1.
+	 <Norm,Mean,SD> 		 Normal distribution, given a mean and standard deviation, e.g. Norm,80,30.
+	 <LogNorm,LogMean,LogSD> Log-normal distribution, given the mean and standard deviation of the log of the length, e.g. LogNorm,4,1.
 	 <Pois,Rate> 		 Poisson distribution, given a rate, e.g. Pois,165.
 	 <Exp,Rate> 		 Exponential distribution, given a rate, e.g. Exp,0.025.
-	 <Gamma,Shape,Scale> 	 Gamma distribution, given a shape and scale, e.g. Gam,20,2.
+	 <Gam,Shape,Scale> 	 Gamma distribution, given a shape and scale, e.g. Gam,20,2.
 
 	note: Depending on parameters, if the sampled length is below the lower limit (-ll) resampling is performed.
 
