@@ -1,3 +1,4 @@
+#include <cstdarg>
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
@@ -121,44 +122,23 @@ void Sizebreak(char *str){
     fprintf(stderr,"Could not parse the length parameters, provide either fixed length size (-l) \n or parse length distribution file (-lf)");
 }
 
-void ErrMsg(double messageno){
-  if(messageno == 1.0){fprintf(stderr,"\nInput reference file not recognized, provide -i | --input\n");}
-  else if(messageno == 2.0){fprintf(stderr,"\nNumber of reads or depth to simulate not recognized, provide either number of reads (-r) or depth of coverage (-c).\n");}
-  else if(messageno == 2.2){fprintf(stderr,"\nUnable to utilize the desired number for depth of coverage (-c), use values above 0.\n");}
-  else if(messageno == 2.4){fprintf(stderr,"\nUnable to utilize the desired number of reads to simulate (-r), use integers above 0.\n");}
-  else if(messageno == 2.5){fprintf(stderr,"\nUnable to utilize the desired number of reads or coverage for the simulations, provide eather (-r) or coverage (-c)\n");}
-  else if(messageno == 2.6){fprintf(stderr,"\nUnable to utilize the desired number of reads to simulate for the provided number of threads, i.e threads > no. reads when no. reads equals 1.\n");}
-  else if(messageno == 2.99){fprintf(stderr,"\nCould not parse both the number reads and depth to simulate, provide either number of reads (-r) or depth of coverage (-c).\n");}
-  else if(messageno == 3.0){fprintf(stderr,"\nCould not parse the length parameters, provide either fixed length size (-l) or parse length distribution file (-lf) or parse length distribution (-ld).\n");}
-  else if(messageno == 3.1){fprintf(stderr,"\nUnable to simulate reads of the desired fixed length (-l), use integers above 0.\n");}
-  else if(messageno == 3.2){fprintf(stderr,"\nUnable to simulate reads of the desired cycle length (-cl), use integers above 0.\n");}
-  else if(messageno == 3.3){fprintf(stderr,"\nUnable to simulate reads of the desired lower limit length (-ll), use integers above 30, default = 30.\n");}
-  else if(messageno == 5.0){fprintf(stderr,"\nConflicting length parameters, provide only one of fixed length (-l), length distribution file (-lf) or length distribution (-ld).\n");}
-  else if(messageno == 6.0){fprintf(stderr,"\nSequence type not provided. provide -seq || --sequence : SE (single-end) or PE (paired-end).\n");}
-  else if(messageno == 6.5){fprintf(stderr,"\nSequence type not recognized. provide either SE (single-end) or PE (paired-end).\n");}
-  else if(messageno == 7.0){fprintf(stderr,"\nOutput format not recognized, provide -f | --format : <fa, fa.gz, fq, fq.gz, sam, bam, cram>.\n");}
-  else if(messageno == 8.0){fprintf(stderr,"\nOutput filename not provided, provide -o.\n");}
-  else if(messageno == 8.1){fprintf(stderr,"\nOutput filename not specified, provide -o filename.\n");}
-  else if(messageno == 9.0){fprintf(stderr,"\nUnable to utilize the provided number of threads, use integers above 0.\n");}
-  else if(messageno == 10.0){fprintf(stderr,"\nNucleotide for poly(x) homopolymers not recognized, provide -p : <A,G,C,T,N>.\n");}
-  else if(messageno == 11.0){fprintf(stderr,"\nCould not parse the Nucleotide Quality profile(s), for format <fq, fq.gz, sam, bam, cram> provide -q1 for SE and -q1, -q2 for PE.\n");}
-  else if(messageno == 12.0){fprintf(stderr,"\nBoth a mismatch file and briggs deamination parameters has been provided. Provide either briggs (-p) og mismatch (-mf).\n");}
-  else if(messageno == 13.0){fprintf(stderr,"\nOnly variantion type has been provided (-v). Provide variant calling format (-bcf).\n");}
-  else if(messageno == 13.5){fprintf(stderr,"\nProvide variantion type not recognized, provide snp (default)\n");}
-  else if(messageno == 14.0){fprintf(stderr,"\nPoly tail error: Missing adapter sequence, provide adapter sequence (-a1,-a2) as well\n");}
-  else if(messageno == 15.0){fprintf(stderr,"\nReference variation error: provide either a mutation rate (-mr) or number of variations to include to the reference genome\n");}
-  else if(messageno == 15.1){fprintf(stderr,"\nCannot parse the provided mutation rate (-mr) or number of variations to include (-v) please provide a non-negative \n");}
-  else if(messageno == 16.0){fprintf(stderr,"\nConflicting parameters: cannot parse both individual index (-id) and name (-name) of the individual in vcf header to extract GT\n");}
-  else {fprintf(stderr,"\nError with input parameters, see helppage (-h)");}
-  fprintf(stderr,"see helppage (-h)\n");
+void die(const char *fmt,...){
+  va_list ap;
+  va_start(ap,fmt);
+  fprintf(stderr,"\nError: ");
+  vfprintf(stderr,fmt,ap);
+  fprintf(stderr,"\nsee helppage (-h)\n");
+  va_end(ap);
   exit(1);
 }
 
-void WarMsg(double messageno){
-  if(messageno == 1.0){fprintf(stderr,"\nWarning: for the output format <fa> the quality profiles (-q1, -q2) remains unused\n");}
-  else if(messageno == 2.0){fprintf(stderr,"\nWarning: for the output format <fa, sam, bam, cram> the parameter (-p) is rendered moot without the nucleotide quality profiles (-q1, -q2), since poly(x) tails cannot be added to the reads since the read length cannot be inferred\n");}
-  else if(messageno == 3.0){fprintf(stderr,"\nWarning: sequencing errors (-e) are not added to the sequence reads without the nucleotide quality profiles (-q1, -q2) \n");}
-  else if(messageno == 4.0){fprintf(stderr,"\nWarning: for the output format <fa> the provided nucleotide qualities (-q1, -q2) will not be used \n");}
+void warn(const char *fmt,...){
+  va_list ap;
+  va_start(ap,fmt);
+  fprintf(stderr,"\nWarning: ");
+  vfprintf(stderr,fmt,ap);
+  fprintf(stderr,"\n");
+  va_end(ap);
 }
 
 int AmpliconHelpPage(FILE *fp){

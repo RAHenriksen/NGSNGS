@@ -50,8 +50,7 @@ argStruct *amplicongetpars(int argc,char ** argv){
       if(strcasecmp("bam",tok)==0)
 	      mypars->OutFormat = bamT;
       if(mypars->OutFormat==unknownT){
-	      fprintf(stderr,"\nNext Generation Simulator for Next Generator Sequencing Data Amplicon\nWarning:\n");
-        ErrMsg(7.0);
+        die("Output format not recognized, provide -f | --format : <fa, fa.gz, fq, fq.gz, sam, bam, cram>.");
       }
     }
     else if(strcasecmp("-a",*argv)==0 || strcasecmp("--amplicon",*argv)==0){
