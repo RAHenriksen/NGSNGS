@@ -22,7 +22,7 @@
 #include "sample_qscores.h"
 #include "NGSNGS_cli.h"
 #include "fasta_sampler.h"
-#include "add_variants.h"
+#include "vcf_cirkus.h"
 #include "add_indels.h"
 #include "NGSNGS_misc.h"
 
