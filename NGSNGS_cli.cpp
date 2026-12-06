@@ -340,6 +340,10 @@ argStruct *getpars(int argc,char ** argv){
     fprintf(stderr,"\n%s\nWarning:\n",NGSNGS_msg);
     ErrMsg(3.0);
   }
+  if((mypars->Length != 0) + (mypars->LengthFile != NULL) + (mypars->LengthDist != NULL) > 1){
+    fprintf(stderr,"\n%s\nWarning:\n",NGSNGS_msg);
+    ErrMsg(5.0);
+  }
   // Format
   if(mypars->OutFormat == unknownT){
     fprintf(stderr,"\n%s\nWarning:\n",NGSNGS_msg);

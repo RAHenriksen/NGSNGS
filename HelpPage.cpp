@@ -134,7 +134,7 @@ void ErrMsg(double messageno){
   else if(messageno == 3.1){fprintf(stderr,"\nUnable to simulate reads of the desired fixed length (-l), use integers above 0.\n");}
   else if(messageno == 3.2){fprintf(stderr,"\nUnable to simulate reads of the desired cycle length (-cl), use integers above 0.\n");}
   else if(messageno == 3.3){fprintf(stderr,"\nUnable to simulate reads of the desired lower limit length (-ll), use integers above 30, default = 30.\n");}
-  else if(messageno == 5.0){fprintf(stderr,"\nCould not parse both length parameters, provide either fixed length size (-l) or parse length distribution file (-lf).\n");}
+  else if(messageno == 5.0){fprintf(stderr,"\nConflicting length parameters, provide only one of fixed length (-l), length distribution file (-lf) or length distribution (-ld).\n");}
   else if(messageno == 6.0){fprintf(stderr,"\nSequence type not provided. provide -seq || --sequence : SE (single-end) or PE (paired-end).\n");}
   else if(messageno == 6.5){fprintf(stderr,"\nSequence type not recognized. provide either SE (single-end) or PE (paired-end).\n");}
   else if(messageno == 7.0){fprintf(stderr,"\nOutput format not recognized, provide -f | --format : <fa, fa.gz, fq, fq.gz, sam, bam, cram>.\n");}

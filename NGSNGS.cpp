@@ -223,22 +223,39 @@ int main(int argc,char **argv){
       SizeDistType=1;
     }
     else if (SizeDist != NULL){
-      char* Dist;
+      // -ld <Name,par1[,par2]>
       char* DistParam = strdup(SizeDist);
-      Dist = strtok(DistParam,",");
-      SizeDistval1 = atof(strtok (NULL, ","));
-      char* tmp = strtok(NULL, ",");
-      if(tmp == NULL){SizeDistval2 = 0;}
-      else{SizeDistval2 = atof(tmp);}
-      
-      if (strcasecmp(Dist,"Uni")==0){SizeDistType=2;mean_length=(double)(0.5*(SizeDistval1+SizeDistval2));}
-      else if (strcasecmp(Dist,"Norm")==0){SizeDistType=3;mean_length= (double)SizeDistval1;}
-      else if (strcasecmp(Dist,"LogNorm")==0){SizeDistType=4;mean_length= (double)exp((SizeDistval1+((SizeDistval2*SizeDistval2)/2)));}
-      else if (strcasecmp(Dist,"Pois")==0){SizeDistType=5;mean_length= (double)SizeDistval1;}
-      else if (strcasecmp(Dist,"Exp")==0){SizeDistType=6;mean_length= (double)(1/SizeDistval1);}
-      else if (strcasecmp(Dist,"Gam")==0){SizeDistType=7;mean_length= (double)(SizeDistval1*SizeDistval2);}
-      else if (mypars->Length >0){ErrMsg(5.0);}
-      free((char *)Dist);
+      char* Dist = strtok(DistParam,",");
+      char* tok1 = strtok(NULL,",");
+      char* tok2 = strtok(NULL,",");
+      char* tok3 = strtok(NULL,",");
+      int npar = (tok1 != NULL) + (tok2 != NULL);
+      SizeDistval1 = tok1 ? atof(tok1) : 0;
+      SizeDistval2 = tok2 ? atof(tok2) : 0;
+
+      int needpar = 0;
+      int valid = 0;
+      if (Dist == NULL){}
+      else if (strcasecmp(Dist,"Uni")==0){SizeDistType=2;needpar=2;valid=SizeDistval1>=0 && SizeDistval1<=SizeDistval2;mean_length=(double)(0.5*(SizeDistval1+SizeDistval2));}
+      else if (strcasecmp(Dist,"Norm")==0){SizeDistType=3;needpar=2;valid=SizeDistval2>0;mean_length= (double)SizeDistval1;}
+      else if (strcasecmp(Dist,"LogNorm")==0){SizeDistType=4;needpar=2;valid=SizeDistval2>0;mean_length= (double)exp((SizeDistval1+((SizeDistval2*SizeDistval2)/2)));}
+      else if (strcasecmp(Dist,"Pois")==0){SizeDistType=5;needpar=1;valid=SizeDistval1>0;mean_length= (double)SizeDistval1;}
+      else if (strcasecmp(Dist,"Exp")==0){SizeDistType=6;needpar=1;valid=SizeDistval1>0;mean_length= (double)(1/SizeDistval1);}
+      else if (strcasecmp(Dist,"Gam")==0){SizeDistType=7;needpar=2;valid=SizeDistval1>0 && SizeDistval2>0;mean_length= (double)(SizeDistval1*SizeDistval2);}
+
+      if (needpar == 0){
+        fprintf(stderr,"\t-> Unknown length distribution (-ld) '%s', use Uni, Norm, LogNorm, Pois, Exp or Gam\n",SizeDist);
+        exit(1);
+      }
+      if (npar != needpar || tok3 != NULL){
+        fprintf(stderr,"\t-> The length distribution (-ld) '%s' takes %d parameter%s, see the helppage (-h)\n",SizeDist,needpar,needpar==1?"":"s");
+        exit(1);
+      }
+      if (!valid){
+        fprintf(stderr,"\t-> Invalid parameters for the length distribution (-ld) '%s', see the helppage (-h)\n",SizeDist);
+        exit(1);
+      }
+      free(DistParam);
       fprintf(stderr,"\t-> Mean fragment length calculated from the provided length distribution (-ld) and parameters is %f nt\n",mean_length);
     }
 
