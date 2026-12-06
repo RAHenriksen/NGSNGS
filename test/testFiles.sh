@@ -96,6 +96,10 @@ if [ "$fq_size" -gt "$fqgz_size" ]; then
 else
     echo "Fastq file sizes are in incorrect order: fq ("${fq_size}") < fq.gz ("${fqgz_size}")"; exit 1;
 fi
+# same seed, so the unpacked fq.gz must equal the fq (the gz bytes depend on zlib/libdeflate)
+if ! gzip -dc MycoBactFqGzout.fq.gz | cmp -s - MycoBactFqout.fq; then
+    echo "The content of MycoBactFqGzout.fq.gz differs from MycoBactFqout.fq"; exit 1;
+fi
 
 echo " "
 echo "---------------------------------------------------------------------------------------------------------------"

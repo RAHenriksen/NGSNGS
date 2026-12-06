@@ -624,7 +624,8 @@ char *sample(fasta_sampler *fs,mrand_t *mr,char **chromoname,int &chr_idx,int &p
   @param chr_end: A size_t reference where the length of the selected chromosome will be stored.
   @param simmode: An integer indicating the simulation mode (0 for linear simulations and 1 for circular simulations).
    
-  @return: A pointer to the sequence of the selected chromosome.
+  @return: A pointer to the sequence of the selected chromosome, or NULL if the selected
+    chromosome/region is shorter than fraglength.
   */
 
   chr_idx = 0;
@@ -637,6 +638,11 @@ char *sample(fasta_sampler *fs,mrand_t *mr,char **chromoname,int &chr_idx,int &p
     double r1 = mrand_pop(mr);
     chr_idx = ransampl_draw2(fs->ws,r1,r2);
   }
+
+  // A region shorter than the fragment cannot hold it, neither linear nor circular (posB would be
+  // negative, or the wrap-around would read past the end). The caller draws again.
+  if(fs->seqs_l[chr_idx] < fraglength)
+    return NULL;
 
   // Set the chromosome name, its length and the regional positions
   *chromoname = fs->seqs_names[chr_idx];
