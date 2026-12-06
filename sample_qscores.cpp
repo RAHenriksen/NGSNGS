@@ -14,12 +14,20 @@
 extern int refToInt[256];
 extern char intToRef[4];
 
+// Phred score to error probability, 10^(-q/10). Filled once before main() and only read
+// afterwards, so the sampling threads can share it.
 double phred2Prob[256];
+
+static struct Phred2ProbInit{
+  Phred2ProbInit(){
+    for(int qscore=0;qscore<256;qscore++)
+      phred2Prob[qscore] = pow(10,(-(double)qscore)/10);
+  }
+} phred2prob_init;
 
 ransampl_ws ***ReadQuality(char *ntqual, double *ErrProb, int ntcharoffset,const char *freqfile,int &inferredreadcycle){
   /*
   ReadQuality - reads quality scores and error probabilities from the input frequency file and sets up alias sampling distributions for cycle specific sequencing error depending on nucleotide
-  The function also initializes a lookup table for Phred scores to probability conversions.
  
   @param ntqual            A character array where nucleotide quality scores will be stored.
   @param ErrProb           An array where error probabilities corresponding to each read position will be stored.
@@ -30,12 +38,6 @@ ransampl_ws ***ReadQuality(char *ntqual, double *ErrProb, int ntcharoffset,const
   @return                  A 3D array of pointers (`ransampl_ws ***`) representing the alias method 
                            workspaces set up for each of the 5 bins representing possible nucleotide substitution errors (A,G,C,T,N) given read positions.
   */
-
-  // Initialize Phred score to probability conversion table
-  for(int qscore =0 ;qscore<256;qscore++){
-    double d = qscore;
-    phred2Prob[qscore] = pow(10,((-d)/10));
-  }
 
   // Allocate memory for the 3D array of distribution
   ransampl_ws ***dists = new ransampl_ws**[5];
@@ -151,7 +153,7 @@ int sample_qscores(char *bases, char *qscores,int len,ransampl_ws ***ws,char *Nt
       // Check if the generated random number is less than the probability of error
       if ( tmprand < phred2Prob[qscores[i]-ntcharoffset]){
         // Calculate a random output base, ensuring it differs from the input base and set the error flag
-        int outbase=(int)floor(4.0*phred2Prob[qscores[i]-ntcharoffset]*tmprand);
+        int outbase;
         while (((outbase=((int)floor(4*mrand_pop(mr))))) == inbase);
 	      bases[i] = intToRef[outbase];
         seq_err = 1;
@@ -199,7 +201,7 @@ int sample_qscores_amplicon(kstring_t* seq,kstring_t* qual,ransampl_ws ***ws,cha
       // Check if the generated random number is less than the probability of error
       if ( tmprand < phred2Prob[qual->s[i]-ntcharoffset]){
         // Calculate a random output base, ensuring it differs from the input base and set the error flag
-        int outbase=(int)floor(4.0*phred2Prob[qual->s[i]-ntcharoffset]*tmprand);//DRAGON
+        int outbase;
         while (((outbase=((int)floor(4*mrand_pop(mr))))) == inbase);
         seq->s[i] = intToRef[outbase];
         seq_err = 1;
@@ -225,14 +227,6 @@ int sample_qscores_fix(char *bases, char *qscores, int qscoresval,int len,mrand_
 
   */
   int seq_err = 0;
-      
-  if (simError){
-    // Precompute Phred scale probabilities for all possible quality scores
-    for(int qscore =0 ;qscore<256;qscore++){
-      double d = qscore;
-      phred2Prob[qscore] = pow(10,((-d)/10));
-    }
-  }
 
   // Convert fized integer score into the corresponding character considering the offset (different from fq or bam)
   char fixedscore = (char)(qscoresval + ntcharoffset);
@@ -246,7 +240,7 @@ int sample_qscores_fix(char *bases, char *qscores, int qscoresval,int len,mrand_
       // Check if the generated random number is less than the probability of error
       if ( tmprand < phred2Prob[fixedscore-ntcharoffset]){
         // Calculate a random output base, ensuring it differs from the input base and set the error flag
-        int outbase=(int)floor(4.0*phred2Prob[fixedscore-ntcharoffset]*tmprand);
+        int outbase;
         while (((outbase=((int)floor(4*mrand_pop(mr))))) == inbase);
 	      bases[i] = intToRef[outbase];
         seq_err = 1;
@@ -278,12 +272,6 @@ int sample_qscores_fix_amplicon(mrand_t *mr,kstring_t* seq,int qscoresval,int nt
   seq_intermediate.m = seq->l;
   seq_intermediate.s = (char *)malloc((seq->l + 1) * sizeof(char)); // Allocate memory
   strcpy(seq_intermediate.s, seq->s); // Copy seq->s to seq_intermediate.s
-  
-  // Precompute Phred scale probabilities for all possible quality scores
-  for(int qscore =0 ;qscore<256;qscore++){
-    double d = qscore;
-    phred2Prob[qscore] = pow(10,((-d)/10));
-  }
 
   for(int i = 0;i<seq->l;i++){
     char inbase = refToInt[seq->s[i]];
@@ -291,7 +279,7 @@ int sample_qscores_fix_amplicon(mrand_t *mr,kstring_t* seq,int qscoresval,int nt
     // Check if the generated random number is less than the probability of error
     if ( tmprand < phred2Prob[qscoresval-ntcharoffset]){
       // Calculate a random output base, ensuring it differs from the input base and set the error flag
-      int outbase=(int)floor(4.0*phred2Prob[qscoresval]*tmprand);
+      int outbase;
       while (((outbase=((int)floor(4*mrand_pop(mr))))) == inbase);
 	    seq_intermediate.s[i] = intToRef[outbase];
       seq->s[i] = seq_intermediate.s[i];
