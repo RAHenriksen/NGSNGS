@@ -69,6 +69,11 @@ expect_fail "-flanking below -1"            -i ${IN} -l 100 -vcf ${VCF} -id 0 -f
 expect_fail "old option -fl"                -i ${IN} -l 100 -vcf ${VCF} -id 0 -fl 30 $B
 expect_fail "old option --capture"          -i ${IN} -l 100 -vcf ${VCF} -id 0 --capture $B
 expect_fail "old option -linkage"           -i ${IN} -l 100 -vcf ${VCF} -id 0 -linkage $B
+MTREF=../../data/reference/hg19_mt_sub.fa.gz
+expect_fail "-vcf -id past the samples"     -i ${MTREF} -l 40 -vcf ${VCF} -id 7 $B
+expect_fail "-vcf -id -1"                   -i ${MTREF} -l 40 -vcf ${VCF} -id -1 $B
+expect_fail "-vcf without -id or -name"     -i ${MTREF} -l 40 -vcf ${VCF} $B
+expect_fail "-vcf -name not in the file"    -i ${MTREF} -l 40 -vcf ${VCF} -name nobody $B
 expect_fail "old option -incl"              -i ${IN} -l 100 -incl ${BED} $B
 expect_fail "old option -excl"              -i ${IN} -l 100 -excl ${BED} $B
 

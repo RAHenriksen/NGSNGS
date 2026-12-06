@@ -26,8 +26,6 @@ int vcf_reader_next(vcf_reader *vr);
 void vcf_reader_close(vcf_reader *vr);
 
 
-int *fabcflookup(bcf_hdr_t *bcf_hdr,char2int &fai2idx,int &maxIndex);
-
 // -vcf: adds the sample's variants, one copy of each chromosome with variants per allele;
 // with flanking >= 0 also sets fs->BedReferenceEntries to the regions around the variants
 int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int HeaderIndiv,const char* Name,long flanking);

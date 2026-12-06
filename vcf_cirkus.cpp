@@ -23,6 +23,10 @@ vcf_reader *vcf_reader_open(const char *filename,int id,const char *name){
   }
   vr->rec = bcf_init();
   vr->nsamples = bcf_hdr_nsamples(vr->hdr);
+  if(vr->nsamples == 0){
+    fprintf(stderr, "Error: %s has no samples (genotype columns)\n", filename);
+    exit(1);
+  }
   vr->gt_arr = NULL;
   vr->ngt_arr = 0;
   vr->ploidy = 5; //assume max ploidy is five, this will be adjusted when parsing data
@@ -30,19 +34,27 @@ vcf_reader *vcf_reader_open(const char *filename,int id,const char *name){
 
   // the sample: by index (-id), or by name (-name) if the index is negative
   vr->sample = -1;
-  if(id < 0){
+  if(id >= 0){
+    if(id >= vr->nsamples){
+      fprintf(stderr, "Error: -id %d is out of range, %s has %d sample(s) (-id 0 to %d)\n", id, filename, vr->nsamples, vr->nsamples-1);
+      exit(1);
+    }
+    vr->sample = id;
+  }
+  else if(name != NULL){
     for(int i = 0; i < vr->nsamples; i++){
       if(strcasecmp(bcf_hdr_int2id(vr->hdr, BCF_DT_SAMPLE, i),name)==0){
         vr->sample = i;
         break;
       }
     }
+    if(vr->sample < 0){
+      fprintf(stderr, "Error: -name %s is not a sample in %s\n", name, filename);
+      exit(1);
+    }
   }
-  else
-    vr->sample = id;
-
-  if(vr->sample < 0){
-    fprintf(stderr, "Error: Sample index out of range\n");
+  else{
+    fprintf(stderr, "Error: give the sample to simulate from %s with -id <index> or -name <name>\n", filename);
     exit(1);
   }
   vr->sample_name = bcf_hdr_int2id(vr->hdr, BCF_DT_SAMPLE, vr->sample);
@@ -76,59 +88,6 @@ void vcf_reader_close(vcf_reader *vr){
   delete vr;
 }
 
-int ChromCounterErrMsg = 0;
-int *fabcflookup(bcf_hdr_t *bcf_hdr,char2int &fai2idx,int &maxIndex){
-  /*
-    fabcflookup - Creates a lookup table for chromosome indices between a BCF header and a FASTA index, and compares if chromosome names in the BCF header with those in the FASTA index
-  
-    @param bcf_hdr: A pointer to the BCF header containing chromosome information.
-    @param fai2idx: A reference to a map that associates chromosome names (from the FASTA index) with their corresponding indices.
-    @param maxIndex: An integer reference that may be used to track additional information outside the scope of this function.
-  
-    @return: A pointer to an integer array that serves as a lookup. If no matching chromosomes are found, returns NULL.
-  */
-
-  // extract chromosome names from bcf header
-  int seqnames_l;
-  const char **bcf_chrom_names = bcf_hdr_seqnames(bcf_hdr,&seqnames_l);
-  fprintf(stderr,"\t-> Raw number of contigs from bcf: %d\n",seqnames_l);
-
-  std::map<int,int> res; //map storing matching indeces between bcf header and fasta index
-  int max_l = -1;
-  for (int i=0; i<seqnames_l;i++){
-    // Check if the current chromosome name exists in the FASTA index map
-    char2int::iterator it = fai2idx.find(bcf_chrom_names[i]);
-
-    if(it==fai2idx.end()){
-      // if not found move onto next
-      if(ChromCounterErrMsg++<5)
-	      fprintf(stderr,"\t-> Chromesome id from bcf: %s does not exists in fastafile this message is printed out %d more\n", bcf_chrom_names[i],5-ChromCounterErrMsg);
-      continue;
-    }else{
-      // else map the bcf index to fasta index
-      res[i] = it->second;
-      if(i>max_l)
-	    max_l = i;
-    }
-  }
-  free(bcf_chrom_names); // free memory
-  max_l = max_l +1;
-  fprintf(stderr,"\t-> From header in bcf we observe %lu different scaffolds/chromosomes we will allocate lookup table with dim: %d\n",res.size(),max_l);
-  if(res.size()==0)
-    return NULL; // for no matches
-
-  // max_l is maximum index so initialize lookup table according to highest number, and set all values to -1  
-  int *lookup = new int[max_l];
-  for(int i=0;i<max_l;i++)
-    lookup[i] = -1;
-
-  // insert mapped indeces
-  for(std::map<int,int>::iterator it=res.begin();it!=res.end();it++)
-    lookup[it->first] = it->second;
-  
-  maxIndex = max_l;
-  return lookup;
-}
 
 /*
   Assumption, input map is sorted according to chr and position.
@@ -302,8 +261,8 @@ int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int id,const char
   vcf_reader *vr = vcf_reader_open(bcffilename,id,Name);
   const char *sample_name = vr->sample_name;
 
-  int max_l; //maximum index of matched chromosomes - as of 27-08-2024 it remains unused but has during testing been useful.
-  int *bcf_idx_2_fasta_idx = fabcflookup(vr->hdr,fs->char2idx,max_l);
+  // VCF chromosome (rid) -> index in fs, found by name; -1 for one that is not in the reference
+  std::map<int,int> rid2fs;
 
   std::map<int,std::vector<vcf_variant> > variants; // per chromosome (index in fs)
   std::map<int,int> chr_ploidy;
@@ -312,13 +271,18 @@ int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int id,const char
   while(vcf_reader_next(vr)){
     bcf1_t *brec = vr->rec;
     int ploidy = vr->ploidy;
-    int fai_chr = bcf_idx_2_fasta_idx[brec->rid];
-
-    if (fai_chr == -1) {
-      fprintf(stderr, "Error: Chromosome name not found in the reference\n");
-      vcf_reader_close(vr);
-      exit(1);
+    std::map<int,int>::iterator found = rid2fs.find(brec->rid);
+    if(found == rid2fs.end()){
+      const char *chr = bcf_hdr_id2name(vr->hdr,brec->rid);
+      char2int::iterator it = fs->char2idx.find(chr);
+      int idx = (it == fs->char2idx.end() || it->second >= OrigFastaEntry) ? -1 : it->second;
+      if(idx == -1)
+        fprintf(stderr,"\t-> Chromosome %s from the VCF is not in the reference (or not selected with -chr), its variants are skipped\n",chr);
+      found = rid2fs.insert(std::make_pair(brec->rid,idx)).first;
     }
+    int fai_chr = found->second;
+    if(fai_chr == -1)
+      continue;
     if(ploidy > MAX_PLOIDY){
       fprintf(stderr, "Error: Ploidy %d at %s:%ld is above the maximum of %d\n",ploidy,bcf_hdr_id2name(vr->hdr,brec->rid),(long)brec->pos+1,MAX_PLOIDY);
       exit(1);
@@ -392,7 +356,6 @@ int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int id,const char
   if(flanking >= 0)
     vcf_set_regions(fs,regions);
 
-  delete[] bcf_idx_2_fasta_idx;
   fasta_sampler_setprobs(fs);
   vcf_reader_close(vr); // sample_name points into the header, so close only now
   return 0;
