@@ -36,7 +36,7 @@ jobs:
         sudo apt-get update
         sudo apt-get install -y --no-install-recommends \
           zlib1g-dev libbz2-dev liblzma-dev libcurl4-openssl-dev libssl-dev \
-          samtools gawk
+          samtools
 
     - name: Build htslib (develop)
       run: |
@@ -56,17 +56,30 @@ jobs:
     - name: Run test scripts
       run: make test
 
+    - name: Upload test output
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: test-output-linux-${{ matrix.compiler }}
+        path: test/
+        retention-days: 14
+
   macos:
-    # Compile-only: the md5 checks in test/ are generated on Linux x86_64 and
-    # do not match on macOS (libc++ std:: distributions, FMA on arm64).
-    name: macos (compile only)
+    name: macos
     runs-on: macos-latest
 
     steps:
     - uses: actions/checkout@v5
 
     - name: Install dependencies
-      run: brew install htslib
+      run: |
+        brew install htslib samtools coreutils
+        # the test scripts use md5sum; take only that from coreutils, the rest stays BSD
+        if ! command -v md5sum >/dev/null; then
+          mkdir -p "$RUNNER_TEMP/bin"
+          ln -s "$(brew --prefix coreutils)/bin/gmd5sum" "$RUNNER_TEMP/bin/md5sum"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+        fi
 
     - name: Compile NGSNGS and misc tools
       run: |
@@ -76,3 +89,14 @@ jobs:
 
     - name: Smoke test
       run: ./ngsngs 2>&1 | grep "Next Generation Simulator"
+
+    - name: Run test scripts
+      run: make test
+
+    - name: Upload test output
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: test-output-macos
+        path: test/
+        retention-days: 14
