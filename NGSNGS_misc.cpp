@@ -416,7 +416,9 @@ BedEntry* maskbedentriesfasta(fasta_sampler *fs,BedEntry* entries,int entryCount
         chr_not_present = 1;
 
         // Check if there is an uncovered region before the current BED entry
-        if(tmp_start < seq_len){
+        // (BED is 0-based half-open, pieces are 1-based inclusive: the piece before ends at BED start,
+        // the piece after starts at BED end+1)
+        if(entries[j].start >= tmp_start){
           //fprintf(stderr,"Bed entry %s \t and name %s \t %d \t %d\n",entries[j].chromosome,chrname,tmp_start,entries[j].start);
 
           //ensure enough capacity to create regions from which not to sample
@@ -436,15 +438,15 @@ BedEntry* maskbedentriesfasta(fasta_sampler *fs,BedEntry* entries,int entryCount
           strcpy(ReferenceEntries[reference_int].chromosome,entries[j].chromosome);
           ReferenceEntries[reference_int].start = tmp_start;
           ReferenceEntries[reference_int].end = entries[j].start;
-          
-          tmp_start = entries[j].end;
           reference_int++;
         }
+        if(entries[j].end + 1 > tmp_start)
+          tmp_start = entries[j].end + 1;
       }
     }
 
     // Capture the end of the chromosome if no further entries cover it
-    if (capture_present_chr_end || !chr_not_present) {
+    if ((capture_present_chr_end || !chr_not_present) && (size_t) tmp_start <= seq_len) {
       //fprintf(stderr,"%s\t%d\t%d\n",chrname,tmp_start, seq_len);
       if (reference_int >= region_capacity) {
         region_capacity *= 2;
