@@ -316,6 +316,24 @@ Examples of which parameters to include depending on the desired simulations
 ~~~~
 NB! the adapter sequences are only concatenated to the reads, if the inferred cycle length from quality profiles is greater than the fragment length, the poly-X tail is only added if the sequence with adapter length is still below the cycle length (Cycle length - fragment length - adapter length = 150 - 80 - 65 = 5).
 
+### Examples with the files in data/ (run from the NGSNGS directory)
+Deaminated ancient DNA, single-end reads in a sam file storing the genomic origin of each read
+~~~~bash
+./ngsngs -i data/Mycobacterium_leprae.fa.gz -r 1000 -t 1 -s 1 -lf data/Size_dist_sampling.txt -seq SE -m b,0.024,0.36,0.68,0.0097 -q1 data/AccFreqL150R1.txt -f sam -o MycoBactSamDeaminSE
+~~~~
+Long-read simulation in a fasta file (no cycle length limitation)
+~~~~bash
+./ngsngs -i data/Mycobacterium_leprae.fa.gz -r 1000 -t 1 -s 1 -ld Norm,2300,52 -seq SE -f fa -o MycoBactFASE
+~~~~
+Modern paired-end data with an insert size of 500, cycle length of 100 (inner distance 300), fixed quality score of 40 and read specific nucleotide substitutions (-mf)
+~~~~bash
+./ngsngs -i data/Mycobacterium_leprae.fa.gz -r 1000 -t 1 -s 1 -l 500 -cl 100 -qs 40 -mf data/MisincorpFile.txt -seq PE -f fq -o ModernPEmismatch
+~~~~
+Modern paired-end data with overlapping reads and stochastic indels (-indel), without sequencing errors
+~~~~bash
+./ngsngs -i data/Mycobacterium_leprae.fa.gz -indel 0.005,0.001,0.1,0.2 -c 0.5 -ne -ld Uni,180,250 -seq PE -q1 data/AccFreqL150R1.txt -q2 data/AccFreqL150R2.txt -f fq -o PEreadOverlapIndel
+~~~~
+
 ## Read ID
 All formats shares a similar read ID structure
 ~~~~bash
