@@ -71,8 +71,14 @@ int vcf_reader_next(vcf_reader *vr){
     vr->ploidy = ngt/vr->nsamples;
     vr->gt = vr->gt_arr + vr->ploidy*vr->sample;
 
-    if(bcf_gt_is_missing(vr->gt[0])){
-      fprintf(stderr,"\t-> Genotype is missing for pos: %ld will skip\n",vr->rec->pos+1);
+    // skip the record only if the sample has no genotype at all (./.); in 1|. or ./1 the missing
+    // copy is left as the reference by add_vcf_variants
+    int called = 0;
+    for(int k=0;k<vr->ploidy;k++)
+      if(vr->gt[k]!=bcf_int32_vector_end && !bcf_gt_is_missing(vr->gt[k]))
+        called = 1;
+    if(!called){
+      fprintf(stderr,"\t-> Genotype is missing for pos: %ld will skip\n",(long)vr->rec->pos+1);
       continue;
     }
     return 1;

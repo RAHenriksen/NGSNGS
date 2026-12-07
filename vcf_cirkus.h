@@ -21,7 +21,7 @@ typedef struct{
 
 // opens the file and picks the sample: by index id, or by name if id is negative; exits on errors
 vcf_reader *vcf_reader_open(const char *filename,int id,const char *name);
-// reads the next record with a genotype for the sample into rec, ploidy and gt; returns 0 at the end
+// reads the next record where the sample has a genotype (not ./.) into rec, ploidy and gt; returns 0 at the end
 int vcf_reader_next(vcf_reader *vr);
 void vcf_reader_close(vcf_reader *vr);
 
