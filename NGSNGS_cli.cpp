@@ -8,6 +8,23 @@
 #include "version.h"
 #include <cassert>
 
+// parse exactly four comma separated numbers, e.g. 0.024,0.36,0.68,0.0097 for -m;
+// anything else (too few or too many numbers, or text) is an error
+static void parse_four_numbers(const char *opt,const char *what,const char *str,float out[4]){
+  char *copy = strdup(str);
+  int n = 0;
+  int ok = 1;
+  for(char *tok = strtok(copy,"\", \t"); tok != NULL; tok = strtok(NULL,"\", \t")){
+    char *end;
+    double v = strtod(tok,&end);
+    if(end == tok || *end != '\0' || n == 4){ ok = 0; break; }
+    out[n++] = v;
+  }
+  free(copy);
+  if(!ok || n != 4)
+    die("%s expects four numbers <%s>, got: %s",opt,what,str);
+}
+
 argStruct *getpars(int argc,char ** argv){
   argStruct *mypars = new argStruct;
   mypars->SamplThreads = 1;
@@ -53,6 +70,7 @@ argStruct *getpars(int argc,char ** argv){
   // 2) briggs model
   mypars->PMD_NonBiotin = NULL;
   mypars->PMD_Biotin = NULL;
+  for(int i=0;i<4;i++){ mypars->PMDParam[i] = 0; mypars->IndelParam[i] = 0; }
   mypars->Duplicates = 1;
   
   // 3) misincorporation matrix
@@ -191,10 +209,9 @@ argStruct *getpars(int argc,char ** argv){
       char* PMD_Model;
       PMD_Model = strtok(ModelString,",");
       char* Params = strtok(NULL, "");
-      if(PMD_Model == NULL || Params == NULL){
-	fprintf(stderr,"\t-> -m/--model expects <model>,nv,Lambda,Delta_s,Delta_d, e.g. -m Illumina,0.024,0.36,0.68,0.0097; got: %s\n",tok);
-	exit(1);
-      }
+      if(PMD_Model == NULL || Params == NULL)
+	die("-m/--model expects <model>,nv,Lambda,Delta_s,Delta_d, e.g. -m Illumina,0.024,0.36,0.68,0.0097; got: %s",tok);
+      parse_four_numbers("-m/--model","nv,Lambda,Delta_s,Delta_d after the model name",Params,mypars->PMDParam);
       char* ModelParam = strdup(Params);
       // b/briggs and b7/briggs07 are the model names used up to v0.9.2.2
       if(strcasecmp("Illumina",PMD_Model)==0 || strcasecmp("nonbiotin",PMD_Model)==0 ||
@@ -253,6 +270,7 @@ argStruct *getpars(int argc,char ** argv){
     }
     else if(strcasecmp("-indel",*argv)==0){
       mypars->Indel = strdup(*(++argv));
+      parse_four_numbers("-indel","InsProb,DelProb,InsParam,DelParam",mypars->Indel,mypars->IndelParam);
     }
     else if(strcasecmp("-DumpVCF",*argv)==0){
       mypars->VCFDumpFile = strdup(*(++argv));

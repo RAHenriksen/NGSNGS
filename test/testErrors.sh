@@ -56,6 +56,11 @@ expect_fail "-lf missing column"           -i ${IN} -lf ErrLF_MissingColumn.txt 
 expect_fail "-lf not cumulative"           -i ${IN} -lf ErrLF_Decreasing.txt $B
 expect_fail "-lf too many lines"           -i ${IN} -lf ErrLF_TooLong.txt $B
 expect_fail "unknown -m"                   -i ${IN} -l 100 -m Foo,1 $B
+expect_fail "-m too few numbers"            -i ${IN} -l 100 -m Illumina,0.024,0.36 $B
+expect_fail "-m too many numbers"           -i ${IN} -l 100 -m Illumina,0.024,0.36,0.68,0.0097,5 $B
+expect_fail "-m not a number"               -i ${IN} -l 100 -m Illumina,0.024,abc,0.68,0.0097 $B
+expect_fail "-indel too few numbers"        -i ${IN} -l 100 -indel 0.05,0.1 $B
+expect_fail "-indel not a number"           -i ${IN} -l 100 -indel 0.05,0.1,0.1,0.2x $B
 expect_fail "unknown -seq"                 -i ${IN} -l 100 -r 10 -t 1 -s 1 -seq XX -qs 30 -f fq
 expect_fail "unknown -f"                   -i ${IN} -l 100 -r 10 -t 1 -s 1 -seq SE -qs 30 -f xyz
 expect_fail "fq without quality profile"   -i ${IN} -l 100 -r 10 -t 1 -s 1 -seq SE -f fq

@@ -35,6 +35,7 @@ typedef struct{
   int DoSeqErr;               //adding potential sequencing errors
   char *PMD_NonBiotin;               //the four briggs parameters for the none biotin model
   char *PMD_Biotin;         //the four briggs parameters in relation to Biotin
+  float PMDParam[4];          //-m parsed: nv,Lambda,Delta_s,Delta_d
   int Duplicates;             //for the none biotin model, four potential fragments with independent deamination pattern are possible to generate, default PCR=1
   int CycleLength;            //cycle length with the maximum number of nucleotides to be generated, independent of the fragment length
   int LowerLimit;             //lower limit of fragment lengths, with some distributions perhaps having values in the pdf below 0, default of 30 due to the deamination
@@ -53,6 +54,7 @@ typedef struct{
   int Align;                  //Storing sequence reads with- or without alignment information in the sequence alignment map/format
   size_t KstrBuf;             //buffer size for kstring length
   char *Indel;                //adding stochastic indels
+  float IndelParam[4];        //-indel parsed: InsProb,DelProb,InsParam,DelParam
   double mutationrate;        //fixated mutation rate to alter reference genome
   int generations;           //mutation rate for a certain number of generations which alters the reference genome
   size_t referencevariations; //adding a fixed number of variations to the reference genome

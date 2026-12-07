@@ -51,13 +51,6 @@ void handler(int s) {
   SIG_COND=0;
 }
 
-static float myatof(char *str){
-  if (str==NULL)
-    fprintf(stderr,"Could not parse Briggs parameters, provide <nv,Lambda,Delta_s,Delta_d>");
-  
-  return atof(str);
-}
-
 void catchkill(){
   struct sigaction sa;
   sigemptyset (&sa.sa_mask);
@@ -337,38 +330,17 @@ int main(int argc,char **argv){
     // PMD
     int DoNonBiotin = 0;
     int DoBiotin = 0;
-    float PMDParam[4];
-    if (mypars->PMD_NonBiotin != NULL || mypars->PMD_Biotin != NULL){
-      char* BriggsParam;
-      if (mypars->PMD_NonBiotin != NULL){
-        BriggsParam = strdup(mypars->PMD_NonBiotin);
-        DoNonBiotin = 1;
-      }
-      else{
-        BriggsParam = strdup(mypars->PMD_Biotin);
-        DoBiotin = 1;
-      }
-      
-      PMDParam[0] = myatof(strtok(BriggsParam,"\", \t"));
-      PMDParam[1] = myatof(strtok(NULL,"\", \t"));
-      PMDParam[2] = myatof(strtok(NULL,"\", \t"));
-      PMDParam[3] = myatof(strtok(NULL,"\", \t"));
-      
-      free(BriggsParam);
-    }
+    float *PMDParam = mypars->PMDParam; // parsed by getpars
+    if (mypars->PMD_NonBiotin != NULL)
+      DoNonBiotin = 1;
+    else if (mypars->PMD_Biotin != NULL)
+      DoBiotin = 1;
     
     // Stochastic indels
     int DoIndel = 0;
-    float IndelFuncParam[4];
-    if (mypars->Indel != NULL){
-      char* IndelInputParam = strdup(mypars->Indel);
-      IndelFuncParam[0] = myatof(strtok(IndelInputParam,"\", \t"));
-      IndelFuncParam[1] = myatof(strtok(NULL,"\", \t"));
-      IndelFuncParam[2] = myatof(strtok(NULL,"\", \t"));
-      IndelFuncParam[3] = myatof(strtok(NULL,"\", \t"));
+    float *IndelFuncParam = mypars->IndelParam; // parsed by getpars
+    if (mypars->Indel != NULL)
       DoIndel = 1;
-      free(IndelInputParam); 
-    }
 
     int doMisMatchErr = 0;
     int MisMatchLength = 0;
