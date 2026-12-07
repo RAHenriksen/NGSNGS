@@ -351,15 +351,10 @@ int main(int argc,char **argv){
     if (mypars->MisMatchMatrix_bdam != NULL)
       doMisMatchErr = 2;
     
-    if(mypars->SubProfile != NULL && mypars->PMD_NonBiotin != NULL){
+    // -m (either model), -mf and -m3 each add deamination; only one of them
+    int deamination_sources = (DoNonBiotin || DoBiotin) + (mypars->SubProfile != NULL) + (mypars->MisMatchMatrix_bdam != NULL);
+    if(deamination_sources > 1)
       die("Conflicting deamination parameters, provide only one of Briggs parameters (-m), a mismatch file (-mf) or a mismatch matrix (-m3).");
-    }
-    else if(mypars->SubProfile != NULL && mypars->MisMatchMatrix_bdam != NULL){
-      die("Conflicting deamination parameters, provide only one of Briggs parameters (-m), a mismatch file (-mf) or a mismatch matrix (-m3).");
-    }
-    else if(mypars->MisMatchMatrix_bdam != NULL && mypars->PMD_NonBiotin != NULL){
-      die("Conflicting deamination parameters, provide only one of Briggs parameters (-m), a mismatch file (-mf) or a mismatch matrix (-m3).");
-    }
 
 
     if(DoBiotin==1){
