@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstring>
 #include <cstdio>
+#include <cstdarg>
 #include <cstdlib>
 #include <cassert>
 #include <zlib.h>
@@ -502,4 +503,23 @@ void write_sam_or_die(samFile *fp, const sam_hdr_t *hdr, const bam1_t *rec){
     fprintf(stderr,"\t-> Error writing alignment output file\n");
     exit(1);
   }
+}
+
+void die(const char *fmt,...){
+  va_list ap;
+  va_start(ap,fmt);
+  fprintf(stderr,"\nError: ");
+  vfprintf(stderr,fmt,ap);
+  fprintf(stderr,"\nsee helppage (-h)\n");
+  va_end(ap);
+  exit(1);
+}
+
+void warn(const char *fmt,...){
+  va_list ap;
+  va_start(ap,fmt);
+  fprintf(stderr,"\nWarning: ");
+  vfprintf(stderr,fmt,ap);
+  fprintf(stderr,"\n");
+  va_end(ap);
 }

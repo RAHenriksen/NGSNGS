@@ -37,4 +37,10 @@ void write_bgzf_or_die(BGZF *fp, const char *data, size_t length);
 
 void write_sam_or_die(samFile *fp, const sam_hdr_t *hdr, const bam1_t *rec);
 
+// print "Error: <message>" and exit(1); printf-style
+[[noreturn]] void die(const char *fmt,...) __attribute__((format(printf,1,2)));
+
+// print "Warning: <message>" and continue; printf-style
+void warn(const char *fmt,...) __attribute__((format(printf,1,2)));
+
 #endif

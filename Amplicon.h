@@ -8,7 +8,6 @@
 #include "fasta_sampler.h"
 #include "NtSubModels.h"
 #include "add_indels.h"
-#include "HelpPage.h"
 #include "Amplicon_cli.h"
 #include <htslib/kstring.h>
 #include <htslib/sam.h>

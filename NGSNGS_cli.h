@@ -3,7 +3,7 @@
 #include <cstdlib>
 #include <ctime>
 #include <cstring>
-#include "HelpPage.h"
+#include <cstdio>
 enum outputformat_e {unknownT, faT, fagzT, fqT, fqgzT, samT, bamT,cramT };
 enum seqtype_e {unknownTT, SE,PE};
 enum dist_e {unknownDist,Uni,Norm,LogNorm,Pois,Exp,Gam};
@@ -58,6 +58,8 @@ typedef struct{
   size_t referencevariations; //adding a fixed number of variations to the reference genome
   int MaskBed;
 }argStruct;
+// -h or -v
+int HelpPage(FILE *fp);
 argStruct *getpars(int argc,char ** argv);
 void argStruct_destroy(argStruct *mypars);
 #endif

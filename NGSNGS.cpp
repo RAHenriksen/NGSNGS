@@ -23,7 +23,7 @@
 #include "NtSubModels.h"
 #include "version.h"
 #include "ThreadGeneration.h"
-#include "HelpPage.h"
+#include "NGSNGS_misc.h"
 #include "NGSNGS.h"
 #include "NGSNGS_cli.h"
 #include "fasta_sampler.h"
@@ -49,6 +49,13 @@ void handler(int s) {
     exit(1);
   VERBOSE=0;
   SIG_COND=0;
+}
+
+static float myatof(char *str){
+  if (str==NULL)
+    fprintf(stderr,"Could not parse Briggs parameters, provide <nv,Lambda,Delta_s,Delta_d>");
+  
+  return atof(str);
 }
 
 void catchkill(){

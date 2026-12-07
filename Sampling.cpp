@@ -25,7 +25,6 @@
 #include "NtSubModels.h"
 #include "RandSampling.h"
 #include "fraglen.h"
-#include "HelpPage.h"
 #include "ThreadGeneration.h"
 #include "Sampling.h"
 #include "sample_qscores.h"

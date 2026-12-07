@@ -3,7 +3,6 @@
 #include "fasta_sampler.h"
 #include "NtSubModels.h"
 #include "add_indels.h"
-#include "HelpPage.h"
 #include "Amplicon_cli.h"
 #include "Amplicon.h"
 #include "NGSNGS_misc.h"

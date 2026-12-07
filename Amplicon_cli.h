@@ -3,7 +3,7 @@
 #include <cstdlib>
 #include <ctime>
 #include <cstring>
-#include "HelpPage.h"
+#include <cstdio>
 
 enum ampliconformat_e {unknownT, faT, fagzT, fqT, fqgzT, samT, bamT};
 
@@ -27,6 +27,7 @@ typedef struct{
 
 argStruct *amplicongetpars(int argc,char ** argv);
 
+int AmpliconHelpPage(FILE *fp);
 void amplicongetpars_destroy(argStruct *mypars);
 
 #endif
