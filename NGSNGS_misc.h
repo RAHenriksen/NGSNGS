@@ -33,12 +33,6 @@ BedEntry* checkbedentriesfasta(fasta_sampler *fs,BedEntry* entries,int entryCoun
 
 BedEntry* maskbedentriesfasta(fasta_sampler *fs,BedEntry* entries,int entryCount,int* ReferenceCount);
 
-BedEntry* vcftobedentries(const char* bcffilename, int id,const char* Name,size_t flanking, int* entryCount,int* ploidy);
-
-void addVariant(BedEntry* entry, const char* variant,int position);
-
-BedEntry* VCFLinkageDisequilibrium(BedEntry* entries, int entryCount, int* mergedCount,int ploidy,size_t flanking);
-
 void write_bgzf_or_die(BGZF *fp, const char *data, size_t length);
 
 void write_sam_or_die(samFile *fp, const sam_hdr_t *hdr, const bam1_t *rec);

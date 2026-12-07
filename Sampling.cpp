@@ -443,11 +443,6 @@ void* Sampling_threads(void *arg) {
           struct_obj->reffasta->BedReferenceEntries[chr_idx].start+posE-1,
           fraglength,ReadDeam,FragMisMatch,has_indels);        
       }
-      else if(struct_obj->VCFcapture == 1){
-        snprintf(READ_ID,512,"T%d_RID%d_S%d_%s:%d-%d_length:%d_mod%d%d%d", struct_obj->threadno, rand_id,strandR1,
-          struct_obj->reffasta->seqs_names[chr_idx],posB+1,posE,
-          fraglength,ReadDeam,FragMisMatch,has_indels);        
-      }
       else{
         snprintf(READ_ID,512,"T%d_RID%d_S%d_%s:%d-%d_length:%d_mod%d%d%d", struct_obj->threadno, rand_id,strandR1,chr,posB+1,posE,fraglength,ReadDeam,FragMisMatch,has_indels);
       }

@@ -37,7 +37,7 @@ HTSLIB = -lhts
 endif
 
 # Tools that only need their own source file
-STANDALONE  = QualConvert LenConvert MisConvert MetaMisConvert VCFtoBED
+STANDALONE  = QualConvert LenConvert MisConvert MetaMisConvert
 # Tools that also link against NGSNGS objects from the top-level directory
 WITH_NGSNGS = RandRef RandVar RemoveCodon
 PROGRAMS    = $(STANDALONE) $(WITH_NGSNGS)
@@ -53,7 +53,6 @@ QualConvert:    ReadQualConverter.cpp
 LenConvert:     MapDMGlen.cpp
 MisConvert:     MapDMGmis.cpp
 MetaMisConvert: MetaDMGdeam.cpp
-VCFtoBED:       VCFtoBED.cpp
 RandRef:        RandRef.cpp     $(NGSNGS_OBJ)
 RandVar:        RandVariant.cpp $(NGSNGS_OBJ)
 RemoveCodon:    RemoveCodon.cpp $(NGSNGS_OBJ)

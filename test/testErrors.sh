@@ -60,6 +60,22 @@ expect_fail "unknown -seq"                 -i ${IN} -l 100 -r 10 -t 1 -s 1 -seq 
 expect_fail "unknown -f"                   -i ${IN} -l 100 -r 10 -t 1 -s 1 -seq SE -qs 30 -f xyz
 expect_fail "fq without quality profile"   -i ${IN} -l 100 -r 10 -t 1 -s 1 -seq SE -f fq
 expect_fail "unknown option"               -i ${IN} -l 100 --nosuchoption $B
+BED=../../data/variants/mt_capture.bed.gz
+VCF=../../data/variants/mt_snp_diploid.vcf.gz
+expect_fail "-flanking with -bed"           -i ${IN} -l 100 -bed ${BED} -flanking 30 $B
+expect_fail "-flanking with -bed-complement" -i ${IN} -l 100 -bed-complement ${BED} -flanking 30 $B
+expect_fail "-flanking without -vcf"        -i ${IN} -l 100 -flanking 30 $B
+expect_fail "-flanking below -1"            -i ${IN} -l 100 -vcf ${VCF} -id 0 -flanking -2 $B
+expect_fail "old option -fl"                -i ${IN} -l 100 -vcf ${VCF} -id 0 -fl 30 $B
+expect_fail "old option --capture"          -i ${IN} -l 100 -vcf ${VCF} -id 0 --capture $B
+expect_fail "old option -linkage"           -i ${IN} -l 100 -vcf ${VCF} -id 0 -linkage $B
+MTREF=../../data/reference/hg19_mt_sub.fa.gz
+expect_fail "-vcf -id past the samples"     -i ${MTREF} -l 40 -vcf ${VCF} -id 7 $B
+expect_fail "-vcf -id -1"                   -i ${MTREF} -l 40 -vcf ${VCF} -id -1 $B
+expect_fail "-vcf without -id or -name"     -i ${MTREF} -l 40 -vcf ${VCF} $B
+expect_fail "-vcf -name not in the file"    -i ${MTREF} -l 40 -vcf ${VCF} -name nobody $B
+expect_fail "old option -incl"              -i ${IN} -l 100 -incl ${BED} $B
+expect_fail "old option -excl"              -i ${IN} -l 100 -excl ${BED} $B
 
 # no arguments prints the help page and is an error; asking for help is not
 ${PRG} > /dev/null 2>&1

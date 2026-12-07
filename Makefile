@@ -106,7 +106,7 @@ cleantest:
 
 test:
 	echo "All subprograms is being tested"
-	cd test && ./testFiles.sh && ./testVariants.sh && ./testSub.sh && ./testErrors.sh
+	cd test && ./testFiles.sh && ./testVariants.sh && ./testSub.sh && ./testErrors.sh && ./testVcf.sh
 
 testfiles:
 	echo "Subprograms simulating file structure is being tested"
@@ -124,6 +124,10 @@ testerrors:
 	echo "Rejection of invalid input is being tested"
 	cd test; ./testErrors.sh
 
+testvcf:
+	echo "-vcf is being tested against an independent computation"
+	cd test; ./testVcf.sh
+
 force:
 
-.PHONY: all misc clean cleantest test testfiles testsub testvariants testerrors force
+.PHONY: all misc clean cleantest test testfiles testsub testvariants testerrors testvcf force

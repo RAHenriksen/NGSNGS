@@ -237,7 +237,10 @@ echo " "
 echo "------------------------------------------------------------------------"
 echo "2) Testing single-end capture simulations from provided bed file regions"
 echo "------------------------------------------------------------------------"
-${PRG} -i ${VCFIN} -r 1000 -t 1 -s 1 -l 100 -seq SE -incl ${BEDIN} -f fa -o TestMSubCapture
+# -bed uses the regions as they are; widen them by 30 nt on each side (like bedtools slop -b 30),
+# which is what the old -incl did by default
+gzip -dc ${BEDIN} | awk -v OFS="\t" '{s = $2 - 30; if (s < 0) s = 0; print $1, s, $3 + 30}' > mt_capture_slop30.bed
+${PRG} -i ${VCFIN} -r 1000 -t 1 -s 1 -l 100 -seq SE -bed mt_capture_slop30.bed -f fa -o TestMSubCapture
 handle_error
 
 ranges=$(grep '>' TestMSubCapture.fa | cut -f4 -d_ | cut -f2 -d: | tr '\n' ' ')
@@ -294,7 +297,7 @@ echo " "
 echo "---------------------------------------------------------------------------"
 echo "3) Testing single-end capture simulations masking provided bed file regions"
 echo "---------------------------------------------------------------------------"
-${PRG} -i ${VCFIN} -r 1000 -t 1 -s 1 -l 100 -seq SE -excl ${BEDIN} -f fa -o TestMSubMaskCapture
+${PRG} -i ${VCFIN} -r 1000 -t 1 -s 1 -l 100 -seq SE -bed-complement ${BEDIN} -f fa -o TestMSubMaskCapture
 handle_error
 
 ranges=$(grep '>' TestMSubMaskCapture.fa | cut -f4 -d_ | cut -f2 -d: | tr '\n' ' ')
@@ -349,16 +352,9 @@ END {
 
 echo " "
 echo "---------------------------------------------------------------------"
-echo "4) Testing single-end capture simulations of variations from vcf file"
+echo "4) Testing single-end capture simulations of the regions around the variants of a vcf file"
 echo "---------------------------------------------------------------------"
-${PRG} -i ${VCFIN} -r 1000 -s 1 -l 100 -seq SE -vcf ${VCFFILE} -id 0 -f fq -qs 40 -ne -fl 200 --capture -o DiploidCapture
-handle_error
-
-echo " "
-echo "------------------------------------------------------------------------------------"
-echo "5) Testing single-end linkage disequilibrium simulations of variations from vcf file"
-echo "------------------------------------------------------------------------------------"
-${PRG} -i ${VCFIN} -r 1000 -s 1 -l 100 -seq SE -vcf ${VCFFILE} -t 1 -id 2 -f fa -fl 200 -linkage -o DiploidLinkage
+${PRG} -i ${VCFIN} -r 1000 -s 1 -l 100 -seq SE -vcf ${VCFFILE} -id 0 -f fq -qs 40 -ne -flanking 200 -o DiploidFlanking
 handle_error
 echo " "
 echo "---------------------------------------------------------------------------------------------------------------"

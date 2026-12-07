@@ -44,7 +44,7 @@ typedef struct{
   char *Poly;                 //poly-X tail, added after the adapter sequence if output reade are lower than inferred cycle length, e.g. -p G or -p A
   char *Chromosomes;          //subsetting chromosome of interested, -chr chrX
   char *BedFile;
-  size_t flankingregion;
+  long flankingregion;
   int rng_type;               //pseudo-random number generator type, drand48 or rand or drand48_r etc
   char *vcffile;              //filename for bcf
   char *CommandRun;           //actual command run in same order
@@ -57,8 +57,6 @@ typedef struct{
   int generations;           //mutation rate for a certain number of generations which alters the reference genome
   size_t referencevariations; //adding a fixed number of variations to the reference genome
   int MaskBed;
-  int CaptureVCF;              //filename for bcf
-  int linkage;
 }argStruct;
 argStruct *getpars(int argc,char ** argv);
 void argStruct_destroy(argStruct *mypars);
