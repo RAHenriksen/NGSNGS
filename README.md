@@ -78,7 +78,7 @@ The following features has been added since its publication in January 2023. See
 * Fixed quality score (-qs): creating one fixed quality score with identical sequencing error for each nucleotide.
 * Circular simulation mode (-circ): enable the possibility of simulating sequencing reads crossing the reference genome end coordinate - to simulate bacterial or mitochondria amongst others
 * Stochastic mutation rate (-mr) : adding stochastic variation to the input reference genome (-i)
-* Fixed number of stochastic SNP's (-v): adds a fixed number of randomg mutations ot the input reference genome (-i)
+* Fixed number of stochastic SNP's (-v): adds a fixed number of random mutations to the input reference genome (-i)
 * Simulate reads solely from regions of interest across the genome (-bed): the regions are given in a bed file. This can be used for CAPTURE sequencing simulation. (Called -incl in earlier versions, which also added 30 flanking nucleotides by default; widen the regions in the bed file instead, e.g. `bedtools slop -b 30`.)
 * Simulate reads from everything except the regions in a bed file (-bed-complement). (Called -excl in earlier versions.)
 * Capture simulation of the regions around the variants of a vcf or bcf file (-vcf -flanking N): only N nucleotides on each side of the sample's variants, with overlapping regions merged so nearby variants are simulated together in phase. (Replaces -cap|--capture and -linkage of earlier versions.)
@@ -103,7 +103,7 @@ Example
 
 ./ngsngs -i data/reference/mycobacterium_leprae.fa.gz -r 100000 -t 1 -s 1 -ld Pois,78 -seq SE -mf data/damage/misincorporation.txt.gz -f fa -o MycoBactFaSEOut
 
-./ngsngs -i data/reference/hg19_mt_sub.fa.gz -r 1000 -t 1 -s 100 -l 150 -seq SE -ne -vcf data/variants/mt_deletion_diploid.vcf.gz -id 0 -q1 data/quality/acc_freq_l150_r1.txt.gz -chr MT -DumpVCF DeltionInfo -f fq -o MtDeletionOut 
+./ngsngs -i data/reference/hg19_mt_sub.fa.gz -r 1000 -t 1 -s 100 -l 150 -seq SE -ne -vcf data/variants/mt_deletion_diploid.vcf.gz -id 0 -q1 data/quality/acc_freq_l150_r1.txt.gz -chr MT -DumpVCF DeletionInfo -f fq -o MtDeletionOut 
 
 ./ngsngs -i data/reference/hg19_mt_sub.fa.gz -r 100 -t 1 -s 1 -l 100 -seq SE -qs 40 -f fq -o CircularSimulation --circular
 
@@ -115,7 +115,7 @@ Example
 
 Sequence reads: 
 -r   | --reads: 		 Number of reads to simulate, conflicts with -c option.
--c   | --coverage: 		 Depth of Coverage to simulate, conflics with -r option.
+-c   | --coverage: 		 Depth of Coverage to simulate, conflicts with -r option.
 
 Fragment Length:
 -l   | --length: 		 Fixed length of simulated fragments, conflicts with -lf & -ld option.
@@ -135,10 +135,10 @@ Output characteristics:
 	 <SE||se||single||single-end>	 single-end. 
  	 <PE||pe||paired||paired-end>	 paired-end.
 -f   | --format: 		 File format of the simulated output reads.
-	Nucletide sequence w. different compression levels. 
+	Nucleotide sequence w. different compression levels. 
 	 <fa||fasta> 
 	 <fa.gz||fasta.gz>
-  	Nucletide sequence with corresponding quality score w. different compression levels.
+  	Nucleotide sequence with corresponding quality score w. different compression levels.
 	 <fq||fastq>
 	 <fq.gz||fastq.gz>
   	Sequence Alignment Map w. different compression levels.
@@ -165,16 +165,17 @@ Reference Variations:
 -mr | --mutationrate:			Adding stochastic variations to the reference genome (-i) from a fixed mutation rate, conflicts with number of variations (-v), default = 0.0
 -g | --generations:			Adding stochastic variations to the reference genome (-i) according to the fixed mutation rate (-mr) across numerous generations, default = 1
 -v | --variations:			Adding a fixed number of stochastic variations to the reference genome (-i), conflicts with mutation rate (-mr), default = 0
+-DumpVar:			The prefix of an internally generated txt file (<prefix>.txt), containing the stochastic variations added to the reference genome with -mr or -v.
 
 Genetic Variations:
 
 -bcf | -vcf: 			 Variant Calling Format (.vcf) or binary format (.bcf)
--id  | --indiv: 		 Integer value (0 - index) for the number of a specific individual defined in bcf header from -vcf/-bcf input file, default = -1 (no individual selected).
+-id  | --indiv: 		 Integer value (0 - index) for the number of a specific individual defined in bcf header from -vcf/-bcf input file; -vcf needs either -id or -name.
 	 e.g -id 0	 	First individual in the provided vcf file. 
 -name | --headername: 	The name of an individual defined in bcf header from -vcf/-bcf input file, conflicts with -id.
 
 -DumpVCF:			 The prefix of an internally generated fasta file, containing the sequences representing the haplotypes with the variations from the provided
-				 vcf file, for diploid individuals the fasta file contains two copies of the reference genome with the each allelic genotype.
+				 vcf file, one copy of each chromosome per allele of the individual's genotype (e.g. two for a diploid individual).
 -flanking | --flanking:		 Simulate sequencing reads solely from the regions this many nucleotides on each side of the sample's variants (-vcf);
 				 regions that overlap are merged, so nearby variants stay on the same read in phase. Read names use the coordinates
 				 of each allele, as in the -DumpVCF file. Default = -1, the whole genome.
@@ -186,7 +187,7 @@ Stochastic Variations:
 	 Insertions and deletions -indel 0.05,0.1,0.1,0.2
 	 Only Insertions          -indel 0.05,0.0,0.1,0.0
 	 Only Deletions           -indel 0.0,0.5,0.0,0.9 
--DumpIndel:			 The prefix of an internally generated text file, containing the the read id, number of indels, the number of indel operations saving the position
+-DumpIndel:			 The prefix of an internally generated text file, containing the read id, number of indels, the number of indel operations saving the position
 				 before and after and length of the indel, simulated read length before and after, see supplementary material for detailed example and description.
 
 Postmortem damage (PMD) - Deamination:
@@ -194,12 +195,13 @@ Postmortem damage (PMD) - Deamination:
 -m | --model:			 Choice of deamination model.
 	 <Illumina,nv,Lambda,Delta_s,Delta_d> 	Parameters for the damage patterns using the Briggs model altered to suit modern day library preparation.
 	 <Roche454,nv,Lambda,Delta_s,Delta_d>   Parameters for the damage patterns using the Briggs model 2007.
+	 The names nonbiotin|b|briggs and biotin|b7|briggs07 are also accepted.
 	 nv: Nick rate pr site.
 	 Lambda: Geometric distribution parameter for overhang length.
 	 Delta_s: PMD rate in single-strand regions.
 	 Delta_d: PMD rate in double-strand regions.
 	 e.g -m Illumina,0.024,0.36,0.68,0.0097
--dup | --duplicates:	 	 Number of PCR duplicates, used in conjunction with briggs modern library prep -m <Illumina,nv,Lambda,Delta_s,Delta_d>
+-dup | --duplicates:	 	 Number of PCR duplicates, used in conjunction with the modern library prep -m <Illumina,nv,Lambda,Delta_s,Delta_d>
 	 <1,2,4>, Default = 1.
 
 Nucleotide Alterations:
@@ -248,10 +250,10 @@ Required:
 
 Optional: 
 -f   | --format: 	 File format of the simulated amplicon file which can be used for file conversion
-	 Nucletide sequence w. different compression levels. 
+	 Nucleotide sequence w. different compression levels. 
 		 <fa||fasta> 
 		 <fa.gz||fasta.gz>	
-	 Nucletide sequence with corresponding quality score w. different compression levels. 
+	 Nucleotide sequence with corresponding quality score w. different compression levels. 
 		 <fq||fastq> 
 		 <fq.gz||fastq.gz>	
 	 Sequence Alignment Map w. different compression levels. 
