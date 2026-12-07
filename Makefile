@@ -86,9 +86,9 @@ $(OBJ): | version.h
 ngsngs: $(OBJ)
 	$(CXX) $(FLAGS) $(LDFLAGS) -o $@ $(OBJ) $(HTSLIB) $(LIBS)
 
-AMPLICON_OBJ = mrand.o Briggs.o NtSubModels.o add_indels.o sample_qscores.o Amplicon_cli.o NGSNGS_misc.o RandSampling.o
+AMPLICON_OBJ = mrand.o Briggs.o NtSubModels.o add_indels.o sample_qscores.o amplicon_cli.o NGSNGS_misc.o RandSampling.o
 
-amplicon: Amplicon.cpp $(AMPLICON_OBJ)
+amplicon: amplicon.cpp $(AMPLICON_OBJ)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(HTS_INCLUDE) $(LDFLAGS) -D __WITH_MAIN_AMPLICON__ $^ -o $@ $(HTSLIB) $(LIBS)
 
 # misc/ links against some of the objects here, so build ngsngs first;

@@ -1,5 +1,5 @@
 #include <htslib/kstring.h>
-#include "Amplicon_cli.h"
+#include "amplicon_cli.h"
 #include <cstdio>
 #include "NGSNGS_misc.h"
 #include <cstring>
