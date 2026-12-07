@@ -37,6 +37,10 @@ void write_bgzf_or_die(BGZF *fp, const char *data, size_t length);
 
 void write_sam_or_die(samFile *fp, const sam_hdr_t *hdr, const bam1_t *rec);
 
+// parse exactly four comma separated numbers into out, e.g. "0.024,0.36,0.68,0.0097";
+// anything else is an error: die("<opt> expects four numbers <what>, got: <str>")
+void parse_four_numbers(const char *opt,const char *what,const char *str,float out[4]);
+
 // print "Error: <message>" and exit(1); printf-style
 [[noreturn]] void die(const char *fmt,...) __attribute__((format(printf,1,2)));
 

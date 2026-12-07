@@ -99,6 +99,14 @@ for opt in -h --help; do
     fi
 done
 
+# amplicon takes the same -m and -indel as ngsngs
+AMP=${AMP:-../../amplicon}
+AIN=../../data/amplicon/amplicon_in.fq.gz
+PRG=${AMP} expect_fail "amplicon -m without numbers"     -a ${AIN} -f fq -m Illumina
+PRG=${AMP} expect_fail "amplicon unknown -m"             -a ${AIN} -f fq -m Foo,0.024,0.36,0.68,0.0097
+PRG=${AMP} expect_fail "amplicon -m too few numbers"     -a ${AIN} -f fq -m Illumina,0.024,0.36
+PRG=${AMP} expect_fail "amplicon -indel too few numbers" -a ${AIN} -f fq -indel 0.05,0.1
+
 rm -f ${OUT}.* ${OUT}_*
 
 if [ $fails -ne 0 ]; then

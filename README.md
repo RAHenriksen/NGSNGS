@@ -275,6 +275,7 @@ Postmortem damage (PMD) - Deamination:
 
 -m   | --model: 	 Deamination model.
 	 <Illumina,nv,Lambda,Delta_s,Delta_d>  || <Roche454,nv,Lambda,Delta_s,Delta_d> 	 Parameters for the damage patterns using the Briggs model.
+	 The names nonbiotin, biotin, b|briggs and b7|briggs07 are also accepted.
 	 nv: Nick rate per site. 
  	 Lambda: Geometric distribution parameter for overhang length.
  	 Delta_s: PMD rate in single-strand regions.

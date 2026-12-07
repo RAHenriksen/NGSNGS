@@ -64,12 +64,20 @@ argStruct *amplicongetpars(int argc,char ** argv){
       ++argv;
       char *tok = *argv;
       char* ModelString = strdup(tok);
-      char* BriggsModel;
-      BriggsModel = strtok(ModelString,",");
-      char* ModelParam =  strdup(strtok (NULL, ""));
-      if(strcasecmp("b",BriggsModel)==0 || strcasecmp("briggs",BriggsModel)==0 || strcasecmp("b7",BriggsModel)==0 || strcasecmp("briggs07",BriggsModel)==0)
-	      mypars->BriggsBiotin = ModelParam;
-
+      char* BriggsModel = strtok(ModelString,",");
+      char* Params = strtok(NULL,"");
+      if(BriggsModel == NULL || Params == NULL)
+        die("-m/--model expects <model>,nv,Lambda,Delta_s,Delta_d, e.g. -m Illumina,0.024,0.36,0.68,0.0097; got: %s",tok);
+      // amplicon has one deamination model; it takes the model names of ngsngs
+      if(strcasecmp("Illumina",BriggsModel)!=0 && strcasecmp("nonbiotin",BriggsModel)!=0 &&
+         strcasecmp("Roche454",BriggsModel)!=0 && strcasecmp("biotin",BriggsModel)!=0 &&
+         strcasecmp("b",BriggsModel)!=0 && strcasecmp("briggs",BriggsModel)!=0 &&
+         strcasecmp("b7",BriggsModel)!=0 && strcasecmp("briggs07",BriggsModel)!=0)
+        die("Unknown model for -m/--model: %s (use Illumina/nonbiotin or Roche454/biotin)",BriggsModel);
+      float checked[4];
+      parse_four_numbers("-m/--model","nv,Lambda,Delta_s,Delta_d after the model name",Params,checked);
+      free(mypars->BriggsBiotin);
+      mypars->BriggsBiotin = strdup(Params);
       free(ModelString);
     }
     else if(strcasecmp("-t",*argv)==0 || strcasecmp("--threads",*argv)==0){
@@ -83,6 +91,8 @@ argStruct *amplicongetpars(int argc,char ** argv){
     }
     else if(strcasecmp("-indel",*argv)==0){
       mypars->Indel = strdup(*(++argv));
+      float checked[4];
+      parse_four_numbers("-indel","InsProb,DelProb,InsParam,DelParam",mypars->Indel,checked);
     }
     else if(strcasecmp("-rng",*argv)==0 || strcasecmp("--rand",*argv)==0){
       mypars->rng_type = atoi(*(++argv));
@@ -139,7 +149,8 @@ int amplicon_help_page(FILE *fp){
   fprintf(fp,"\t-ne  | --noerror: \t\t Disabling the sequencing error substitutions based on nucleotide qualities from the provided quality profile -q or fixed score -qs.\n");
   fprintf(fp,"\nPostmortem damage (PMD) - Deamination: \n\n");
   fprintf(fp,"-m   | --model: \t Deamination model.\n");
-  fprintf(fp,"\t <b,nv,Lambda,Delta_s,Delta_d>  || <briggs,nv,Lambda,Delta_s,Delta_d> \t Parameters for the damage patterns using the Briggs model.\n");
+  fprintf(fp,"\t <Illumina,nv,Lambda,Delta_s,Delta_d> || <Roche454,nv,Lambda,Delta_s,Delta_d> \t Parameters for the damage patterns using the Briggs model.\n");
+  fprintf(fp,"\t The names nonbiotin, biotin, b|briggs and b7|briggs07 are also accepted.\n");
   fprintf(fp,"\t nv: Nick rate per site. \n \t Lambda: Geometric distribution parameter for overhang length.\n \t Delta_s: PMD rate in single-strand regions.\n \t Delta_d: PMD rate in double-strand regions.\n");
   fprintf(fp,"\t e.g -m Illumina,0.024,0.36,0.68,0.0097\n\n");  
   fprintf(fp,"\nStochastic Variations: \n\n");

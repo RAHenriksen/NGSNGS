@@ -505,6 +505,23 @@ void write_sam_or_die(samFile *fp, const sam_hdr_t *hdr, const bam1_t *rec){
   }
 }
 
+// parse exactly four comma separated numbers, e.g. 0.024,0.36,0.68,0.0097 for -m;
+// anything else (too few or too many numbers, or text) is an error
+void parse_four_numbers(const char *opt,const char *what,const char *str,float out[4]){
+  char *copy = strdup(str);
+  int n = 0;
+  int ok = 1;
+  for(char *tok = strtok(copy,"\", \t"); tok != NULL; tok = strtok(NULL,"\", \t")){
+    char *end;
+    double v = strtod(tok,&end);
+    if(end == tok || *end != '\0' || n == 4){ ok = 0; break; }
+    out[n++] = v;
+  }
+  free(copy);
+  if(!ok || n != 4)
+    die("%s expects four numbers <%s>, got: %s",opt,what,str);
+}
+
 void die(const char *fmt,...){
   va_list ap;
   va_start(ap,fmt);
