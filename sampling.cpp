@@ -7,7 +7,7 @@
 #include <iostream>
 #include <cmath>
 #include <algorithm>
-#include "Sampling.h"
+#include "sampling.h"
 
 #include <htslib/faidx.h>
 #include <htslib/sam.h>
@@ -26,7 +26,6 @@
 #include "RandSampling.h"
 #include "fraglen.h"
 #include "ThreadGeneration.h"
-#include "Sampling.h"
 #include "sample_qscores.h"
 #include "fasta_sampler.h"
 #include "add_indels.h"

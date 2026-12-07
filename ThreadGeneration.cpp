@@ -18,7 +18,7 @@
 #include "NtSubModels.h"
 #include "RandSampling.h"
 #include "fraglen.h"
-#include "Sampling.h"
+#include "sampling.h"
 #include "sample_qscores.h"
 #include "NGSNGS_cli.h"
 #include "fasta_sampler.h"

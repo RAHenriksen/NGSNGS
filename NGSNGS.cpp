@@ -17,7 +17,7 @@
 
 #include <pthread.h>
 
-#include "Sampling.h"
+#include "sampling.h"
 #include "mrand.h"
 #include "Briggs.h"
 #include "NtSubModels.h"
