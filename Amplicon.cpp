@@ -788,7 +788,7 @@ void* ProcessBAM(void* args){
 int main(int argc,char **argv){
   argStruct *mypars = NULL;
   if(argc==1||(argc==2&&(strcasecmp(argv[1],"--help")==0||strcasecmp(argv[1],"-h")==0))){
-    AmpliconHelpPage(stderr);
+    amplicon_help_page(stderr);
     return argc==1 ? 1 : 0; // no arguments is an error, asking for help is not
   }
   else if(argc==1||(argc==2&&(strcasecmp(argv[1],"--version")==0||strcasecmp(argv[1],"-v")==0))){

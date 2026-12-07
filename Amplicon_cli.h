@@ -27,7 +27,7 @@ typedef struct{
 
 argStruct *amplicongetpars(int argc,char ** argv);
 
-int AmpliconHelpPage(FILE *fp);
+int amplicon_help_page(FILE *fp);
 void amplicongetpars_destroy(argStruct *mypars);
 
 #endif

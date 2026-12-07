@@ -42,7 +42,7 @@ char *sample_full_chr(fasta_sampler *fs,mrand_t *mr,char **chromoname,int &chr_i
   return ret;
 }
 
-int HelpPage(FILE *fp){
+int help_page(FILE *fp){
   fprintf(fp,"Stochastic variation on input reference genome\n");
   fprintf(fp,"Usage\n./RandVar --input <Reference> --seed <seed> --mutationrate/--number <Mutation rate or number of random variations> --position <Storing the information of altered position in text based format> --output <Saving altered fasta file>\n");
   fprintf(fp,"\nExample\n./RandVar --input hg19.fa --seed 10 --mutationrate 1.0E-8 --positions position.txt --output hg19var.fa\n");
@@ -138,7 +138,7 @@ int Reference_Variant(int argc,char **argv){
     argStruct *mypars = NULL;
     if(argc==1||(argc==2&&(strcasecmp(argv[1],"--version")==0||strcasecmp(argv[1],"-v")==0||
                             strcasecmp(argv[1],"--help")==0||strcasecmp(argv[1],"-h")==0))){
-        HelpPage(stderr);
+        help_page(stderr);
         return 0;
     }
     else{

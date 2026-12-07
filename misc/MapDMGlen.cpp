@@ -26,7 +26,7 @@ typedef struct{
   const char *NGSNGS_len_out;
 }argStruct;
 
-int HelpPage(FILE *fp){
+int help_page(FILE *fp){
   fprintf(fp,"Fragment Length converter - converting MapDamage 2.0 lgdistribution files into NGSNGS length distribution format\n\n");
   fprintf(fp,"Usage\n./LenConvert -i <MapDamage Length Distribution> -o <NGSNGS length distribution file>\n");
   fprintf(fp,"\nExample\n./LenConvert -i lgdistribution.txt -o Ancient_hg19_CDF.txt\n");
@@ -67,7 +67,7 @@ int main_Length(int argc,char **argv){
     argStruct *mypars = NULL;
     if(argc==1||(argc==2&&(strcasecmp(argv[1],"--version")==0||strcasecmp(argv[1],"-v")==0||
                             strcasecmp(argv[1],"--help")==0||strcasecmp(argv[1],"-h")==0))){
-        HelpPage(stderr);
+        help_page(stderr);
         return 0;
     }
     else{

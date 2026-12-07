@@ -27,7 +27,7 @@ typedef struct{
   int iter;
 }argStruct;
 
-int HelpPage(FILE *fp){
+int help_page(FILE *fp){
   fprintf(fp,"Generate artificial reference genome uniformly sampled from the four nucleotides\n");
   fprintf(fp,"Usage\n./RandRef -l <Genome Length> -s <seed> -n <Chromosome number> -o <output name>\n");
   fprintf(fp,"\nExample\n./RandRef -l 1000000 -s 1 -n 2 -nn -o RandRefChr1S1.fa\n");
@@ -144,7 +144,7 @@ int Reference_Variant(int argc,char **argv){
     argStruct *mypars = NULL;
     if(argc==1||(argc==2&&(strcasecmp(argv[1],"--version")==0||strcasecmp(argv[1],"-v")==0||
                             strcasecmp(argv[1],"--help")==0||strcasecmp(argv[1],"-h")==0))){
-        HelpPage(stderr);
+        help_page(stderr);
         return 0;
     }
     else{

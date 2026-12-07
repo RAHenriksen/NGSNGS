@@ -26,7 +26,7 @@ typedef struct{
   const char *NGSNGS_mis_out;
 }argStruct;
 
-int HelpPage(FILE *fp){
+int help_page(FILE *fp){
   fprintf(fp,"Misincorporation converter - converting MapDamage 2.0 misincorporation files into NGSNGS misincorporation format\n");
   fprintf(fp,"Creates a global genome misincorporation file - not chromosome specific.\n\n");
   fprintf(fp,"Usage\n./MisConvert -i <MapDamage Misincorporation file> -o <NGSNGS misincorporation file>\n");
@@ -68,7 +68,7 @@ int main_Mis(int argc,char **argv){
     argStruct *mypars = NULL;
     if(argc==1||(argc==2&&(strcasecmp(argv[1],"--version")==0||strcasecmp(argv[1],"-v")==0||
                             strcasecmp(argv[1],"--help")==0||strcasecmp(argv[1],"-h")==0))){
-        HelpPage(stderr);
+        help_page(stderr);
         return 0;
     }
     else{

@@ -114,7 +114,7 @@ void amplicongetpars_destroy(argStruct *mypars){
   delete mypars;
 }
 
-int AmpliconHelpPage(FILE *fp){
+int amplicon_help_page(FILE *fp){
   fprintf(fp,"Next Generation Simulator for Next Generator Sequencing Data Amplicon simulation - adding nucleotide alterations to existing empirical data\n\n");
   fprintf(fp,"Usage\n./Amplicon [options] --amplicon <InputSequenceFile> --output <AmpliconOutput>\n");
   fprintf(fp,"-h | --help: \t Print help page.\n");

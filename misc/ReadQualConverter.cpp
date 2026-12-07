@@ -26,7 +26,7 @@ typedef struct{
   const char *NGSNGS_qual_nt_profile_out;
 }argStruct;
 
-int HelpPage(FILE *fp){
+int help_page(FILE *fp){
   fprintf(fp,"Read Quality Profile converter - converting ART profiles to NGSNGS format\n\n");
   fprintf(fp,"Usage\n./QualConvert -i <ART platform profile> -o <NGSNGS quality profile>\n");
   fprintf(fp,"\nExample\n./QualConvert -i ../data/quality/hiseq2500_l150_r1_counts.txt.gz -o hiseq2500_l150_r1_cdf.txt\n");
@@ -66,7 +66,7 @@ int main_qual(int argc,char **argv){
     argStruct *mypars = NULL;
     if(argc==1||(argc==2&&(strcasecmp(argv[1],"--version")==0||strcasecmp(argv[1],"-v")==0||
                             strcasecmp(argv[1],"--help")==0||strcasecmp(argv[1],"-h")==0))){
-        HelpPage(stderr);
+        help_page(stderr);
         return 0;
     }
     else{

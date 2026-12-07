@@ -59,7 +59,7 @@ typedef struct{
   int MaskBed;
 }argStruct;
 // -h or -v
-int HelpPage(FILE *fp);
+int help_page(FILE *fp);
 argStruct *getpars(int argc,char ** argv);
 void argStruct_destroy(argStruct *mypars);
 #endif
