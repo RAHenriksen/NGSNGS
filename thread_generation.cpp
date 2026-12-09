@@ -20,6 +20,7 @@
 #include "vcf_cirkus.h"
 #include "NGSNGS_misc.h"
 #include "thread_generation.h"
+#include "version.h"
 
 // room for an output name given with -o, -DumpVCF, -DumpVar, -Dumpm3 or -DumpIndel plus its suffix
 #define FILE_NAME_MAX 4096
@@ -270,11 +271,11 @@ static void close_outputs(output_files *out){
 }
 
 // the quality profiles -q1 (and -q2 for paired-end); not used with a fixed quality score (-qs)
-static void load_quality(quality_profiles *q,const char *QualStringFlag,const char *QualProfile1,const char *QualProfile2,
+static void load_quality(quality_profiles *q,const char *QualProfile1,const char *QualProfile2,
                          int FixedQual,seqtype_e SeqType,int qualstringoffset){
   q->dist[0] = q->dist[1] = NULL;
   q->cycles[0] = q->cycles[1] = 0;
-  if(strcasecmp("true",QualStringFlag)!=0 || QualProfile1 == NULL || FixedQual != 0)
+  if(QualProfile1 == NULL || FixedQual != 0)
     return;
   q->dist[0] = ReadQuality(q->nt_qual[0],q->err[0],qualstringoffset,QualProfile1,q->cycles[0]);
   if(PE==SeqType)
@@ -330,24 +331,14 @@ static void run_threads(Parsarg_for_Sampling_thread *args,int nthreads){
   delete[] threads;
 }
 
-void simulate_reads(const char* version,char CommandArray[LENS],int thread_no,int threadwriteno,size_t BufferLength,
-                        const char* refSseq,const char* Specific_Chr,int seed,int RandMacro,
-                        const char* OutputName,outputformat_e OutputFormat,int Align,seqtype_e SeqType,int simmode,size_t reads,long flankingregion, const char* BedFile, int MaskBed,
-                        const char* Sizefile,int FixedSize,int SizeDistType, double val1, double val2,int Lowerlimit,
-                        int AddAdapt,const char* Adapter_1,const char* Adapter_2,const char* Polynt,
-                        int DoSeqErr,const char* QualStringFlag,int qualstringoffset,const char* QualProfile1,const char* QualProfile2,int FixedQual,int readcycle,int readcycle_fix,
-                        int doMisMatchErr,const char* SubProfile,const char* MisMatchMatrix,const char* M3outname,
-                        float BriggsParam[4],int DoNonBiotin,int DoBiotin,int Duplicates,
-                        double mutationrate, size_t referencevariations, int generations,char* VariationfileDump,
-                        const char *VariantFile,int HeaderIndivIdx,const char* NameIndiv,const char* VCFfileDump,
-                        float IndelFuncParam[4],int DoIndel,const char* IndelDumpFile){
+void simulate_reads(argStruct *mypars){
   // 1) the reference, with the variants of -vcf and the random ones of -mr/-v
   int bedfilesample = 0;
-  fasta_sampler *reffasta = load_reference(refSseq,Specific_Chr,BedFile,MaskBed,&bedfilesample);
-  if(VariantFile)
-    add_variants_from_vcf(reffasta,VariantFile,HeaderIndivIdx,NameIndiv,VCFfileDump,flankingregion,&bedfilesample);
-  if(mutationrate > 0.0 || referencevariations > 0)
-    add_stochastic_variants(reffasta,mutationrate,referencevariations,generations,seed,RandMacro,VariationfileDump);
+  fasta_sampler *reffasta = load_reference(mypars->Reference,mypars->Chromosomes,mypars->BedFile,mypars->MaskBed,&bedfilesample);
+  if(mypars->vcffile)
+    add_variants_from_vcf(reffasta,mypars->vcffile,mypars->HeaderIndiv,mypars->NameIndiv,mypars->VCFDumpFile,mypars->flankingregion,&bedfilesample);
+  if(mypars->mutationrate > 0.0 || mypars->referencevariations > 0)
+    add_stochastic_variants(reffasta,mypars->mutationrate,mypars->referencevariations,mypars->generations,mypars->Glob_seed,mypars->rng_type,mypars->VariantDumpFile);
   if (reffasta->seqs == NULL){
     fasta_sampler_destroy(reffasta);
     return;
@@ -355,44 +346,44 @@ void simulate_reads(const char* version,char CommandArray[LENS],int thread_no,in
 
   // 2) the output files and what the sampling threads read
   output_files out;
-  open_outputs(&out,OutputName,OutputFormat,SeqType,threadwriteno,refSseq,reffasta,CommandArray,version);
+  open_outputs(&out,mypars->OutName,mypars->OutFormat,mypars->seq_type,mypars->CompressThreads,mypars->Reference,reffasta,mypars->CommandRun,NGSNGS_VERSION);
 
   int no_elem = -1;
   double *Frag_freq = NULL;
   int *Frag_len = NULL;
-  if(SizeDistType==1){
+  if(mypars->LengthType==1){
     Frag_len = new int[LENS];
     Frag_freq = new double[LENS];
-    fraglen_read_file(no_elem,Frag_len,Frag_freq,Sizefile);
+    fraglen_read_file(no_elem,Frag_len,Frag_freq,mypars->LengthFile);
   }
 
   quality_profiles qual;
-  load_quality(&qual,QualStringFlag,QualProfile1,QualProfile2,FixedQual,SeqType,qualstringoffset);
+  load_quality(&qual,mypars->QualProfile1,mypars->QualProfile2,mypars->FixedQual,mypars->seq_type,mypars->QualOffset);
 
   // a poly-X tail (-p) is one nucleotide; 'F' means none
-  char polynucleotide = (Polynt != NULL && strlen(Polynt) == 1) ? Polynt[0] : 'F';
+  char polynucleotide = (mypars->Poly != NULL && strlen(mypars->Poly) == 1) ? mypars->Poly[0] : 'F';
 
   int mismatchcyclelength;
-  double *MisMatchFreqArray = load_mismatch(SubProfile,MisMatchMatrix,M3outname,&mismatchcyclelength);
+  double *MisMatchFreqArray = load_mismatch(mypars->SubProfile,mypars->MisMatchMatrix_bdam,mypars->M3outname,&mismatchcyclelength);
 
-  if(IndelDumpFile!=NULL){
+  if(mypars->IndelDumpFile!=NULL){
     char IndelFile[FILE_NAME_MAX];
-    file_name(IndelFile,sizeof(IndelFile),IndelDumpFile,".txt");
-    out.fp[2] = open_bgzf(IndelFile,"wu",threadwriteno);
+    file_name(IndelFile,sizeof(IndelFile),mypars->IndelDumpFile,".txt");
+    out.fp[2] = open_bgzf(IndelFile,"wu",mypars->CompressThreads);
   }
 
   // 3) the sampling threads; the reads are split evenly, the last thread takes the rest
-  int nthreads = thread_no;
+  int nthreads = mypars->SamplThreads;
   Parsarg_for_Sampling_thread *args = new Parsarg_for_Sampling_thread[nthreads];
-  size_t ThreadReads = (size_t) floor( reads / (double) nthreads);
+  size_t ThreadReads = (size_t) floor( mypars->nreads / (double) nthreads);
   for (int i = 0; i < nthreads; i++){
     Parsarg_for_Sampling_thread *a = &args[i];
     a->reffasta = reffasta;
-    a->reads = (i < nthreads-1) ? ThreadReads : reads - ThreadReads*(nthreads-1);
+    a->reads = (i < nthreads-1) ? ThreadReads : mypars->nreads - ThreadReads*(nthreads-1);
 
     // output
-    a->OutputFormat = OutputFormat;
-    a->SeqType = SeqType;
+    a->OutputFormat = mypars->OutFormat;
+    a->SeqType = mypars->seq_type;
     a->bgzf_fp = out.fp;
     a->SAMout = out.sam;
     a->SAMHeader = out.header;
@@ -401,58 +392,57 @@ void simulate_reads(const char* version,char CommandArray[LENS],int thread_no,in
     a->list_of_reads = (bam1_t**) malloc(sizeof(bam1_t*)*SAM_READS_PER_WRITE); // the bam1_t are destroyed by Sampling_threads
     for(int j=0; j<SAM_READS_PER_WRITE;j++)
       a->list_of_reads[j] = bam_init1();
-    a->BufferLength = BufferLength;
-    a->Align = Align;
+    a->BufferLength = mypars->KstrBuf;
+    a->Align = mypars->Align;
 
     // sampling
     a->threadno = i;
     a->totalThreads = nthreads;
-    a->threadseed = seed;
-    a->rng_type = RandMacro;
-    a->simmode = simmode;
+    a->threadseed = mypars->Glob_seed;
+    a->rng_type = mypars->rng_type;
+    a->simmode = mypars->simmode;
     a->bedfilesample = bedfilesample;
 
     // quality scores and sequencing errors
-    a->QualFlag = QualStringFlag;
-    a->DoSeqErr = DoSeqErr;
+    a->DoSeqErr = mypars->DoSeqErr;
     a->NtQual_r1 = qual.nt_qual[0];
     a->NtQual_r2 = qual.nt_qual[1];
     a->QualDist_r1 = qual.dist[0];
     a->QualDist_r2 = qual.dist[1];
     a->NtErr_r1 = qual.err[0];
     a->NtErr_r2 = qual.err[1];
-    a->FixedQual_r1r2 = FixedQual;
-    a->qsreadcycle = readcycle_fix;
-    a->maxreadlength = readcycle;
+    a->FixedQual_r1r2 = mypars->FixedQual;
+    a->qsreadcycle = mypars->CycleLength;
+    a->maxreadlength = mypars->ReadCycle;
 
     // stochastic indels
-    a->IndelFuncParam = IndelFuncParam;
-    a->DoIndel = DoIndel;
-    a->IndelDumpFile = IndelDumpFile;
+    a->IndelFuncParam = mypars->IndelParam;
+    a->DoIndel = mypars->DoIndel;
+    a->IndelDumpFile = mypars->IndelDumpFile;
 
     // deamination
-    a->DoNonBiotin = DoNonBiotin;
-    a->DoBiotin = DoBiotin;
-    a->BriggsParam = BriggsParam;
-    a->Duplicates = Duplicates;
+    a->DoNonBiotin = mypars->DoNonBiotin;
+    a->DoBiotin = mypars->DoBiotin;
+    a->BriggsParam = mypars->PMDParam;
+    a->Duplicates = mypars->Duplicates;
     a->MisMatch = MisMatchFreqArray;
-    a->doMisMatchErr = doMisMatchErr;
+    a->doMisMatchErr = mypars->DoMisMatch;
     a->MisLength = mismatchcyclelength;
 
     // fragment lengths
     a->FragLen = Frag_len;
     a->FragFreq = Frag_freq;
     a->No_Len_Val = no_elem;
-    a->FixedSize = FixedSize;
-    a->distparam1 = val1;
-    a->distparam2 = val2;
-    a->LengthType = SizeDistType;
-    a->lowerlimit = Lowerlimit;
+    a->FixedSize = mypars->Length;
+    a->distparam1 = mypars->LengthPar1;
+    a->distparam2 = mypars->LengthPar2;
+    a->LengthType = mypars->LengthType;
+    a->lowerlimit = mypars->LowerLimit;
 
     // adapters and poly-X tail
-    a->AddAdapt = AddAdapt;
-    a->Adapter_1 = Adapter_1;
-    a->Adapter_2 = Adapter_2;
+    a->AddAdapt = mypars->AddAdapt;
+    a->Adapter_1 = mypars->Adapter1;
+    a->Adapter_2 = mypars->Adapter2;
     a->PolyNt = polynucleotide;
   }
   run_threads(args,nthreads);

@@ -59,6 +59,18 @@ typedef struct{
   int generations;           //mutation rate for a certain number of generations which alters the reference genome
   size_t referencevariations; //adding a fixed number of variations to the reference genome
   int MaskBed;
+
+  // set by main from the options above, before simulate_reads
+  int ReadCycle;              //maximum read length: -cl, the cycles of -q1, or the mean fragment length
+  int LengthType;             //0 for -l, 1 for -lf, 2-7 for the distributions of -ld
+  double LengthPar1;          //the parameters of -ld
+  double LengthPar2;
+  int AddAdapt;               //-a1 is given
+  int QualOffset;             //added to the quality scores: 33 for fastq, 0 for sam/bam/cram
+  int DoNonBiotin;            //-m Illumina
+  int DoBiotin;               //-m Roche454
+  int DoIndel;                //-indel is given
+  int DoMisMatch;             //1 for -mf, 2 for -m3
 }argStruct;
 // -h or -v
 int help_page(FILE *fp);

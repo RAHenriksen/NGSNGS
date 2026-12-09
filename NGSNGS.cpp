@@ -293,26 +293,15 @@ int main(int argc,char **argv){
     if (readcov > 0.0){fprintf(stderr,"\t-> Number of reads to be simulated %zu, based on the desired coverage (-c): %f\n",mypars->nreads,mypars->coverage);}
     else{fprintf(stderr,"\t-> Number of reads to be simulated (-r): %zu\n",mypars->nreads);}
 
-    // additional nucleotides for sequencing reads 
-    int AddAdapt = 0;
-    const char* Polynt;
-    if (mypars->Adapter1 != NULL){
-      AddAdapt = 1;
-
-      if (mypars->Poly != NULL){Polynt =mypars->Poly;}
-      else{Polynt = "F";}
-    }
-    else{
-      if (mypars->Poly != NULL){die("Poly tail error: Missing adapter sequence, provide adapter sequence (-a1,-a2) as well");}
-      else{Polynt = "F";}
-    }
+    // additional nucleotides for sequencing reads; the poly-X tail (-p) is added after the adapter
+    int AddAdapt = mypars->Adapter1 != NULL;
+    if (!AddAdapt && mypars->Poly != NULL)
+      die("Poly tail error: Missing adapter sequence, provide adapter sequence (-a1,-a2) as well");
     
-    // read in quality profiles
-    const char* QualStringFlag;
-    if (mypars->QualProfile1 == NULL && mypars->FixedQual == 0){QualStringFlag = "false";}
-    else{QualStringFlag = "true";}
+    // quality scores from a profile (-q1/-q2) or a fixed score (-qs)
+    int has_quality = mypars->QualProfile1 != NULL || mypars->FixedQual != 0;
     
-    if (strcasecmp("true",QualStringFlag)==0){
+    if (has_quality){
       if(OutputFormat==fqT|| OutputFormat== fqgzT ||OutputFormat==samT ||OutputFormat==bamT|| OutputFormat== cramT){
         if (mypars->seq_type == PE && mypars->QualProfile2 == NULL && mypars->FixedQual == 0){
           //fprintf(stderr,"OUTPUTFORMAT 1");
@@ -337,7 +326,6 @@ int main(int argc,char **argv){
     // PMD
     int DoNonBiotin = 0;
     int DoBiotin = 0;
-    float *PMDParam = mypars->PMDParam; // parsed by getpars
     if (mypars->PMD_NonBiotin != NULL)
       DoNonBiotin = 1;
     else if (mypars->PMD_Biotin != NULL)
@@ -345,7 +333,6 @@ int main(int argc,char **argv){
     
     // Stochastic indels
     int DoIndel = 0;
-    float *IndelFuncParam = mypars->IndelParam; // parsed by getpars
     if (mypars->Indel != NULL)
       DoIndel = 1;
 
@@ -379,33 +366,19 @@ int main(int argc,char **argv){
       }
     }*/
 
-    // Initialize the sampling threads
-    simulate_reads(
-      NGSNGS_VERSION,mypars->CommandRun,mypars->SamplThreads,mypars->CompressThreads,mypars->KstrBuf,
-      mypars->Reference,mypars->Chromosomes,mypars->Glob_seed,mypars->rng_type,
-      mypars->OutName,mypars->OutFormat,mypars->Align,mypars->seq_type,mypars->simmode,mypars->nreads, mypars->flankingregion,mypars->BedFile,mypars->MaskBed,
-      mypars->LengthFile,mypars->Length,SizeDistType,SizeDistval1,SizeDistval2,mypars->LowerLimit,
-      AddAdapt,mypars->Adapter1,mypars->Adapter2,Polynt,
-      mypars->DoSeqErr,QualStringFlag,qualstringoffset,mypars->QualProfile1,mypars->QualProfile2,mypars->FixedQual,readcycle,mypars->CycleLength,
-      doMisMatchErr,mypars->SubProfile,mypars->MisMatchMatrix_bdam,mypars->M3outname,
-      PMDParam,DoNonBiotin,DoBiotin,mypars->Duplicates,
-      mypars->mutationrate,mypars->referencevariations,mypars->generations,mypars->VariantDumpFile,
-      mypars->vcffile,mypars->HeaderIndiv,mypars->NameIndiv,mypars->VCFDumpFile,
-      IndelFuncParam,DoIndel,mypars->IndelDumpFile);
+    // the values derived above, used by simulate_reads
+    mypars->ReadCycle = readcycle;
+    mypars->LengthType = SizeDistType;
+    mypars->LengthPar1 = SizeDistval1;
+    mypars->LengthPar2 = SizeDistval2;
+    mypars->AddAdapt = AddAdapt;
+    mypars->QualOffset = qualstringoffset;
+    mypars->DoNonBiotin = DoNonBiotin;
+    mypars->DoBiotin = DoBiotin;
+    mypars->DoIndel = DoIndel;
+    mypars->DoMisMatch = doMisMatchErr;
 
-    /*
-    NGSNGS overall - @param const char* version,char CommandArray[LENS],int thread_no,int threadwriteno,size_t BufferLength
-    Reference specific - @param const char* refSseq,const char* Specific_Chr,int seed,int RandMacro,
-    simulation and output specific - @param const char* OutputName,outputformat_e OutputFormat,int Align,seqtype_e SeqType,int simmode,size_t reads,long flankingregion, const char* BedFile, int MaskBed,
-    fragment length specific - @param const char* Sizefile,int FixedSize,int SizeDistType, double val1, double val2,int Lowerlimit,
-    Additional nucleotide post simulation specific - @param int AddAdapt,const char* Adapter_1,const char* Adapter_2,const char* Polynt,
-    Sequencing error (fastq,sam,bam,cram) specific - @param int DoSeqErr,const char* QualStringFlag,int qualstringoffset,const char* QualProfile1,const char* QualProfile2,int FixedQual,int readcycle,int readcycle_fix,
-    Nucleotide misincorporation specific - @param int doMisMatchErr,const char* SubProfile,const char* MisMatchMatrix,const char* M3outname,
-    PMD specific - @param float BriggsParam[4],int DoNonBiotin,int DoBiotin,int Duplicates,
-    Reference specific stochastic variation - @param double mutationrate, size_t referencevariations, int generations,
-    Allele specific variations - @param const char *VariantFile,int HeaderIndivIdx,const char* NameIndiv,const char* VCFfileDump,
-    sequencing read specific stochastic indels variations - @param float IndelFuncParam[4],int DoIndel,const char* IndelDumpFile
-    */
+    simulate_reads(mypars);
 
     fai_destroy(seq_ref);
     fprintf(stderr, "\t[ALL done] cpu-time used =  %.2f sec\n", (float)(clock() - t) / CLOCKS_PER_SEC);

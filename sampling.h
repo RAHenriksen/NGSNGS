@@ -61,7 +61,6 @@ struct Parsarg_for_Sampling_thread{
   
   outputformat_e OutputFormat;
   seqtype_e SeqType;
-  const char* QualFlag;
 
   int DoSeqErr;
   int Align;
