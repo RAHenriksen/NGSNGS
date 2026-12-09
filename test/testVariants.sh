@@ -107,4 +107,29 @@ handle_error
 ${PRG} -i ${MYCOREF} -r 1000 -t 1 -s 1 -lf ${LF} -seq SE -ne -indel 0.05,0.0,0.9,0.0 -q1 ${Q1} -DumpIndel InsTmp -f fq -o InsOut
 handle_error
 
+echo " "
+echo "---------------------------------------------------------------------------------------------------------------"
+echo "5) Testing paired-end with indels: read 1 and read 2 must come from the two ends of the same fragment "
+echo "---------------------------------------------------------------------------------------------------------------"
+
+# check_pairs <prefix>: with -ne and no adapters, read 1 and the reverse complement of read 2 are
+# the first and last bases of the fragment after the indels, whose length is the last column of
+# the -DumpIndel file; where they overlap they must be equal, and both have length min(fragment, -cl)
+check_pairs(){
+    paste <(awk 'NR%4==2' $1_R1.fq) <(awk 'NR%4==2' $1_R2.fq) <(awk -F'\t' '{print $NF}' $1_dump.txt) | awk -v cl=$2 -v name=$1 '
+    function rc(s,  r,i,c){r="";for(i=length(s);i>0;i--){c=substr(s,i,1);r=r (c=="A"?"T":c=="C"?"G":c=="G"?"C":c=="T"?"A":"N")}return r}
+    function fits(a,b,L,  k){k=L-length(b); return substr(a,k+1)==substr(b,1,length(a)-k)}
+    { a=$1; b=rc($2); L=$3; n=(L<cl)?L:cl
+      if(length(a)!=n || length(b)!=n || !(fits(a,b,L) || fits(b,a,L))) bad++ }
+    END{ if(NR==0 || bad>0){printf "FAILED  %s: %d of %d pairs do not fit one fragment\n",name,bad,NR; exit 1}
+         printf "OK      %s: %d pairs fit one fragment\n",name,NR }'
+}
+# fragments shorter than the reads (the reads are the whole fragment) and longer (the reads overlap)
+${PRG} -i ${MYCOREF} -r 500 -t 1 -s 1 -l 100 -seq PE -ne -qs 30 -cl 150 -indel 0.05,0.05,0.1,0.1 -DumpIndel PairShort_dump -f fq -o PairShort
+handle_error
+check_pairs PairShort 150 || exit 1
+${PRG} -i ${MYCOREF} -r 500 -t 1 -s 1 -l 200 -seq PE -ne -qs 30 -cl 150 -indel 0.05,0.05,0.1,0.1 -DumpIndel PairLong_dump -f fq -o PairLong
+handle_error
+check_pairs PairLong 150 || exit 1
+
 md5sum -c ../TestVar.md5 || exit 2;
