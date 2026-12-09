@@ -61,8 +61,11 @@ ransampl_ws ***ReadQuality(char *ntqual, double *ErrProb, int ntcharoffset,const
   int nbins = -1;
   double probs[MAXBINS];
 
+  // The blocks in the file are A, T, G, C, N; the samplers index them with refToInt (A, C, G, T, N)
+  const char block_bases[5] = {'A','T','G','C','N'};
   for(int b=0;b<5;b++){
-    dists[b] = new ransampl_ws *[inferredreadcycle];
+    int d = refToInt[(int)block_bases[b]];
+    dists[d] = new ransampl_ws *[inferredreadcycle];
 
     // Loop over each read position
     for(int pos = 0 ; pos<inferredreadcycle;pos++){
@@ -85,9 +88,20 @@ ransampl_ws ***ReadQuality(char *ntqual, double *ErrProb, int ntcharoffset,const
 	      exit(1);
       }
 
+      // The line is cumulative: column i is P(quality <= score i); after 1 the remaining columns
+      // are 0. ransampl_set needs the probability of each score: the difference to the previous.
+      double prev = 0;
+      for(int i=0;i<nbins;i++){
+        double cum = probs[i] > prev ? probs[i] : prev;
+        probs[i] = cum - prev;
+        prev = cum;
+      }
+      if(prev < 0.999)
+        die("Line %d of the quality profile '%s' does not reach 1; the lines must be cumulative",3+b*inferredreadcycle+pos,freqfile);
+
       // Allocate and set up the alias method for the current position
-      dists[b][pos] =  ransampl_alloc( nbins );
-      ransampl_set(dists[b][pos],probs);
+      dists[d][pos] =  ransampl_alloc( nbins );
+      ransampl_set(dists[d][pos],probs);
     }
   }
 

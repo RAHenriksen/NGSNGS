@@ -106,7 +106,7 @@ cleantest:
 
 test:
 	echo "All subprograms is being tested"
-	cd test && ./testFiles.sh && ./testVariants.sh && ./testSub.sh && ./testErrors.sh && ./testVcf.sh && ./testCoverage.sh && ./testMisConvert.sh
+	cd test && ./testFiles.sh && ./testVariants.sh && ./testSub.sh && ./testErrors.sh && ./testVcf.sh && ./testCoverage.sh && ./testMisConvert.sh && ./testQualProfile.sh
 
 testfiles:
 	echo "Subprograms simulating file structure is being tested"
@@ -128,6 +128,10 @@ testvcf:
 	echo "-vcf is being tested against an independent computation"
 	cd test; ./testVcf.sh
 
+testqual:
+	echo "Quality profiles (-q1/-q2) are being tested"
+	cd test; ./testQualProfile.sh
+
 force:
 
-.PHONY: all misc clean cleantest test testfiles testsub testvariants testerrors testvcf force
+.PHONY: all misc clean cleantest test testfiles testsub testvariants testerrors testvcf testqual force
