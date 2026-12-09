@@ -27,6 +27,8 @@
 #include "NGSNGS_misc.h"
 
 #define LENS 10000
+// room for an output name given with -o, -DumpVCF, -DumpVar, -Dumpm3 or -DumpIndel plus its suffix
+#define FILE_NAME_MAX 4096
 
 void Header_func(htsFormat *fmt_hts,const char *outfile_nam,samFile *outfile,sam_hdr_t *header,fasta_sampler *fs,char CommandArray[LENS],const char* version){
   // Creates a header for the bamfile. The header is initialized before the function is called //
@@ -37,16 +39,15 @@ void Header_func(htsFormat *fmt_hts,const char *outfile_nam,samFile *outfile,sam
     snprintf(genome_len_buf,1024,"%d", fs->seqs_l[i]);
     
     // reference part of the header, int r variable ensures the header is added
-    int r = sam_hdr_add_line(header, "SQ", "SN", fs->seqs_names[i], "LN", genome_len_buf, NULL);
-    if (r < 0) { fprintf(stderr,"sam_hdr_add_line");}
-   
-    memset(genome_len_buf,0, sizeof(genome_len_buf));
-  
+    if (sam_hdr_add_line(header, "SQ", "SN", fs->seqs_names[i], "LN", genome_len_buf, NULL) < 0)
+      die("Could not add %s to the header of %s",fs->seqs_names[i],outfile_nam);
   }
   // Adding PG tag specifying the command used for simulations
-  sam_hdr_add_pg(header,"NGSNGS","VN",version,"CL",CommandArray,NULL);
+  if (sam_hdr_add_pg(header,"NGSNGS","VN",version,"CL",CommandArray,NULL) < 0)
+    die("Could not add the @PG line to the header of %s",outfile_nam);
   // saving the header to the file
-  if (sam_hdr_write(outfile, header) < 0) fprintf(stderr,"writing headers to %s", outfile_nam); //outfile
+  if (sam_hdr_write(outfile, header) < 0)
+    die("Could not write the header to %s",outfile_nam);
 }
 
 void* ThreadInitialization(const char* version,char CommandArray[LENS],int thread_no,int threadwriteno,size_t BufferLength,
@@ -125,9 +126,8 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
     fprintf(stderr,"\t-> Allocated memory masking regions (-bed-complement) within the genome from the input reference genome (-i) with a total of %d chromosomes/contigs/scaffolds with the full length %zu nt\n",reffasta->nref,reffasta->seq_l_total);
   }
   else{
-    fprintf(stderr,"\t-> error allocation memory for %d chromosomes/contigs/scaffolds from input reference genome - please check with helppage in terms of parameters and the simulation mode\n",reffasta->nref);
-    fprintf(stderr,"\t\t conflicts might arise depending on chosen -i, -chr, -bed, -bed-complement & -vcf\n");
-    exit(1);
+    // getpars rejects -chr together with -bed/-bed-complement
+    die("-chr cannot be combined with -bed or -bed-complement");
   }
   
   fprintf(stderr, "\t-> Done reading in the reference file, walltime used =  %.2f sec\n", (float)(time(NULL) - t_ref));
@@ -144,13 +144,9 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
     add_vcf_variants(reffasta,VariantFile,HeaderIndivIdx,NameIndiv,flankingregion);
     // the dump holds the whole chromosomes of each allele, also with -flanking
     if(VCFfileDump!=NULL){
-      char dumpfile1[512];
-      const char* dumpfile1prefix = VCFfileDump;
-      const char* dumpfile1suffix = ".fa";
-      strcpy(dumpfile1,dumpfile1prefix);
-      strcat(dumpfile1,dumpfile1suffix);
-      const char* dumpfilefull = dumpfile1;
-      dump_internal(reffasta,dumpfilefull);
+      char dumpfile[FILE_NAME_MAX];
+      file_name(dumpfile,sizeof(dumpfile),VCFfileDump,".fa");
+      dump_internal(reffasta,dumpfile);
     }
     if(flankingregion >= 0){
       // only the regions around the variants, read names in the coordinates of each allele (as for -bed)
@@ -185,21 +181,21 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
       stochasticvariant->l = stochasticvariant->m = 0;
       
     
-      char vardumpfile[512];
-      const char* vardumpfileprefix = VariationfileDump;
-      const char* vardumpfilesuffix = ".txt";
-      strcpy(vardumpfile,vardumpfileprefix);
-      strcat(vardumpfile,vardumpfilesuffix);
-      const char* vardumpfilefull = vardumpfile;
-
-      const char* modefp2 = "wu";
-      bgzf_fp = bgzf_open(vardumpfilefull,modefp2); //w
-      if (!bgzf_fp) {
-        fprintf(stderr, "Failed to open BGZF file: %s\n", vardumpfilefull);
-        exit(1);
-      }
+      char vardumpfile[FILE_NAME_MAX];
+      file_name(vardumpfile,sizeof(vardumpfile),VariationfileDump,".txt");
+      bgzf_fp = bgzf_open(vardumpfile,"wu");
+      if (!bgzf_fp)
+        die("Could not open output file '%s' for writing",vardumpfile);
       bgzf_mt(bgzf_fp,2,256);
     }
+
+    // positions that are N are skipped below, so there must be at least one that is not
+    int has_bases = 0;
+    for(int c=0; c<reffasta->nref && !has_bases; c++)
+      for(int p=0; p<reffasta->seqs_l[c]; p++)
+        if(reffasta->seqs[c][p] != 'N' && reffasta->seqs[c][p] != 'n'){ has_bases = 1; break; }
+    if(num_variations > 0 && !has_bases)
+      die("Cannot add stochastic variations (-mr/-v): the reference has only N");
 
     for (size_t i = 0; i < num_variations;){
       int chr_idx = 0; //(int)(mrand_pop_long(mr) % (reffasta->nref));
@@ -217,7 +213,7 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
       size_t pos = std::min((size_t)(mrand_pop(mutation_rand) * chr_len), chr_len-1);
 
       // Alter nucleotide within reference
-      if (reffasta->seqs[chr_idx][pos] != 'N'){  
+      if (reffasta->seqs[chr_idx][pos] != 'N' && reffasta->seqs[chr_idx][pos] != 'n'){
         char previous = reffasta->seqs[chr_idx][pos];
         char altered = bases[(int)(mrand_pop(mutation_rand)*4)]; //bases[(int)(mrand_pop_long(mr) %4)];
       
@@ -227,7 +223,7 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
         reffasta->seqs[chr_idx][pos] = altered;
         i++;
         if(VariationfileDump!=NULL){
-          ksprintf(stochasticvariant,"%s\t%lu\t%c\t%c\n",reffasta->seqs_names[chr_idx],pos,previous,altered);
+          ksprintf(stochasticvariant,"%s\t%zu\t%c\t%c\n",reffasta->seqs_names[chr_idx],pos,previous,altered);
         }
       }
       else{
@@ -271,11 +267,8 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
     htsFormat *fmt_hts =(htsFormat*) calloc(1,sizeof(htsFormat));
     htsThreadPool p = {NULL, 0};
 
-    char file1[512];
-    char file2[512];
-    const char* fileprefix = OutputName;
-    strcpy(file1,fileprefix);
-    strcpy(file2,fileprefix);
+    char file1[FILE_NAME_MAX];
+    char file2[FILE_NAME_MAX];
 
     const char* suffix1 = NULL;
     const char* suffix2 = NULL;
@@ -338,11 +331,10 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
         alnformatflag++;
         break;
       default:
-        fprintf(stderr,"\t-> Fileformat is currently not supported \n");
-        break;
+        die("The output format is not supported");
     }
-     
-    strcat(file1,suffix1);
+
+    file_name(file1,sizeof(file1),OutputName,suffix1);
 
     fprintf(stderr,"\t-> File output name is %s\n",file1);
     const char* filename1 = file1;
@@ -361,7 +353,7 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
       bgzf_mt(bgzf_fp[0],mt_cores,bgzf_buf);
       
       if(PE==SeqType){
-        strcat(file2,suffix2);
+        file_name(file2,sizeof(file2),OutputName,suffix2);
         filename2 = file2;
         bgzf_fp[1] = bgzf_open(filename2,mode);
         if(bgzf_fp[1] == NULL){
@@ -372,12 +364,6 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
       }
     }
     else{
-      // Create sam file header 
-      char *ref =(char*) malloc(strlen(".fasta.gz") + strlen(refSseq) + 2);
-      sprintf(ref, "reference=%s", refSseq);
-      
-      // Save reference file name for header creation of the sam output
-      // hts_opt_add((hts_opt **)&fmt_hts->specific,ref);
       SAMout = sam_open_format(filename1, mode, fmt_hts);
       if(SAMout == NULL){
         fprintf(stderr,"\t-> Could not open output file '%s' for writing\n",filename1);
@@ -395,9 +381,6 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
       hts_set_opt(SAMout, CRAM_OPT_REFERENCE, refSseq);
       // generate header
       Header_func(fmt_hts,filename1,SAMout,SAMHeader,reffasta,CommandArray,version);
-
-      free(ref);
-      // hts_opt_free((hts_opt *)fmt_hts->specific);
     }
 
     //Read in the fragment length file (-lf) before creating threads
@@ -450,26 +433,20 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
     }
     if (MisMatchMatrix != NULL){
       // bdamage.gz file from metaDMG-cpp (05-09-2024)
+      // the buffer must live until MisMatchMetaFileArray has used the name
+      char dumpM3[FILE_NAME_MAX];
       const char* dumpM3full = NULL;
       if(M3outname!=NULL){
-        char dumpM3[512];
-        const char* dumpM3prefix = M3outname;
-        const char* dumpM3suffix = ".txt";
-        strcpy(dumpM3,dumpM3prefix);
-        strcat(dumpM3,dumpM3suffix);
+        file_name(dumpM3,sizeof(dumpM3),M3outname,".txt");
         dumpM3full = dumpM3;
       }
       MisMatchMetaFileArray(MisMatchFreqArray,MisMatchMatrix,mismatchcyclelength,numElements,dumpM3full);  
     }
     // output file for internal information from stochastic indels
     if(IndelDumpFile!=NULL){
-      char IndelFile[512];
-      const char* IndelSuffix = ".txt";
-      const char* IndelPrefix = IndelDumpFile;
-      strcpy(IndelFile,IndelPrefix);
-      strcat(IndelFile,IndelSuffix);
-      const char* modefp2 = "wu";
-      bgzf_fp[2] = bgzf_open(IndelFile,modefp2); //w
+      char IndelFile[FILE_NAME_MAX];
+      file_name(IndelFile,sizeof(IndelFile),IndelDumpFile,".txt");
+      bgzf_fp[2] = bgzf_open(IndelFile,"wu");
       if(bgzf_fp[2] == NULL){
         fprintf(stderr,"\t-> Could not open output file '%s' for writing\n",IndelFile);
         exit(1);

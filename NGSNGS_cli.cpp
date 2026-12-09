@@ -310,6 +310,8 @@ argStruct *getpars(int argc,char ** argv){
     fprintf(stderr,"-flanking does not apply to -bed or -bed-complement, which use the BED regions as they are; widen the regions in the BED file instead (e.g. bedtools slop)\n");
     exit(1);
   }
+  if(mypars->Chromosomes && mypars->BedFile)
+    die("-chr cannot be combined with -bed or -bed-complement; give only the regions of the wanted chromosomes in the BED file instead");
   if(flanking_given && mypars->vcffile == NULL){
     fprintf(stderr,"-flanking only applies to -vcf\n");
     exit(1);

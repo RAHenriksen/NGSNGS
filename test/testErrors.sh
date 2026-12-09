@@ -62,6 +62,10 @@ expect_fail "-m not a number"               -i ${IN} -l 100 -m Illumina,0.024,ab
 expect_fail "-indel too few numbers"        -i ${IN} -l 100 -indel 0.05,0.1 $B
 expect_fail "-indel not a number"           -i ${IN} -l 100 -indel 0.05,0.1,0.1,0.2x $B
 expect_fail "-m Roche454 and -mf"           -i ${IN} -l 100 -m Roche454,0.024,0.36,0.68,0.0097 -mf ../../data/damage/misincorporation.txt.gz $B
+expect_fail "-chr with -bed"                -i ${IN} -l 100 -chr MT -bed ErrNo.bed $B
+expect_fail "output name too long"         -i ${IN} -l 100 -v 1 -DumpVar $(printf 'a%.0s' $(seq 1 4200)) $B
+printf '>allN\n%s\n' $(printf 'N%.0s' $(seq 1 200)) > ErrAllN.fa
+expect_fail "-v on a reference of only N"   -i ErrAllN.fa -l 50 -v 5 $B
 expect_fail "unknown -seq"                 -i ${IN} -l 100 -r 10 -t 1 -s 1 -seq XX -qs 30 -f fq
 expect_fail "unknown -f"                   -i ${IN} -l 100 -r 10 -t 1 -s 1 -seq SE -qs 30 -f xyz
 expect_fail "fq without quality profile"   -i ${IN} -l 100 -r 10 -t 1 -s 1 -seq SE -f fq
