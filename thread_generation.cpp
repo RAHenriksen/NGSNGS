@@ -30,7 +30,7 @@
 // room for an output name given with -o, -DumpVCF, -DumpVar, -Dumpm3 or -DumpIndel plus its suffix
 #define FILE_NAME_MAX 4096
 
-void Header_func(htsFormat *fmt_hts,const char *outfile_nam,samFile *outfile,sam_hdr_t *header,fasta_sampler *fs,char CommandArray[LENS],const char* version){
+static void write_sam_header(const char *outfile_nam,samFile *outfile,sam_hdr_t *header,fasta_sampler *fs,char CommandArray[LENS],const char* version){
   // Creates a header for the bamfile. The header is initialized before the function is called //
   
   char genome_len_buf[1024];
@@ -50,7 +50,7 @@ void Header_func(htsFormat *fmt_hts,const char *outfile_nam,samFile *outfile,sam
     die("Could not write the header to %s",outfile_nam);
 }
 
-void* ThreadInitialization(const char* version,char CommandArray[LENS],int thread_no,int threadwriteno,size_t BufferLength,
+void simulate_reads(const char* version,char CommandArray[LENS],int thread_no,int threadwriteno,size_t BufferLength,
                         const char* refSseq,const char* Specific_Chr,int seed,int RandMacro,
                         const char* OutputName,outputformat_e OutputFormat,int Align,seqtype_e SeqType,int simmode,size_t reads,long flankingregion, const char* BedFile, int MaskBed,
                         const char* Sizefile,int FixedSize,int SizeDistType, double val1, double val2,int Lowerlimit,
@@ -380,7 +380,7 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
       }
       hts_set_opt(SAMout, CRAM_OPT_REFERENCE, refSseq);
       // generate header
-      Header_func(fmt_hts,filename1,SAMout,SAMHeader,reffasta,CommandArray,version);
+      write_sam_header(filename1,SAMout,SAMHeader,reffasta,CommandArray,version);
     }
 
     //Read in the fragment length file (-lf) before creating threads
@@ -619,6 +619,5 @@ void* ThreadInitialization(const char* version,char CommandArray[LENS],int threa
     
     fflush(stderr);
   }
-  return NULL;
 }
 

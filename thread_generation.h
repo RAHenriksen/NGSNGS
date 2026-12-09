@@ -17,7 +17,7 @@
   sequencing read specific stochastic indels variations - @param float IndelFuncParam[4],int DoIndel,const char* IndelDumpFile
   */
   
-void* ThreadInitialization(const char* version,char CommandArray[LENS],int thread_no,int threadwriteno,size_t BufferLength,
+void simulate_reads(const char* version,char CommandArray[LENS],int thread_no,int threadwriteno,size_t BufferLength,
                         const char* refSseq,const char* Specific_Chr,int seed,int RandMacro,
                         const char* OutputName,outputformat_e OutputFormat,int Align,seqtype_e SeqType,int simmode,size_t reads,long flankingregion, const char* BedFile, int MaskBed,
                         const char* Sizefile,int FixedSize,int SizeDistType, double val1, double val2,int Lowerlimit,

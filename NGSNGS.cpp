@@ -374,7 +374,7 @@ int main(int argc,char **argv){
     }*/
 
     // Initialize the sampling threads
-    ThreadInitialization(
+    simulate_reads(
       NGSNGS_VERSION,mypars->CommandRun,mypars->SamplThreads,mypars->CompressThreads,mypars->KstrBuf,
       mypars->Reference,mypars->Chromosomes,mypars->Glob_seed,mypars->rng_type,
       mypars->OutName,mypars->OutFormat,mypars->Align,mypars->seq_type,mypars->simmode,mypars->nreads, mypars->flankingregion,mypars->BedFile,mypars->MaskBed,
