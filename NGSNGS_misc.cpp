@@ -334,7 +334,6 @@ BedEntry* checkbedentriesfasta(fasta_sampler *fs,BedEntry* entries,int entryCoun
     return NULL;
   }
 
-  int warning = 0;
   int n_seqs = faidx_nseq(fs->fai);
   int reference_int = 0;
 
@@ -359,16 +358,20 @@ BedEntry* checkbedentriesfasta(fasta_sampler *fs,BedEntry* entries,int entryCoun
         ReferenceEntries[reference_int].end = entries[j].end;
         reference_int++; 
       }
-      else{
-        // Set the warning flag if there is a mismatch
-        warning =1 ;
-        continue;
-      }
     }
   }
-  
-  if(warning==1)
-    fprintf(stderr,"\t-> Discrepancy between input referenDce genome (-i) and input bed file, some regions in bed is not present in reference or some chromosomes in reference is not present in bed file, and these remains unused for further simulation \n");
+
+  // reference chromosomes without regions are simply not simulated from; only regions on
+  // chromosomes that are not in the reference are worth a warning, once per chromosome
+  for (int j = 0; j < entryCount; j++) {
+    if (faidx_has_seq(fs->fai,entries[j].chromosome))
+      continue;
+    int seen = 0;
+    for (int k = 0; k < j && !seen; k++)
+      seen = strcmp(entries[k].chromosome,entries[j].chromosome) == 0;
+    if (!seen)
+      fprintf(stderr,"\t-> Chromosome %s from the bed file is not in the reference (-i), its regions are skipped\n",entries[j].chromosome);
+  }
 
    // Set the count of valid BED entries found in the reference genome
   *ReferenceCount = reference_int;

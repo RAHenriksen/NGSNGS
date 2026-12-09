@@ -20,6 +20,7 @@ arg_struct *getpars(int argc,char ** argv){
 
   // generating strings for which the simulated reads will be contained
   mypars->nreads = 0;
+  mypars->mean_length = 0;
   mypars->coverage = 0.0;
   mypars->buffer_length=30000000;
 

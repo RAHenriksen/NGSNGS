@@ -235,7 +235,7 @@ static void vcf_set_regions(fasta_sampler *fs,std::vector<region_set> &regions){
   fs->BedReferenceCount = entries.size();
 }
 
-int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int id,const char* Name,long flanking){
+int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int id,const char* Name,long flanking,size_t *flanking_ref_length){
   /*
     add_vcf_variants - Adds the variants of one sample from a VCF/BCF file to the reference: every chromosome
     with variants gets one copy per allele (ploidy), and in copy k each variant's REF is replaced by the
@@ -247,6 +247,8 @@ int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int id,const char
     @param Name: The name of the sample to be used if `id` is negative.
     @param flanking: -1 to keep the whole chromosomes; N >= 0 to set fs->BedReferenceEntries to the regions
                      N nucleotides on each side of the variants (see vcf_set_regions), for fasta_sampler_keep_regions
+    @param flanking_ref_length: if not NULL and flanking >= 0, set to the number of reference nucleotides in
+                     those regions, counted once whatever the ploidy (for the number of reads of -c)
 
     #CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	HG00096	HG00097	HG00099
 
@@ -331,14 +333,18 @@ int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int id,const char
 
   // build the copies of each chromosome with variants, and with -flanking the regions around the variants
   std::vector<region_set> regions;
+  size_t ref_length_in_regions = 0;
   for(std::map<int,std::vector<vcf_variant> >::iterator it=variants.begin();it!=variants.end();it++){
     region_set rs;
     rs.chr_idx = it->first;
     rs.ploidy = chr_ploidy[it->first];
     long ref_l = fs->seqs_l[it->first];
     apply_variants(fs,it->first,rs.ploidy,it->second,rs.applied);
-    if(flanking >= 0)
+    if(flanking >= 0){
       rs.ref_regions = flank_and_merge(it->second,ref_l,flanking);
+      for(size_t i=0;i<rs.ref_regions.size();i++)
+        ref_length_in_regions += rs.ref_regions[i].second - rs.ref_regions[i].first;
+    }
     regions.push_back(rs);
     for(size_t v=0;v<it->second.size();v++){
       free(it->second[v].ref);
@@ -361,6 +367,8 @@ int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int id,const char
 
   if(flanking >= 0)
     vcf_set_regions(fs,regions);
+  if(flanking >= 0 && flanking_ref_length != NULL)
+    *flanking_ref_length = ref_length_in_regions;
 
   fasta_sampler_setprobs(fs);
   vcf_reader_close(vr); // sample_name points into the header, so close only now

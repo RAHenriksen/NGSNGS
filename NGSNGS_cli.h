@@ -62,6 +62,7 @@ typedef struct{
 
   // set by main from the options above, before simulate_reads
   int read_cycle;             //maximum read length: -cl, the cycles of -q1, or the mean fragment length
+  double mean_length;         //mean sequenced length of a fragment, for the number of reads of -c
   int length_type;            //0 for -l, 1 for -lf, 2-7 for the distributions of -ld
   double length_par1;         //the parameters of -ld
   double length_par2;

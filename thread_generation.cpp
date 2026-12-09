@@ -81,12 +81,13 @@ static fasta_sampler *load_reference(const char *ref_file,const char *chromosome
 
 /*
   The alleles of an individual in a vcf/bcf file (-vcf). -DumpVCF writes the whole chromosomes
-  of each allele; with -flanking N only the regions N nt around the variants are kept.
+  of each allele; with -flanking N only the regions N nt around the variants are kept, and
+  ref_length is set to the reference nucleotides in those regions.
 */
 static void add_variants_from_vcf(fasta_sampler *reffasta,const char *vcf_file,int indiv_idx,const char *indiv_name,
-                                  const char *vcf_dump,long flankingregion,int *bedfilesample){
+                                  const char *vcf_dump,long flankingregion,int *bedfilesample,size_t *ref_length){
   time_t t_vcf = time(NULL);
-  add_vcf_variants(reffasta,vcf_file,indiv_idx,indiv_name,flankingregion);
+  add_vcf_variants(reffasta,vcf_file,indiv_idx,indiv_name,flankingregion,ref_length);
   if(vcf_dump!=NULL){
     char dumpfile[FILE_NAME_MAX];
     file_name(dumpfile,sizeof(dumpfile),vcf_dump,".fa");
@@ -331,12 +332,31 @@ static void run_threads(Parsarg_for_Sampling_thread *args,int nthreads){
   delete[] threads;
 }
 
+/*
+  -c: the number of reads (pairs for paired-end) that gives a mean depth of coverage over the
+  ref_length nucleotides simulated from, each read covering mean_length of them.
+*/
+static void set_reads_from_coverage(arg_struct *mypars,size_t ref_length){
+  double reads = mypars->coverage*(double)ref_length/mypars->mean_length;
+  if(mypars->seq_type == PE)
+    reads /= 2;
+  mypars->nreads = (size_t) reads;
+  if(mypars->nreads == 0)
+    die("A depth of coverage (-c) of %f over %zu nt gives no reads; use a larger -c, or -r",mypars->coverage,ref_length);
+  fprintf(stderr,"\t-> Number of reads to be simulated %zu, based on the desired coverage (-c): %f over %zu nt\n",mypars->nreads,mypars->coverage,ref_length);
+}
+
 void simulate_reads(arg_struct *mypars){
   // 1) the reference, with the variants of -vcf and the random ones of -mr/-v
   int bedfilesample = 0;
   fasta_sampler *reffasta = load_reference(mypars->reference,mypars->chromosomes,mypars->bed_file,mypars->mask_bed,&bedfilesample);
+  // the reference nucleotides simulated from, for -c: counted before -vcf adds a copy of each
+  // chromosome per allele, so -c is the depth summed over the alleles, as for the reference alone
+  size_t ref_length = reffasta->seq_l_total;
   if(mypars->vcf_file)
-    add_variants_from_vcf(reffasta,mypars->vcf_file,mypars->indiv_idx,mypars->indiv_name,mypars->vcf_dump,mypars->flanking_region,&bedfilesample);
+    add_variants_from_vcf(reffasta,mypars->vcf_file,mypars->indiv_idx,mypars->indiv_name,mypars->vcf_dump,mypars->flanking_region,&bedfilesample,&ref_length);
+  if(mypars->coverage > 0.0)
+    set_reads_from_coverage(mypars,ref_length);
   if(mypars->mutation_rate > 0.0 || mypars->ref_variations > 0)
     add_stochastic_variants(reffasta,mypars->mutation_rate,mypars->ref_variations,mypars->generations,mypars->seed,mypars->rng_type,mypars->variant_dump);
   if (reffasta->seqs == NULL){

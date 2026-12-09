@@ -28,7 +28,7 @@ void vcf_reader_close(vcf_reader *vr);
 
 // -vcf: adds the sample's variants, one copy of each chromosome with variants per allele;
 // with flanking >= 0 also sets fs->BedReferenceEntries to the regions around the variants
-int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int HeaderIndiv,const char* Name,long flanking);
+int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int HeaderIndiv,const char* Name,long flanking,size_t *flanking_ref_length=NULL);
 
 // internal copies of the chromosomes per allele
 int extend_fasta_sampler(fasta_sampler *fs,int fs_chr_idx,int ploidy,const char* Name);

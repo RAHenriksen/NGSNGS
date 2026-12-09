@@ -258,26 +258,15 @@ int main(int argc,char **argv){
       fprintf(stderr,"must not suply number of reads (-r) and desired coverage (-c)");exit(1);
     }
     
-    //now compute the number of reads required across all threads depending on genome size when providing a depth of coverage, NB. when -c > 1 the breadth of coverage will also converge towards 1 due to uniform sampling of positions 
+    // with -c the number of reads is computed by simulate_reads from the length of the sequence
+    // simulated from (after -chr, -bed, -bed-complement and -flanking), which needs the mean
+    // length of the part of each fragment that is sequenced
     if (readcov > 0.0){
-      size_t genome_size = 0;
-
-      for (int i = 0; i < chr_total; i++){
-        const char *chr_name = faidx_iseq(seq_ref,i);
-        int chr_len = faidx_seq_len(seq_ref,chr_name);
-        genome_size += chr_len;
-      }
       if(out_format==fqT|| out_format== fqgzT ||out_format==samT ||out_format==bamT|| out_format== cramT){
         if (mean_length >= readcycle){mean_length = (double)readcycle;}
       }
-      if (mypars->seq_type == PE){
-        mypars->nreads = ((readcov*genome_size)/mean_length)/2;
-      }
-      else{
-        mypars->nreads = (readcov*genome_size)/mean_length;
-      }
+      mypars->mean_length = mean_length;
     }
-
 
     fprintf(stderr,"\t-> Number of contigs/scaffolds/chromosomes in input file (-i): \'%s\': %d\n",mypars->reference,chr_total);
     if(mypars->seed_given == 1){
@@ -288,8 +277,7 @@ int main(int argc,char **argv){
     }
     fprintf(stderr,"\t-> Number of sampling threads used (-t): %d and number of compression threads (-t2): %d\n",mypars->threads,mypars->compress_threads);
 
-    if (readcov > 0.0){fprintf(stderr,"\t-> Number of reads to be simulated %zu, based on the desired coverage (-c): %f\n",mypars->nreads,mypars->coverage);}
-    else{fprintf(stderr,"\t-> Number of reads to be simulated (-r): %zu\n",mypars->nreads);}
+    if (readcov == 0.0){fprintf(stderr,"\t-> Number of reads to be simulated (-r): %zu\n",mypars->nreads);}
 
     // additional nucleotides for sequencing reads; the poly-X tail (-p) is added after the adapter
     int add_adapter = mypars->adapter1 != NULL;
