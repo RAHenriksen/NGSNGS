@@ -242,8 +242,10 @@ void* Sampling_threads(void *arg) {
       else if (ops[0] > 0 && ops[1] > 0){
         has_indels = 3;
       }
+      // the fragment has a new length; the reads and the deamination below use it
       int IndelFragLen = strlen(FragmentSequence);
       maxbases = std::min(IndelFragLen,struct_obj->maxreadlength);
+      fragmentLength = IndelFragLen;
     }
 
     // Mismatch matrix input file
@@ -328,17 +330,17 @@ void* Sampling_threads(void *arg) {
             strncpy(seq_r1,FragRes[FragNo],maxbases);
           }
           else{
-            strncpy(seq_r1,FragRes[FragNo]+(fraglength-maxbases),maxbases);
+            strncpy(seq_r1,FragRes[FragNo]+(fragmentLength-maxbases),maxbases);
           }
         }
       }      
       else if(PE==struct_obj->SeqType){
         if (strandR1 == 0){
           strncpy(seq_r1,FragRes[FragNo],maxbases);
-          strncpy(seq_r2,FragRes[FragNo]+(fraglength-maxbases),maxbases);
+          strncpy(seq_r2,FragRes[FragNo]+(fragmentLength-maxbases),maxbases);
         }
         else{
-          strncpy(seq_r1,FragRes[FragNo]+(fraglength-maxbases),maxbases);
+          strncpy(seq_r1,FragRes[FragNo]+(fragmentLength-maxbases),maxbases);
           strncpy(seq_r2,FragRes[FragNo],maxbases);
         }
       }

@@ -73,6 +73,7 @@ void add_indel(mrand_t *mr,char *frag,int readlength,double *pars,char *INDEL_IN
       }
       beg += len; // Move the start position forward by the length of the insertion
       end += len; // Increase the end position to account for the new bases
+      frag[end] = '\0';
       continue;
     }
     if(mrand_pop(mr)<pars[1]){
@@ -92,7 +93,7 @@ void add_indel(mrand_t *mr,char *frag,int readlength,double *pars,char *INDEL_IN
           end = beg+1;
         }else{
           //Case 1: Shift the fragment to the left to remove the deleted section
-          memmove(frag + beg, frag+(beg+len), strlen(frag) - len);
+          memmove(frag + beg, frag+(beg+len), end-(beg+len));
           end -= len;
           frag[end] = '\0';
         }
