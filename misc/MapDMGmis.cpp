@@ -64,172 +64,147 @@ argStruct *getpars(int argc,char ** argv){
 }
 
 
+/*
+  The -mf file of NGSNGS (see NtSubModels.cpp MisMatchFile and the README) has 8 blocks of N lines:
+  5' end for reference A, T, G and C (positions 1..N from the 5' end), then the 3' end for A, T, G
+  and C (positions 1..N from the 3' end, so the first line of a block is the last nucleotide).
+  Each line has the cumulative probabilities of the nucleotide becoming A, T, G and C.
+
+  mapDamage counts in the columns A, C, G and T every reference nucleotide at a position, and in the
+  columns X>Y those of them that are read as Y, so P(X>Y) = (X>Y)/X and P(X>X) = 1 - sum of them.
+  The counts are summed over chromosomes and strands.
+*/
+static const char *ngsngs_order = "ATGC"; // the order of the blocks and of the columns of -mf
+
+static int base_index(char b){
+  const char *p = strchr(ngsngs_order,b);
+  return p ? (int)(p-ngsngs_order) : -1;
+}
+
 int main_Mis(int argc,char **argv){
-    argStruct *mypars = NULL;
-    if(argc==1||(argc==2&&(strcasecmp(argv[1],"--version")==0||strcasecmp(argv[1],"-v")==0||
-                            strcasecmp(argv[1],"--help")==0||strcasecmp(argv[1],"-h")==0))){
-        help_page(stderr);
-        return 0;
-    }
-    else{
-        mypars = getpars(argc,argv);
-        const char* MapDMG_input = mypars->MapDMG_mis_in;
-        const char* NGSNGS_output = mypars->NGSNGS_mis_out;
-
-        int length = 6000;
-        char buf[length];
-
-        gzFile gz = Z_NULL;
-
-        /*
-        # table produced by mapDamage version 2.1.0
-        # using mapped file SampleResult/align/Sim_2_s_se.bam and /willerslev/users-shared/science-snm-willerslev-wql443/scratch/reference_files/Human/hg19canon.fa as reference file
-        # Chr: reference from sam/bam header, End: from which termini of DNA sequences, Std: strand of reads
-        Chr	End	Std	Pos	A	C	G	T	Total	G>A	C>T	A>G	T>C	A>C	A>T	C>G	C>A	T>G	T>A	G>C	G>T	A>-	T>-	C>-	G>-	->A	->T	->C	->G	S
-        */
-        gz = gzopen(MapDMG_input,"r");
-        if(gz == Z_NULL){
-          fprintf(stderr,"\t-> Could not open the mapDamage misincorporation file '%s'\n",MapDMG_input);
-          exit(1);
-        }
-        std::vector<char *> all_chr_lines;   
-        while(gzgets(gz,buf,length)){
-            if (buf[0] != '#' && buf[0] != 'C'){//disregard the first couple of lines staring with '#' (description) or 'C' (column names)
-                all_chr_lines.push_back(strdup(strtok(buf,"\t"))); //assign all chromosomes to a vector, this includes chr1	3p	+, chr1	3p	-, chr1	5p	+, chr1	5p	-
-            }
-        }
-        gzclose(gz); 
-        //occurence of the first chromosome -> i.e. number of positions for 5p+,5p-,3p+,3p-
-        int pos_all = 0;
-        for (unsigned long i = 0; i < all_chr_lines.size();i++){
-            if(strcasecmp(all_chr_lines[0],all_chr_lines[i])==0){pos_all++;}
-            else{break;}
-        }
-        int pos_val = pos_all/4;
-
-        int* A_Count = new int[256]();int* A_T_Count = new int[256]();int* A_G_Count = new int[256]();int* A_C_Count = new int[256]();int* A_sum = new int[256]();
-        
-        int* T_A_Count = new int[256]();int* T_Count = new int[256]();int* T_G_Count = new int[256]();int* T_C_Count = new int[256]();int* T_sum = new int[256]();
-        
-        int* G_A_Count = new int[256]();int* G_T_Count = new int[256]();int* G_Count = new int[256]();int* G_C_Count = new int[256]();int* G_sum = new int[256]();
-
-        int* C_A_Count = new int[256]();int* C_T_Count = new int[256]();int* C_G_Count = new int[256]();int* C_Count = new int[256]();int* C_sum = new int[256]();
-
-        gz = gzopen(MapDMG_input,"r");
-        if(gz == Z_NULL){
-          fprintf(stderr,"\t-> Could not open the mapDamage misincorporation file '%s'\n",MapDMG_input);
-          exit(1);
-        }
-        int i = 0;
-        while(gzgets(gz,buf,length)){
-            if (buf[0] != '#' && buf[0] != 'C'){//disregard the first couple of lines staring with '#' (description) or 'C' (column names)
-                //fprintf(stderr,"buffer 1 %s\n",buf);
-                //chr1	3p	+	1	11689	8083	7781	11648	39201	1767	16	35	8	4	12	291	31	117	3	7	0	0	0	0	0	0	0	0	2077
-                //chr1	5p	+	1	11854	7524	8101	11722	39201	13	2720	9	10	4	14	6	7	3	9	6	1495
-                char* Frag_end; char* tok_count;
-                strtok(buf,"\t"); // chr1
-                Frag_end = strtok(NULL,"\t"); // 3p
-                if(strcasecmp("5p",Frag_end)==0){
-                    char* tok1;
-                    tok1 = strtok(NULL,"\t"); // +
-                    int token_count = 0;
-                    int pos = 0;
-                    while(((tok1 = strtok(NULL,"\t")))){
-                        //Chr	End	Std	Pos	A	C	G	T	Total	G>A	C>T	A>G	T>C	A>C	A>T	C>G	C>A	T>G	T>A	G>C	G>T	A>-	T>-	C>-	G>-	->A	->T	->C	->G	S
-                        if(token_count == 0){pos = atoi(tok1);}
-                        else if(token_count == 1){A_Count[pos] += atoi(tok1);A_sum[pos] += atoi(tok1);}// nt A
-                        else if(token_count == 2){C_Count[pos] += atoi(tok1);C_sum[pos] += atoi(tok1);}// nt C
-                        else if(token_count == 3){G_Count[pos] += atoi(tok1);G_sum[pos] += atoi(tok1);}// nt G
-                        else if(token_count == 4){T_Count[pos] += atoi(tok1);T_sum[pos] += atoi(tok1);}// nt T
-
-                        else if(token_count == 6){G_A_Count[pos] += atoi(tok1);G_sum[pos] += atoi(tok1);} //G>A
-                        else if(token_count == 7){C_T_Count[pos] += atoi(tok1);C_sum[pos] += atoi(tok1);} //C>T
-                        else if(token_count == 8){A_G_Count[pos] += atoi(tok1);A_sum[pos] += atoi(tok1);} //A>G
-                        else if(token_count == 9){T_G_Count[pos] += atoi(tok1);T_sum[pos] += atoi(tok1);} //A>G
-                        
-                        else if(token_count == 10){A_C_Count[pos] += atoi(tok1);A_sum[pos] += atoi(tok1);} //A>C
-                        else if(token_count == 11){A_T_Count[pos] += atoi(tok1);A_sum[pos] += atoi(tok1);} //A>T
-                        
-                        else if(token_count == 12){C_G_Count[pos] += atoi(tok1);C_sum[pos] += atoi(tok1);} //C>G
-                        else if(token_count == 13){C_A_Count[pos] += atoi(tok1);C_sum[pos] += atoi(tok1);} //C>A
-                        
-                        else if(token_count == 14){T_G_Count[pos] += atoi(tok1);T_sum[pos] += atoi(tok1);} //C>G
-                        else if(token_count == 15){T_A_Count[pos] += atoi(tok1);T_sum[pos] += atoi(tok1);} //C>A
-
-                        else if(token_count == 16){G_C_Count[pos] += atoi(tok1);G_sum[pos] += atoi(tok1);} //C>G
-                        else if(token_count == 17){G_T_Count[pos] += atoi(tok1);G_sum[pos] += atoi(tok1);} //C>A
-                        token_count++;
-                    }
-                }
-                else if(strcasecmp("3p",Frag_end)==0){
-                    char* tok1;
-                    tok1 = strtok(NULL,"\t"); // +
-                    int token_count = 0;
-                    int pos = 0;
-                    while(((tok1 = strtok(NULL,"\t")))){
-                        //Chr	End	Std	Pos	A	C	G	T	Total	G>A	C>T	A>G	T>C	A>C	A>T	C>G	C>A	T>G	T>A	G>C	G>T	A>-	T>-	C>-	G>-	->A	->T	->C	->G	S
-                        if(token_count == 0){pos = (pos_val*2)-atoi(tok1)+1;}
-
-                        else if(token_count == 1){A_Count[pos] += atoi(tok1);A_sum[pos] += atoi(tok1);}// nt A
-                        else if(token_count == 2){C_Count[pos] += atoi(tok1);C_sum[pos] += atoi(tok1);}// nt C
-                        else if(token_count == 3){G_Count[pos] += atoi(tok1);G_sum[pos] += atoi(tok1);}// nt G
-                        else if(token_count == 4){T_Count[pos] += atoi(tok1);T_sum[pos] += atoi(tok1);}// nt T
-
-                        else if(token_count == 6){G_A_Count[pos] += atoi(tok1);G_sum[pos] += atoi(tok1);} //G>A
-                        else if(token_count == 7){C_T_Count[pos] += atoi(tok1);C_sum[pos] += atoi(tok1);} //C>T
-                        else if(token_count == 8){A_G_Count[pos] += atoi(tok1);A_sum[pos] += atoi(tok1);} //A>G
-                        else if(token_count == 9){T_G_Count[pos] += atoi(tok1);T_sum[pos] += atoi(tok1);} //A>G
-                        
-                        else if(token_count == 10){A_C_Count[pos] += atoi(tok1);A_sum[pos] += atoi(tok1);} //A>C
-                        else if(token_count == 11){A_T_Count[pos] += atoi(tok1);A_sum[pos] += atoi(tok1);} //A>T
-                        
-                        else if(token_count == 12){C_G_Count[pos] += atoi(tok1);C_sum[pos] += atoi(tok1);} //C>G
-                        else if(token_count == 13){C_A_Count[pos] += atoi(tok1);C_sum[pos] += atoi(tok1);} //C>A
-                        
-                        else if(token_count == 14){T_G_Count[pos] += atoi(tok1);T_sum[pos] += atoi(tok1);} //C>G
-                        else if(token_count == 15){T_A_Count[pos] += atoi(tok1);T_sum[pos] += atoi(tok1);} //C>A
-
-                        else if(token_count == 16){G_C_Count[pos] += atoi(tok1);G_sum[pos] += atoi(tok1);} //C>G
-                        else if(token_count == 17){G_T_Count[pos] += atoi(tok1);G_sum[pos] += atoi(tok1);} //C>A
-                        token_count++;
-                    }
-                }
-            }
-        }
-        gzclose(gz);
-
-        FILE *MisIncorpFile = fopen(NGSNGS_output, "w");
-        for (int elem=0; elem<256; ++elem){
-            if (A_Count[elem] != 0){
-                double A_freq = (double) A_Count[elem]/A_sum[elem]; double AT_freq = A_freq+(double)A_T_Count[elem]/A_sum[elem];
-                double AG_freq = AT_freq+(double) A_G_Count[elem]/A_sum[elem]; double AC_freq = AG_freq+(double)A_C_Count[elem]/A_sum[elem];
-                fprintf(MisIncorpFile,"%f\t%f\t%f\t%f\n",A_freq,AT_freq,AG_freq,AC_freq);
-            }
-        }
-        for (int elem=0; elem<256; ++elem){
-            if (T_Count[elem] != 0){
-                double TA_freq = (double) T_A_Count[elem]/T_sum[elem]; double T_freq = TA_freq+(double) T_Count[elem]/T_sum[elem];
-                double TG_freq = T_freq+(double) T_G_Count[elem]/T_sum[elem];double TC_freq = TG_freq+(double) T_C_Count[elem]/T_sum[elem];
-                fprintf(MisIncorpFile,"%f\t%f\t%f\t%f\n",TA_freq,T_freq,TG_freq,TC_freq);
-            }
-        }
-        for (int elem=0; elem<256; ++elem){
-            if (G_Count[elem] != 0){
-                double GA_freq = (double) G_A_Count[elem]/G_sum[elem]; double GT_freq = GA_freq+(double) G_T_Count[elem]/G_sum[elem];
-                double G_freq = GT_freq+(double) G_Count[elem]/G_sum[elem];double GC_freq = G_freq+(double) G_C_Count[elem]/G_sum[elem];
-                fprintf(MisIncorpFile,"%f\t%f\t%f\t%f\n",GA_freq,GT_freq,G_freq,GC_freq);
-            }
-        }
-        for (int elem=0; elem<256; ++elem){
-            if (C_Count[elem] != 0){
-                double CA_freq = (double) C_A_Count[elem]/C_sum[elem]; double CT_freq = CA_freq+(double) C_T_Count[elem]/C_sum[elem];
-                double CG_freq = CT_freq+(double) C_G_Count[elem]/C_sum[elem];double C_freq = CG_freq+(double) C_Count[elem]/C_sum[elem];
-                fprintf(MisIncorpFile,"%f\t%f\t%f\t%f\n",CA_freq,CT_freq,CG_freq,C_freq);
-            }
-        }
-        fclose(MisIncorpFile);
-    }  
+  if(argc==1||(argc==2&&(strcasecmp(argv[1],"--version")==0||strcasecmp(argv[1],"-v")==0||
+                          strcasecmp(argv[1],"--help")==0||strcasecmp(argv[1],"-h")==0))){
+    help_page(stderr);
     return 0;
+  }
+  argStruct *mypars = getpars(argc,argv);
+  if(mypars->MapDMG_mis_in == NULL || mypars->NGSNGS_mis_out == NULL){
+    fprintf(stderr,"\t-> Provide the mapDamage misincorporation file (-i) and the output file (-o)\n");
+    exit(1);
+  }
+
+  gzFile gz = gzopen(mypars->MapDMG_mis_in,"r");
+  if(gz == Z_NULL){
+    fprintf(stderr,"\t-> Could not open the mapDamage misincorporation file '%s'\n",mypars->MapDMG_mis_in);
+    exit(1);
+  }
+
+  // counts[end][pos][from]: the reference nucleotide; subs[end][pos][from][to]: read as another
+  // end 0 is 5p and 1 is 3p, pos is 1-based, from/to index ngsngs_order
+  std::vector<std::vector<double> > counts[2];
+  std::vector<std::vector<std::vector<double> > > subs[2];
+  int npos = 0;
+
+  // the columns of the header line: Chr End Std Pos A C G T Total G>A C>T ...
+  std::vector<std::string> header;
+  int col_end=-1,col_pos=-1,col_base[4]={-1,-1,-1,-1};
+  int lineno = 0;
+  char buf[8192];
+  while(gzgets(gz,buf,sizeof(buf))){
+    lineno++;
+    buf[strcspn(buf,"\r\n")] = '\0';
+    if(buf[0]=='#' || buf[0]=='\0')
+      continue;
+    std::vector<std::string> f;
+    for(char *tok=strtok(buf,"\t"); tok!=NULL; tok=strtok(NULL,"\t"))
+      f.push_back(tok);
+    if(header.empty()){
+      header = f;
+      for(size_t i=0;i<header.size();i++){
+        if(header[i]=="End") col_end = i;
+        else if(header[i]=="Pos") col_pos = i;
+        else if(header[i].size()==1 && base_index(header[i][0])>=0) col_base[base_index(header[i][0])] = i;
+      }
+      if(col_end<0 || col_pos<0 || col_base[0]<0 || col_base[1]<0 || col_base[2]<0 || col_base[3]<0){
+        fprintf(stderr,"\t-> '%s' line %d is not a mapDamage misincorporation header (Chr End Std Pos A C G T ...)\n",mypars->MapDMG_mis_in,lineno);
+        exit(1);
+      }
+      continue;
+    }
+    if(f.size() != header.size()){
+      fprintf(stderr,"\t-> '%s' line %d has %zu columns, the header has %zu\n",mypars->MapDMG_mis_in,lineno,f.size(),header.size());
+      exit(1);
+    }
+    int end;
+    if(f[col_end]=="5p") end = 0;
+    else if(f[col_end]=="3p") end = 1;
+    else{
+      fprintf(stderr,"\t-> '%s' line %d: End is '%s', not 5p or 3p\n",mypars->MapDMG_mis_in,lineno,f[col_end].c_str());
+      exit(1);
+    }
+    int pos = atoi(f[col_pos].c_str());
+    if(pos < 1){
+      fprintf(stderr,"\t-> '%s' line %d: Pos is '%s', not a position from 1\n",mypars->MapDMG_mis_in,lineno,f[col_pos].c_str());
+      exit(1);
+    }
+    if(pos > npos) npos = pos;
+    for(int e=0;e<2;e++){
+      while((int)counts[e].size() <= pos){
+        counts[e].push_back(std::vector<double>(4,0));
+        subs[e].push_back(std::vector<std::vector<double> >(4,std::vector<double>(4,0)));
+      }
+    }
+    for(int b=0;b<4;b++)
+      counts[end][pos][b] += atof(f[col_base[b]].c_str());
+    // the substitution columns X>Y with X and Y nucleotides; insertions and deletions are skipped
+    for(size_t i=0;i<header.size();i++){
+      const std::string &h = header[i];
+      if(h.size()==3 && h[1]=='>' && base_index(h[0])>=0 && base_index(h[2])>=0)
+        subs[end][pos][base_index(h[0])][base_index(h[2])] += atof(f[i].c_str());
+    }
+  }
+  gzclose(gz);
+  if(npos == 0){
+    fprintf(stderr,"\t-> No positions read from '%s'\n",mypars->MapDMG_mis_in);
+    exit(1);
+  }
+
+  FILE *out = fopen(mypars->NGSNGS_mis_out,"w");
+  if(out == NULL){
+    fprintf(stderr,"\t-> Could not open the output file '%s'\n",mypars->NGSNGS_mis_out);
+    exit(1);
+  }
+  for(int end=0;end<2;end++){
+    for(int from=0;from<4;from++){
+      for(int pos=1;pos<=npos;pos++){
+        double n = counts[end][pos][from];
+        double p[4] = {0,0,0,0};
+        if(n > 0){
+          double other = 0;
+          for(int to=0;to<4;to++)
+            if(to != from){
+              p[to] = subs[end][pos][from][to]/n;
+              other += p[to];
+            }
+          if(other > 1){
+            fprintf(stderr,"\t-> %s position %d: more %c substitutions than %c in the reference\n",end==0?"5p":"3p",pos,ngsngs_order[from],ngsngs_order[from]);
+            exit(1);
+          }
+          p[from] = 1-other;
+        }
+        else
+          p[from] = 1; // no reference nucleotide seen: leave it unchanged
+        double cum = 0;
+        for(int to=0;to<4;to++){
+          cum += p[to];
+          fprintf(out,"%f%c",to==3 ? 1.0 : cum,to==3 ? '\n' : '\t');
+        }
+      }
+    }
+  }
+  fclose(out);
+  fprintf(stderr,"\t-> Wrote %d positions from each end (%d lines) to '%s'\n",npos,8*npos,mypars->NGSNGS_mis_out);
+  return 0;
 }
 
 #ifdef __WITH_MAIN__

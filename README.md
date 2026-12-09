@@ -400,22 +400,33 @@ Line752: 1.000000e+00 	0.000000e+00 	0.000000e+00 	0.000000e+00 	0.000000e+00 	0
 * To simulate .fastq outputs, the quality profiles need to be provided. For Sequence Alignment Map formats, if no quality profile has been provided, then all the quality scores in the nucleotide quality string will be the lowest quality.
 * From the error probability depending on the simulated quality score, sequencing errors will be simulated by equally substituting between the remaining three nucleotides. When providing the '-ne' option sequencing error substitution is disabled.
 ### Misincorporation file 
-This misincorporation file (-mf) represents the type-specific probabilities of any of the bases transitioning to any other nucleotide or not transitioning for every cycle or position of the sequence.
-The structure (data/damage/misincorporation.txt.gz) is similar to that of the nucleotide quality profiles, with the number of bases for which nucleotide substitutions can occur being inferred from the dimension.
+The misincorporation file (-mf) gives, for each of the first and last N positions of a fragment and each reference nucleotide, the probability that the nucleotide becomes A, T, G or C (staying the same included). N is inferred from the number of lines, 8 x N; the example data/damage/misincorporation.txt.gz has N = 15 and 120 lines.
+
+Each line has four tab-separated numbers: the cumulative probabilities of becoming **A, T, G and C, in that order**, so the last column is always 1. A line for C at 5' position 1 of `0.011 0.137 0.151 1.0` means C>A 1.1%, C>T 12.6%, C>G 1.5% and C stays C 84.9%.
+
+The lines are in 8 blocks of N lines, one block per end and reference nucleotide (not one line per nucleotide at each position):
+~~~~bash
+Lines 1-15     5' end, reference A, positions 1 to 15 from the 5' end
+Lines 16-30    5' end, reference T, positions 1 to 15
+Lines 31-45    5' end, reference G, positions 1 to 15
+Lines 46-60    5' end, reference C, positions 1 to 15
+Lines 61-75    3' end, reference A, positions 1 to 15 from the 3' end (line 61 is the last nucleotide)
+Lines 76-90    3' end, reference T
+Lines 91-105   3' end, reference G
+Lines 106-120  3' end, reference C
+~~~~
 ~~~~bash
 	A 	 	T 	 	G  		C
 Line1: 0.865434 	0.888339 	0.953086 	1.000000
 Line2: 0.882001 	0.894563 	0.979380 	1.000000
-Line3: 0.915281 	0.932903 	0.983310 	1.000000
 .
 .
+Line46: 0.011151 	0.136731 	0.151450 	1.000000
 .
-Line118: 0.004576 	0.023394 	0.029278 	1.000000
-Line119: 0.002286 	0.017742 	0.021349 	1.000000
+.
 Line120: 0.003241 	0.015273 	0.019467 	1.000000
 ~~~~
-* The substitution pattern from the misincorporation file, represent the substitution of all four nucleotide with the first half being from from both the 5’ termini and the second half being the 3’ termini of a given fragment. 
-* With a dimension of 120 lines, the first 60 represent substitution frequencies of the first 15 positions within the read given the nucleotide belonging to A,T,G or C and the latter half being the last 15 nucleotides.
+A mapDamage 2 misincorporation.txt can be converted to this format with `misc/MisConvert -i misincorporation.txt -o NGSNGS_mis.txt` (build it with `make` in misc/); it sums the counts over chromosomes and strands and keeps the number of positions of the mapDamage table (25 by default). A metaDMG mismatch matrix can be converted with -m3 and -Dumpm3.
 
 ### Fragment length distribution file
 The CDF of the fragment lengths distribution (-lf) of the DNA sequences from which the sequence reads are generated.
