@@ -156,7 +156,6 @@ int main(int argc,char **argv){
       if (mypars->frag_length < 0){die("Unable to simulate reads of the desired fixed length (-l), use integers above 0.");}
       else{
         mean_length = mypars->frag_length;
-        //fprintf(stderr,"Mean_length mypars-length %f\n",mean_length);
         length_type=0;
         fprintf(stderr,"\t-> Mean fragment length equals the fixed length (-l) of %f nt\n",mean_length);
       } 
@@ -258,7 +257,6 @@ int main(int argc,char **argv){
     if(mypars->nreads > 0 &&readcov > 0.0){
       fprintf(stderr,"must not suply number of reads (-r) and desired coverage (-c)");exit(1);
     }
-    //fprintf(stderr,"NOW IM AFTER NREADS %zu \n",mypars->nreads);
     
     //now compute the number of reads required across all threads depending on genome size when providing a depth of coverage, NB. when -c > 1 the breadth of coverage will also converge towards 1 due to uniform sampling of positions 
     if (readcov > 0.0){
@@ -304,14 +302,12 @@ int main(int argc,char **argv){
     if (has_quality){
       if(out_format==fqT|| out_format== fqgzT ||out_format==samT ||out_format==bamT|| out_format== cramT){
         if (mypars->seq_type == PE && mypars->qual_profile2 == NULL && mypars->fixed_qual == 0){
-          //fprintf(stderr,"OUTPUTFORMAT 1");
           die("Could not parse the Nucleotide Quality profile(s), for format <fq, fq.gz, sam, bam, cram> provide -q1 for SE and -q1, -q2 for PE.");
         }
       }
     }
     else{
       if(out_format== fqT ||out_format==fqgzT){
-        //fprintf(stderr,"OUTPUTFORMAT 2");
         die("Could not parse the Nucleotide Quality profile(s), for format <fq, fq.gz, sam, bam, cram> provide -q1 for SE and -q1, -q2 for PE.");
       }
     }
@@ -353,18 +349,6 @@ int main(int argc,char **argv){
     if(do_roche454==1){
       fprintf(stderr,"\t-> Number of PCR duplicates for non-biotin simulated deamination model is %d\n",mypars->duplicates);
     }
-    
-    /*
-    int qsreadcyclelen = 0;
-    if(out_format==fqT|| out_format== fqgzT ||out_format==samT ||out_format==bamT|| out_format== cramT){      
-      if (mypars->cycle_length > 0){
-        qsreadcyclelen=1;
-      }
-
-      if (qsreadcyclelen == 0){
-        fprintf(stderr,"\t-> When providing a fixed quality score (-qs) the read cycle length is not used as an upper limit for the simulated reads, unless -cl is specified\n");
-      }
-    }*/
 
     // the values derived above, used by simulate_reads
     mypars->read_cycle = readcycle;

@@ -10,55 +10,55 @@ enum dist_e {unknownDist,Uni,Norm,LogNorm,Pois,Exp,Gam};
 enum poly_nt {unknownNt,A,G,C,T,N};
 
 typedef struct{
-  int sim_mode;               //simulation mode
-  int threads;                //sampling threads, used internally by pthread_create
-  int compress_threads;       //compression threads, used external by bgzf_mt and set_hts_options
-  size_t nreads;              //Number of reads to simulate
-  double coverage;            //Depth of coverage across the entire genome, estimated from rlen, flen, genomsize
-  int seed;                   //Local seeds are computed from the global. Only one seed needs to be supplied
+  int sim_mode;               //1 for -circ (reads may run over the chromosome end), 0 otherwise
+  int threads;                //sampling threads (-t)
+  int compress_threads;       //compression threads for the output (-t2)
+  size_t nreads;              //number of reads (-r), or computed from -c
+  double coverage;            //depth of coverage (-c)
+  int seed;                   //seed (-s, stored times 1000), or the time if -s is not given
   int seed_given;             //1 if the seed was given with -s, 0 if it is the time
-  outputformat_e out_format;  //fq, fq.gz, fa, fa.gz, sam, bam, cram
-  char *out_name;             //prefix for output name
-  char *vcf_dump;             //prefix for internal file recording potential variations to reference genome
-  char *indel_dump;           //prefix for internal file recording of sequencing errors specific for indels
-  char *variant_dump;         //prefix for internal file recording the stochastic variations added to reference genome
-  char *reference;            //full filename for reference fasta
-  seqtype_e seq_type;         //singleend or paired end.
-  char *adapter1;             //actual adapter sequence, R1, not flipped, reversed or completemented
-  char *adapter2;             //actual adapter sequence, R2, not flipped, reversed or completemented
-  char *qual_profile1;        //filename for quality prof, for R1 or SE
-  char *qual_profile2;        //filename for quality prof, for R2 used only in PE
-  int fixed_qual;
-  char *sub_profile;          //filename for misincorperation, typespecific and position specific
-  char *mismatch_matrix;
-  char *m3_dump;
-  int do_seq_err;             //adding potential sequencing errors
-  char *pmd_illumina;         //the four briggs parameters for the none biotin model
-  char *pmd_roche454;         //the four briggs parameters in relation to Biotin
+  outputformat_e out_format;  //-f: fa, fa.gz, fq, fq.gz, sam, bam, cram
+  char *out_name;             //prefix of the output files (-o)
+  char *vcf_dump;             //prefix of the file with the variants added from -vcf (-DumpVCF)
+  char *indel_dump;           //prefix of the file with the indels added to the reads (-DumpIndel)
+  char *variant_dump;         //prefix of the file with the variants of -mr/-v (-DumpVar)
+  char *reference;            //reference fasta (-i)
+  seqtype_e seq_type;         //single-end or paired-end (-seq)
+  char *adapter1;             //adapter sequence added after read 1 (-a1)
+  char *adapter2;             //adapter sequence added after read 2 (-a2)
+  char *qual_profile1;        //quality profile for read 1 or single-end reads (-q1)
+  char *qual_profile2;        //quality profile for read 2 (-q2)
+  int fixed_qual;             //fixed quality score (-qs), 0 if not given
+  char *sub_profile;          //position specific misincorporation file (-mf)
+  char *mismatch_matrix;      //metaDMG mismatch matrix (-m3)
+  char *m3_dump;              //prefix of the file with -m3 converted (-Dumpm3)
+  int do_seq_err;             //add sequencing errors from the quality scores, 0 with -ne
+  char *pmd_illumina;         //parameters of -m Illumina (nv,Lambda,Delta_s,Delta_d)
+  char *pmd_roche454;         //parameters of -m Roche454 (nv,Lambda,Delta_s,Delta_d)
   float pmd_param[4];         //-m parsed: nv,Lambda,Delta_s,Delta_d
-  int duplicates;             //for the none biotin model, four potential fragments with independent deamination pattern are possible to generate, default PCR=1
-  int cycle_length;           //cycle length with the maximum number of nucleotides to be generated, independent of the fragment length
-  int lower_limit;            //lower limit of fragment lengths, with some distributions perhaps having values in the pdf below 0, default of 30 due to the deamination
-  int frag_length;            //fragment length when fixed
-  char *length_file;          //filename for distribution of frag lengths
-  char *length_dist;          //name of pdf used for simulating fraglengths (incl parameters)
-  char *poly;                 //poly-X tail, added after the adapter sequence if output reade are lower than inferred cycle length, e.g. -p G or -p A
-  char *chromosomes;          //subsetting chromosome of interested, -chr chrX
-  char *bed_file;
-  long flanking_region;
-  int rng_type;               //pseudo-random number generator type, drand48 or rand or drand48_r etc
-  char *vcf_file;             //filename for bcf
-  char *command;              //actual command run in same order
-  int indiv_idx;              //samplename from VCF/BCF file
-  char *indiv_name;           //samplename from VCF/BCF file
-  int align;                  //Storing sequence reads with- or without alignment information in the sequence alignment map/format
-  size_t buffer_length;       //buffer size for kstring length
-  char *indel;                //adding stochastic indels
+  int duplicates;             //PCR duplicates with -m Illumina, each with its own deamination (-dup)
+  int cycle_length;           //read cycle length (-cl), 0 if not given
+  int lower_limit;            //shortest fragment length (-ll), default 30
+  int frag_length;            //fixed fragment length (-l)
+  char *length_file;          //fragment length file (-lf)
+  char *length_dist;          //fragment length distribution and parameters (-ld)
+  char *poly;                 //poly-X tail added after the adapter (-p)
+  char *chromosomes;          //chromosomes to simulate from (-chr)
+  char *bed_file;             //regions to simulate from, or to leave out with -bed-complement (-bed)
+  long flanking_region;       //with -vcf only this many nt on each side of the variants (-flanking), -1 for all
+  int rng_type;               //random number generator (-rng), -1 for the default of the platform
+  char *vcf_file;             //variants added to the reference (-vcf)
+  char *command;              //the command line, for the sam header
+  int indiv_idx;              //individual in the vcf file by index (-id), -1 if not given
+  char *indiv_name;           //individual in the vcf file by name (-name)
+  int align;                  //write the alignment in sam/bam/cram, 0 with -na
+  size_t buffer_length;       //size of the output buffer of each thread (-bl)
+  char *indel;                //indel parameters (-indel)
   float indel_param[4];       //-indel parsed: InsProb,DelProb,InsParam,DelParam
-  double mutation_rate;       //fixated mutation rate to alter reference genome
-  int generations;            //mutation rate for a certain number of generations which alters the reference genome
-  size_t ref_variations;      //adding a fixed number of variations to the reference genome
-  int mask_bed;
+  double mutation_rate;       //mutation rate for random variants in the reference (-mr)
+  int generations;            //generations for -mr (-g)
+  size_t ref_variations;      //number of random variants in the reference (-v)
+  int mask_bed;               //1 for -bed-complement: simulate from everything but the regions
 
   // set by main from the options above, before simulate_reads
   int read_cycle;             //maximum read length: -cl, the cycles of -q1, or the mean fragment length
