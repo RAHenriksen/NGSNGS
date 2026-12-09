@@ -66,6 +66,7 @@ expect_fail "-chr with -bed"                -i ${IN} -l 100 -chr MT -bed ErrNo.b
 expect_fail "output name too long"         -i ${IN} -l 100 -v 1 -DumpVar $(printf 'a%.0s' $(seq 1 4200)) $B
 printf '>allN\n%s\n' $(printf 'N%.0s' $(seq 1 200)) > ErrAllN.fa
 expect_fail "-v on a reference of only N"   -i ErrAllN.fa -l 50 -v 5 $B
+expect_fail "-cl longer than -q1 profile"   -i ${IN} -l 100 -r 10 -t 1 -s 1 -seq SE -q1 ../../data/quality/acc_freq_l150_r1.txt.gz -cl 300 -f fq
 expect_fail "unknown -seq"                 -i ${IN} -l 100 -r 10 -t 1 -s 1 -seq XX -qs 30 -f fq
 expect_fail "unknown -f"                   -i ${IN} -l 100 -r 10 -t 1 -s 1 -seq SE -qs 30 -f xyz
 expect_fail "fq without quality profile"   -i ${IN} -l 100 -r 10 -t 1 -s 1 -seq SE -f fq

@@ -393,7 +393,9 @@ void simulate_reads(const char* version,char CommandArray[LENS],int thread_no,in
     else{no_elem = -1;}
 
     // prepare information for quality specific simulation information
+    // cycles in the quality profiles, as read by ReadQuality; used to free the distributions
     int inferred_readcycle = 0;
+    int inferred_readcycle2 = 0;
     const char *freqfile_r1;
     const char *freqfile_r2;
     int outputoffset = qualstringoffset;
@@ -411,7 +413,7 @@ void simulate_reads(const char* version,char CommandArray[LENS],int thread_no,in
         QualDist = ReadQuality(nt_qual_r1,ErrArray_r1,outputoffset,freqfile_r1,inferred_readcycle);
         if(PE==SeqType){
           freqfile_r2 = QualProfile2;
-          QualDist2 = ReadQuality(nt_qual_r2,ErrArray_r2,outputoffset,freqfile_r2,inferred_readcycle);
+          QualDist2 = ReadQuality(nt_qual_r2,ErrArray_r2,outputoffset,freqfile_r2,inferred_readcycle2);
         }
       }
     }
@@ -587,24 +589,23 @@ void simulate_reads(const char* version,char CommandArray[LENS],int thread_no,in
 
     
     delete[] mythreads;
-    if(QualProfile1 != NULL && FixedQual == 0){
+    if(QualDist != NULL){
       for(int base=0;base<5;base++){
-        for(int pos = 0 ; pos< (int) readcycle;pos++){
+        for(int pos = 0 ; pos< inferred_readcycle;pos++){
           ransampl_free(QualDist[base][pos]);
         }
         delete[] QualDist[base];
       }
       delete[] QualDist;
-
-      if(PE==SeqType){
-        for(int base=0;base<5;base++){
-          for(int pos = 0 ; pos< (int) readcycle;pos++){
-            ransampl_free(QualDist2[base][pos]);
-          }
-          delete[] QualDist2[base];
+    }
+    if(QualDist2 != NULL){
+      for(int base=0;base<5;base++){
+        for(int pos = 0 ; pos< inferred_readcycle2;pos++){
+          ransampl_free(QualDist2[base][pos]);
         }
-        delete[] QualDist2;
+        delete[] QualDist2[base];
       }
+      delete[] QualDist2;
     }
     
     free(fmt_hts);

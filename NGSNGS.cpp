@@ -60,6 +60,20 @@ void catchkill(){
   sigaction(SIGINT, &sa, 0);  
 }
 
+// number of sequencing cycles in a nucleotide quality profile (-q1/-q2): two header lines,
+// then five lines (A,C,G,T,N) per cycle
+static int quality_profile_cycles(const char *file,const char *opt){
+  gzFile gz = gzopen(file,"rb");
+  if(gz == Z_NULL)
+    die("Could not open the nucleotide quality profile (%s) '%s'. Check the structure of the provided nucleotide quality profile, see README on https://github.com/RAHenriksen/NGSNGS",opt,file);
+  int nlines = 0;
+  char buf[LENS];
+  while(gzgets(gz,buf,LENS))
+    nlines++;
+  gzclose(gz);
+  return (nlines-2)/5;
+}
+
 int main(int argc,char **argv){
   // NEXT GENERATION SIMULATOR FOR NEXT GENERATION SEQUENCING DATA - Rasmus Amund Henriksen, Lei Zhao, Thorfinn Sand Korneliussen 
   
@@ -103,7 +117,6 @@ int main(int argc,char **argv){
     if (mypars->OutName == NULL){die("Output filename not provided, provide -o.");}
     
     int readcycle = 0;
-    int nlines = 0;
     const char* SizeDist = mypars->LengthDist;
     double mean_length = 0;
     int SizeDistType=-1;double SizeDistval1 = 0; double SizeDistval2  = 0;
@@ -116,13 +129,16 @@ int main(int argc,char **argv){
           die("Could not parse the Nucleotide Quality profile(s), for format <fq, fq.gz, sam, bam, cram> provide -q1 for SE and -q1, -q2 for PE.");
         }
 
+        // the quality profile has a distribution for each cycle, so the reads cannot be longer
         if(mypars->QualProfile1 != NULL){
-          gzFile gz = gzopen(mypars->QualProfile1,"rb");
-          if(gz == Z_NULL){
-            fprintf(stderr,"\t-> Could not open the nucleotide quality profile (-q1) '%s'. Check the structure of the provided nucleotide quality profile, see README on https://github.com/RAHenriksen/NGSNGS\n",mypars->QualProfile1);
-            exit(1);
-          }
-          gzclose(gz);
+          int cycles = quality_profile_cycles(mypars->QualProfile1,"-q1");
+          if(mypars->CycleLength > cycles)
+            die("The read cycle length (-cl %d) is longer than the %d cycles of the quality profile (-q1)",mypars->CycleLength,cycles);
+        }
+        if(mypars->QualProfile2 != NULL && mypars->FixedQual == 0){
+          int cycles = quality_profile_cycles(mypars->QualProfile2,"-q2");
+          if(mypars->CycleLength > cycles)
+            die("The read cycle length (-cl %d) is longer than the %d cycles of the quality profile (-q2)",mypars->CycleLength,cycles);
         }
       }
       else{
@@ -130,16 +146,7 @@ int main(int argc,char **argv){
           die("Could not parse the Nucleotide Quality profile(s), for format <fq, fq.gz, sam, bam, cram> provide -q1 for SE and -q1, -q2 for PE.");
         }
         else if (mypars->QualProfile1 != NULL){
-          gzFile gz = gzopen(mypars->QualProfile1,"rb");
-          if(gz == Z_NULL){
-            fprintf(stderr,"\t-> Could not open the nucleotide quality profile (-q1) '%s'. Check the structure of the provided nucleotide quality profile, see README on https://github.com/RAHenriksen/NGSNGS\n",mypars->QualProfile1);
-            exit(1);
-          }
-          char buf[LENS];
-          while(gzgets(gz,buf,LENS))
-            nlines++;
-          gzclose(gz);
-          readcycle = (nlines-2)/5;
+          readcycle = quality_profile_cycles(mypars->QualProfile1,"-q1");
         }
       }
     }
