@@ -166,11 +166,8 @@ BedEntry* readBedFile(const char* filename, int* entryCount){
 
   // open bed file (plain or gzip/bgzip compressed)
   gzFile file = gzopen(filename, "r");
-  if (!file) {
-    // Check if the file opened successfully
-    fprintf(stderr,"Error opening bed file");
-    exit(1);
-  }
+  if (!file)
+    die("Could not open the bed file '%s'",filename);
 
   // Initilize the capacity for the BED entries array
   int region_capacity = INITIAL_BED_CAPACITY;
@@ -182,11 +179,18 @@ BedEntry* readBedFile(const char* filename, int* entryCount){
     return NULL;
   }
 
-  char line[256]; // Buffer to store each line from the BED file
+  char line[1024]; // Buffer to store each line from the BED file
   int tmpcount = 0; // Counter to track the number of BED entries read
+  int lineno = 0;
   
   // Read Bed entries from the file
   while (gzgets(file, line, sizeof(line))) {
+    lineno++;
+    line[strcspn(line,"\r\n")] = '\0';
+    // skip empty lines, comments and the track/browser lines of the UCSC browser
+    if (line[0] == '\0' || line[0] == '#' || strncmp(line,"track",5) == 0 || strncmp(line,"browser",7) == 0)
+      continue;
+
     // dynamically reallocate the entry capacity
     if (tmpcount >= region_capacity) {
       region_capacity *= 2; // Double the capacity
@@ -200,9 +204,14 @@ BedEntry* readBedFile(const char* filename, int* entryCount){
       bedentries = temp; //update pointer to the new allocated memory for the entry
     }
 
-    // Parse the line and store in the structure
-    sscanf(line, "%s\t%d\t%d", bedentries[tmpcount].chromosome, &bedentries[tmpcount].start, &bedentries[tmpcount].end);
-    //fprintf(stderr,"%s\t%d\t%d\t%d\n", bedentries[*entryCount].chromosome, bedentries[*entryCount].start, bedentries[*entryCount].end,*entryCount);
+    // Parse the line: chromosome, start and end, 0-based and half-open
+    BedEntry *e = &bedentries[tmpcount];
+    char fmt[32];
+    snprintf(fmt,sizeof(fmt),"%%%ds %%d %%d",MAX_CHROM_NAME_LEN-1);
+    if (sscanf(line, fmt, e->chromosome, &e->start, &e->end) != 3)
+      die("Line %d of the bed file '%s' is not <chromosome> <start> <end>: '%.60s'",lineno,filename,line);
+    if (e->start < 0 || e->end <= e->start)
+      die("Line %d of the bed file '%s' has start %d and end %d; the start must be 0 or more and below the end",lineno,filename,e->start,e->end);
     
     // Initialize unparsed fields to default values (consider if this is necessary)
     bedentries[tmpcount].variants = NULL;

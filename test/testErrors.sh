@@ -26,6 +26,9 @@ expect_fail(){
         echo "FAILED  $name: crashed (exit $e)"; fails=$((fails+1))
     elif ls ${OUT}.f* ${OUT}_* ${OUT}.*am > /dev/null 2>&1; then
         echo "FAILED  $name: wrote output"; fails=$((fails+1))
+    elif [ -n "$MSG" ] && ! grep -qF "$MSG" ${OUT}.log.txt; then
+        # MSG=<text> expect_fail ...: the error message must contain the text
+        echo "FAILED  $name: no message '$MSG'"; fails=$((fails+1))
     else
         echo "OK      $name"
     fi
@@ -71,6 +74,15 @@ expect_fail "unknown -seq"                 -i ${IN} -l 100 -r 10 -t 1 -s 1 -seq 
 expect_fail "unknown -f"                   -i ${IN} -l 100 -r 10 -t 1 -s 1 -seq SE -qs 30 -f xyz
 expect_fail "fq without quality profile"   -i ${IN} -l 100 -r 10 -t 1 -s 1 -seq SE -f fq
 expect_fail "unknown option"               -i ${IN} -l 100 --nosuchoption $B
+# bed regions; the chromosome of ${IN} is 3187112 bp long
+CHR=NZ_CP029543.1
+printf '%s\t3187200\t3187300\n' $CHR > ErrBed_PastEnd.bed
+printf '%s\t300\t200\n' $CHR > ErrBed_Inverted.bed
+printf '%s\tabc\t200\n' $CHR > ErrBed_NotNumber.bed
+MSG="starts after the end" expect_fail "-bed region past the chromosome end" -i ${IN} -l 100 -bed ErrBed_PastEnd.bed $B
+MSG="must be 0 or more and below the end" expect_fail "-bed region with start after end" -i ${IN} -l 100 -bed ErrBed_Inverted.bed $B
+MSG="is not <chromosome> <start> <end>" expect_fail "-bed line without numbers" -i ${IN} -l 100 -bed ErrBed_NotNumber.bed $B
+MSG="is not <chromosome> <start> <end>" expect_fail "-bed-complement line without numbers" -i ${IN} -l 100 -bed-complement ErrBed_NotNumber.bed $B
 BED=../../data/variants/mt_capture.bed.gz
 VCF=../../data/variants/mt_snp_diploid.vcf.gz
 expect_fail "-flanking with -bed"           -i ${IN} -l 100 -bed ${BED} -flanking 30 $B

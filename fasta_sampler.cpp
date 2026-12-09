@@ -272,6 +272,10 @@ fasta_sampler *fasta_sampler_alloc_bedentry(const char *fa,const char *bedfilena
   for(int i=0;i<fs->nref;i++){
     //ReferenceEntries[i].chromosome should still be in accordance with the reference genome
     size_t refchr_length = faidx_seq_len(fs->fai, fs->BedReferenceEntries[i].chromosome);
+    if ((size_t) fs->BedReferenceEntries[i].start >= refchr_length)
+      die("The bed region %s:%d-%d (-bed) starts after the end of %s, which is %zu bp long",
+          fs->BedReferenceEntries[i].chromosome,fs->BedReferenceEntries[i].start,fs->BedReferenceEntries[i].end,
+          fs->BedReferenceEntries[i].chromosome,refchr_length);
     // BED is 0-based half-open, the fetched region is 1-based inclusive: BED start+1 .. BED end,
     // clamped to the chromosome
     long bedflankstart = (long) fs->BedReferenceEntries[i].start + 1;
