@@ -185,6 +185,7 @@ int MisMatchFile(char seq[],mrand_t *mr,double* freqval,int LEN){
   //3'
   for (int row_idx = 0; row_idx < LEN;row_idx++){
     int row_idx_3p = seqlen-(LEN-row_idx);
+    dtemp1 = mrand_pop(mr); // a new draw for each position, as for the 5' end
     if (seq[row_idx_3p] == 'A' || seq[row_idx_3p] == 'a'){
       if (dtemp1 <= freqval[Aend3-((row_idx)*4)-4]){
         seq[row_idx_3p] = ntdeam[0];
@@ -374,6 +375,7 @@ int MisMatchFile_kstring(kstring_t* seq,mrand_t *mr,double* freqval,int LEN){
   //3'
   for (int row_idx = 0; row_idx < LEN;row_idx++){
     int row_idx_3p = seqlen-(LEN-row_idx);
+    dtemp1 = mrand_pop(mr); // a new draw for each position, as for the 5' end
     if (seq_intermediate.s[row_idx_3p] == 'A' || seq_intermediate.s[row_idx_3p] == 'a'){
       if (dtemp1 <= freqval[Aend3-((row_idx)*4)-4]){
         seq->s[row_idx_3p] = ntdeam[0];
