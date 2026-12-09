@@ -22,7 +22,7 @@
 #include "Briggs.h"
 #include "NtSubModels.h"
 #include "version.h"
-#include "ThreadGeneration.h"
+#include "thread_generation.h"
 #include "NGSNGS_misc.h"
 #include "NGSNGS.h"
 #include "NGSNGS_cli.h"
@@ -58,6 +58,20 @@ void catchkill(){
   sa.sa_handler = handler;
   sigaction(SIGPIPE, &sa, 0);
   sigaction(SIGINT, &sa, 0);  
+}
+
+// number of sequencing cycles in a nucleotide quality profile (-q1/-q2): two header lines,
+// then five lines (A,C,G,T,N) per cycle
+static int quality_profile_cycles(const char *file,const char *opt){
+  gzFile gz = gzopen(file,"rb");
+  if(gz == Z_NULL)
+    die("Could not open the nucleotide quality profile (%s) '%s'. Check the structure of the provided nucleotide quality profile, see README on https://github.com/RAHenriksen/NGSNGS",opt,file);
+  int nlines = 0;
+  char buf[LENS];
+  while(gzgets(gz,buf,LENS))
+    nlines++;
+  gzclose(gz);
+  return (nlines-2)/5;
 }
 
 int main(int argc,char **argv){
@@ -103,7 +117,6 @@ int main(int argc,char **argv){
     if (mypars->OutName == NULL){die("Output filename not provided, provide -o.");}
     
     int readcycle = 0;
-    int nlines = 0;
     const char* SizeDist = mypars->LengthDist;
     double mean_length = 0;
     int SizeDistType=-1;double SizeDistval1 = 0; double SizeDistval2  = 0;
@@ -116,13 +129,16 @@ int main(int argc,char **argv){
           die("Could not parse the Nucleotide Quality profile(s), for format <fq, fq.gz, sam, bam, cram> provide -q1 for SE and -q1, -q2 for PE.");
         }
 
+        // the quality profile has a distribution for each cycle, so the reads cannot be longer
         if(mypars->QualProfile1 != NULL){
-          gzFile gz = gzopen(mypars->QualProfile1,"rb");
-          if(gz == Z_NULL){
-            fprintf(stderr,"\t-> Could not open the nucleotide quality profile (-q1) '%s'. Check the structure of the provided nucleotide quality profile, see README on https://github.com/RAHenriksen/NGSNGS\n",mypars->QualProfile1);
-            exit(1);
-          }
-          gzclose(gz);
+          int cycles = quality_profile_cycles(mypars->QualProfile1,"-q1");
+          if(mypars->CycleLength > cycles)
+            die("The read cycle length (-cl %d) is longer than the %d cycles of the quality profile (-q1)",mypars->CycleLength,cycles);
+        }
+        if(mypars->QualProfile2 != NULL && mypars->FixedQual == 0){
+          int cycles = quality_profile_cycles(mypars->QualProfile2,"-q2");
+          if(mypars->CycleLength > cycles)
+            die("The read cycle length (-cl %d) is longer than the %d cycles of the quality profile (-q2)",mypars->CycleLength,cycles);
         }
       }
       else{
@@ -130,16 +146,7 @@ int main(int argc,char **argv){
           die("Could not parse the Nucleotide Quality profile(s), for format <fq, fq.gz, sam, bam, cram> provide -q1 for SE and -q1, -q2 for PE.");
         }
         else if (mypars->QualProfile1 != NULL){
-          gzFile gz = gzopen(mypars->QualProfile1,"rb");
-          if(gz == Z_NULL){
-            fprintf(stderr,"\t-> Could not open the nucleotide quality profile (-q1) '%s'. Check the structure of the provided nucleotide quality profile, see README on https://github.com/RAHenriksen/NGSNGS\n",mypars->QualProfile1);
-            exit(1);
-          }
-          char buf[LENS];
-          while(gzgets(gz,buf,LENS))
-            nlines++;
-          gzclose(gz);
-          readcycle = (nlines-2)/5;
+          readcycle = quality_profile_cycles(mypars->QualProfile1,"-q1");
         }
       }
     }
@@ -343,7 +350,6 @@ int main(int argc,char **argv){
       DoIndel = 1;
 
     int doMisMatchErr = 0;
-    int MisMatchLength = 0;
     
     if (mypars->SubProfile != NULL)
       doMisMatchErr = 1;
@@ -374,14 +380,14 @@ int main(int argc,char **argv){
     }*/
 
     // Initialize the sampling threads
-    ThreadInitialization(
+    simulate_reads(
       NGSNGS_VERSION,mypars->CommandRun,mypars->SamplThreads,mypars->CompressThreads,mypars->KstrBuf,
       mypars->Reference,mypars->Chromosomes,mypars->Glob_seed,mypars->rng_type,
       mypars->OutName,mypars->OutFormat,mypars->Align,mypars->seq_type,mypars->simmode,mypars->nreads, mypars->flankingregion,mypars->BedFile,mypars->MaskBed,
       mypars->LengthFile,mypars->Length,SizeDistType,SizeDistval1,SizeDistval2,mypars->LowerLimit,
       AddAdapt,mypars->Adapter1,mypars->Adapter2,Polynt,
       mypars->DoSeqErr,QualStringFlag,qualstringoffset,mypars->QualProfile1,mypars->QualProfile2,mypars->FixedQual,readcycle,mypars->CycleLength,
-      doMisMatchErr,mypars->SubProfile,MisMatchLength,mypars->MisMatchMatrix_bdam,mypars->M3outname,
+      doMisMatchErr,mypars->SubProfile,mypars->MisMatchMatrix_bdam,mypars->M3outname,
       PMDParam,DoNonBiotin,DoBiotin,mypars->Duplicates,
       mypars->mutationrate,mypars->referencevariations,mypars->generations,mypars->VariantDumpFile,
       mypars->vcffile,mypars->HeaderIndiv,mypars->NameIndiv,mypars->VCFDumpFile,
@@ -394,7 +400,7 @@ int main(int argc,char **argv){
     fragment length specific - @param const char* Sizefile,int FixedSize,int SizeDistType, double val1, double val2,int Lowerlimit,
     Additional nucleotide post simulation specific - @param int AddAdapt,const char* Adapter_1,const char* Adapter_2,const char* Polynt,
     Sequencing error (fastq,sam,bam,cram) specific - @param int DoSeqErr,const char* QualStringFlag,int qualstringoffset,const char* QualProfile1,const char* QualProfile2,int FixedQual,int readcycle,int readcycle_fix,
-    Nucleotide misincorporation specific - @param int doMisMatchErr,const char* SubProfile,int MisLength,const char* MisMatchMatrix,const char* M3outname,
+    Nucleotide misincorporation specific - @param int doMisMatchErr,const char* SubProfile,const char* MisMatchMatrix,const char* M3outname,
     PMD specific - @param float BriggsParam[4],int DoNonBiotin,int DoBiotin,int Duplicates,
     Reference specific stochastic variation - @param double mutationrate, size_t referencevariations, int generations,
     Allele specific variations - @param const char *VariantFile,int HeaderIndivIdx,const char* NameIndiv,const char* VCFfileDump,

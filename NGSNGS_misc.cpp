@@ -522,6 +522,12 @@ void parse_four_numbers(const char *opt,const char *what,const char *str,float o
     die("%s expects four numbers <%s>, got: %s",opt,what,str);
 }
 
+void file_name(char *out,size_t size,const char *prefix,const char *suffix){
+  int n = snprintf(out,size,"%s%s",prefix,suffix);
+  if(n < 0 || (size_t)n >= size)
+    die("The output file name starting with %.40s... is too long (%zu characters, at most %zu)",prefix,strlen(prefix)+strlen(suffix),size-1);
+}
+
 void die(const char *fmt,...){
   va_list ap;
   va_start(ap,fmt);

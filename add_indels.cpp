@@ -4,6 +4,8 @@
 #include <htslib/kstring.h>
 
 const char *bas = "ACGTN";
+// inserted bases; not N, as a read with an N is discarded by Sampling_threads
+static const char *ins_bases = "ACGT";
 const char *bas2 = "QWERY"; //bases used for testing to see alterations
 
 static void append_indel_op(char *buf,size_t bufsize,int *offset,int a,int b,int len){
@@ -69,10 +71,11 @@ void add_indel(mrand_t *mr,char *frag,int readlength,double *pars,char *INDEL_IN
       }
       // Insert random bases into the fragment at the current position
       for(int i=0;i<len;i++){
-        frag[beg+i] =  bas[(int)(mrand_pop(mr) * 5)];
+        frag[beg+i] =  ins_bases[(int)(mrand_pop(mr) * 4)];
       }
       beg += len; // Move the start position forward by the length of the insertion
       end += len; // Increase the end position to account for the new bases
+      frag[end] = '\0';
       continue;
     }
     if(mrand_pop(mr)<pars[1]){
@@ -92,7 +95,7 @@ void add_indel(mrand_t *mr,char *frag,int readlength,double *pars,char *INDEL_IN
           end = beg+1;
         }else{
           //Case 1: Shift the fragment to the left to remove the deleted section
-          memmove(frag + beg, frag+(beg+len), strlen(frag) - len);
+          memmove(frag + beg, frag+(beg+len), end-(beg+len));
           end -= len;
           frag[end] = '\0';
         }
@@ -157,7 +160,7 @@ void add_indel_amplicon_fa(mrand_t *mr,kstring_t* seq,double *pars,int* ops){
 
       // Insert new characters
       for (int i = 0; i < len; i++) {
-        seq->s[beg + i] = bas[(int)(mrand_pop(mr) * 5)];
+        seq->s[beg + i] = ins_bases[(int)(mrand_pop(mr) * 4)];
       }
 
       //memset(seq->s + beg, 'Q', len);
@@ -243,7 +246,7 @@ void add_indel_amplicon_fqbam(mrand_t *mr,kstring_t* seq,kstring_t* qual,double 
 
       // Insert new characters
       for (int i = 0; i < len; i++) {
-        seq->s[beg + i] = bas[(int)(mrand_pop(mr) * 5)];
+        seq->s[beg + i] = ins_bases[(int)(mrand_pop(mr) * 4)];
         int quality_val = (int)(mrand_pop(mr) * 39 + 1);
         qual->s[beg + i] = (char)(quality_val + ErrProbTypeOffset);
       }
