@@ -132,4 +132,29 @@ ${PRG} -i ${MYCOREF} -r 500 -t 1 -s 1 -l 200 -seq PE -ne -qs 30 -cl 150 -indel 0
 handle_error
 check_pairs PairLong 150 || exit 1
 
+echo " "
+echo "---------------------------------------------------------------------------------------------------------------"
+echo "6) Testing a reference with N: reads with more than 5% N are discarded, the others are kept "
+echo "---------------------------------------------------------------------------------------------------------------"
+
+# 300 kb of M. leprae with a gap of 300 N every 15 kb and a single N every 997 bp, and the same with A for N
+gzip -dc ${MYCOREF} | grep -v '>' | tr -d '\n' | head -c 300000 | awk '{
+    print ">gaps"; line=""
+    for(i=1;i<=length($0);i++){
+        c=substr($0,i,1); p=(i-1)%15000; if((p>=5000 && p<5300) || i%997==0) c="N"
+        line=line c; if(length(line)==60){ print line; line="" } }
+    if(line!="") print line }' > NRef.fa
+awk '/^>/{print; next}{gsub(/N/,"A"); print}' NRef.fa > NoNRef.fa
+${PRG} -i NRef.fa -r 20000 -t 1 -s 1 -lf ${LF} -seq SE -ne -qs 30 -f fq -o NRefOut
+handle_error
+${PRG} -i NoNRef.fa -r 20000 -t 1 -s 1 -lf ${LF} -seq SE -ne -qs 30 -f fq -o NoNRefOut
+handle_error
+mean_frag(){ awk 'NR%4==1' $1 | sed 's/.*_length:\([0-9]*\)_.*/\1/' | awk '{s+=$1}END{printf "%.2f",s/NR}'; }
+awk 'NR%4==2' NRefOut.fq | awk -v m1=$(mean_frag NRefOut.fq) -v m2=$(mean_frag NoNRefOut.fq) '
+    { n=gsub(/N/,""); if(n>0) withN++; if(n > 0.05*(length($0)+n)) tooMany++ }
+    END{ d=m1-m2; if(d<0) d=-d
+         printf "reads with N: %d, with more than 5%% N: %d, mean fragment %s (without N %s)\n",withN,tooMany+0,m1,m2
+         if(withN==0 || tooMany>0 || d>0.3){ print "FAILED  reference with N"; exit 1 }
+         print "OK      reference with N" }' || exit 1
+
 md5sum -c ../TestVar.md5 || exit 2;

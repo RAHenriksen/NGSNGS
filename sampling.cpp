@@ -40,6 +40,16 @@ extern const char *bass;
 
 pthread_mutex_t write_mutex = PTHREAD_MUTEX_INITIALIZER;
 
+// a read with more than this fraction of N is discarded, e.g. one from a gap in the reference
+#define MAX_N_FRACTION 0.05
+
+static int too_many_n(const char *seq){
+  int len = strlen(seq), n = 0;
+  for(int i=0;i<len;i++)
+    n += seq[i]=='N';
+  return n > MAX_N_FRACTION*len;
+}
+
 void* Sampling_threads(void *arg) {
   /*
   Sampling_threads - create sampling threads
@@ -345,22 +355,13 @@ void* Sampling_threads(void *arg) {
         }
       }
     
-      //For the copied sequencing reads from the original molecues, if reads are all N, we discard both sequencing read pair
-      for(int i=0;i<(int)strlen(seq_r1);i++){
-        if(seq_r1[i]=='N'){
-          skipread = 1;
-        }
-      }
-      if(PE==struct_obj->SeqType){
-        for(int i=0;i<(int)strlen(seq_r2);i++){
-          if(seq_r2[i]=='N'){
-            skipread = 1;
-          }
-        }
-      }
+      // discard the read (both reads of a pair) if more than MAX_N_FRACTION of a read is N, as wgsim -A
+      if(too_many_n(seq_r1) || (PE==struct_obj->SeqType && too_many_n(seq_r2)))
+        skipread = 1;
       
       // reset the sequencing and quality strings
       if(skipread==1){
+        sampled_skipped++;
         memset(qual_r1, 0, sizeof qual_r1); 
         memset(qual_r2, 0, sizeof qual_r2);
         memset(seq_r1, 0, sizeof seq_r1);
@@ -759,7 +760,7 @@ void* Sampling_threads(void *arg) {
     fprintf(stderr,"\t-> Global deamination frequency of C>T and G>A deamination at posiiton 1 is %f and %f\n",Pair1,Pair2);
   }
 
-  fprintf(stderr,"\t-> Extracted fragment but skipped due to 'N' %d \n",sampled_skipped);
+  fprintf(stderr,"\t-> Fragments or reads skipped due to 'N' %d \n",sampled_skipped);
 
   // free all memory for created sequences
   for(int j=0; j<struct_obj->MaximumLength;j++){
