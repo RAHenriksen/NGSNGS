@@ -25,7 +25,7 @@
 #include "NtSubModels.h"
 #include "RandSampling.h"
 #include "fraglen.h"
-#include "ThreadGeneration.h"
+#include "thread_generation.h"
 #include "sample_qscores.h"
 #include "fasta_sampler.h"
 #include "add_indels.h"

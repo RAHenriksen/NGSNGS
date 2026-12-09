@@ -22,7 +22,7 @@
 #include "Briggs.h"
 #include "NtSubModels.h"
 #include "version.h"
-#include "ThreadGeneration.h"
+#include "thread_generation.h"
 #include "NGSNGS_misc.h"
 #include "NGSNGS.h"
 #include "NGSNGS_cli.h"

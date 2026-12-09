@@ -1,5 +1,5 @@
-#ifndef THREADGENERATION_H
-#define THREADGENERATION_H
+#ifndef THREAD_GENERATION_H
+#define THREAD_GENERATION_H
 #include "NGSNGS_cli.h"
 #define LENS 10000
 
