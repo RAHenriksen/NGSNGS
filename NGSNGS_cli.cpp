@@ -195,6 +195,7 @@ arg_struct *getpars(int argc,char ** argv){
       if(model == NULL || params == NULL)
 	die("-m/--model expects <model>,nv,Lambda,Delta_s,Delta_d, e.g. -m Illumina,0.024,0.36,0.68,0.0097; got: %s",tok);
       parse_four_numbers("-m/--model","nv,Lambda,Delta_s,Delta_d after the model name",params,mypars->pmd_param);
+      check_briggs_params(mypars->pmd_param);
       char* model_params = strdup(params);
       // b/briggs and b7/briggs07 are the model names used up to v0.9.2.2
       if(strcasecmp("Illumina",model)==0 || strcasecmp("nonbiotin",model)==0 ||

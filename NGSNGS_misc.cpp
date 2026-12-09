@@ -534,6 +534,21 @@ void parse_four_numbers(const char *opt,const char *what,const char *str,float o
     die("%s expects four numbers <%s>, got: %s",opt,what,str);
 }
 
+void check_briggs_params(const float p[4]){
+  /*
+    check_briggs_params - rejects -m parameters outside their range. nv, Delta_s and Delta_d are
+    probabilities in [0,1]. Lambda is the parameter of the geometric distribution of the overhang
+    lengths, in (0,1]: above 1 the overhang lengths are undefined (log of a negative number), so
+    there were silently no single-stranded overhangs.
+  */
+  const char *names[4] = {"nv","Lambda","Delta_s","Delta_d"};
+  for(int i=0;i<4;i++){
+    int ok = i==1 ? (p[i] > 0 && p[i] <= 1) : (p[i] >= 0 && p[i] <= 1);
+    if(!ok)
+      die("-m/--model %s must be %s, got %g (the order is <model>,nv,Lambda,Delta_s,Delta_d)",names[i],i==1 ? "above 0 and at most 1" : "between 0 and 1",p[i]);
+  }
+}
+
 void file_name(char *out,size_t size,const char *prefix,const char *suffix){
   int n = snprintf(out,size,"%s%s",prefix,suffix);
   if(n < 0 || (size_t)n >= size)

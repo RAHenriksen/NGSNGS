@@ -76,6 +76,7 @@ argStruct *amplicongetpars(int argc,char ** argv){
         die("Unknown model for -m/--model: %s (use Illumina/nonbiotin or Roche454/biotin)",BriggsModel);
       float checked[4];
       parse_four_numbers("-m/--model","nv,Lambda,Delta_s,Delta_d after the model name",Params,checked);
+      check_briggs_params(checked);
       free(mypars->BriggsBiotin);
       mypars->BriggsBiotin = strdup(Params);
       free(ModelString);

@@ -62,6 +62,10 @@ expect_fail "unknown -m"                   -i ${IN} -l 100 -m Foo,1 $B
 expect_fail "-m too few numbers"            -i ${IN} -l 100 -m Illumina,0.024,0.36 $B
 expect_fail "-m too many numbers"           -i ${IN} -l 100 -m Illumina,0.024,0.36,0.68,0.0097,5 $B
 expect_fail "-m not a number"               -i ${IN} -l 100 -m Illumina,0.024,abc,0.68,0.0097 $B
+MSG="Lambda must be above 0 and at most 1" expect_fail "-m Lambda above 1" -i ${IN} -l 100 -m Illumina,0.04,2.2475,0.0432,0.0194 $B
+MSG="Lambda must be above 0 and at most 1" expect_fail "-m Lambda of 0" -i ${IN} -l 100 -m Roche454,0.04,0,0.68,0.0097 $B
+MSG="nv must be between 0 and 1" expect_fail "-m negative nv" -i ${IN} -l 100 -m Illumina,-0.1,0.36,0.68,0.0097 $B
+MSG="Delta_s must be between 0 and 1" expect_fail "-m Delta_s above 1" -i ${IN} -l 100 -m Illumina,0.024,0.36,1.5,0.0097 $B
 expect_fail "-indel too few numbers"        -i ${IN} -l 100 -indel 0.05,0.1 $B
 expect_fail "-indel not a number"           -i ${IN} -l 100 -indel 0.05,0.1,0.1,0.2x $B
 expect_fail "-m Roche454 and -mf"           -i ${IN} -l 100 -m Roche454,0.024,0.36,0.68,0.0097 -mf ../../data/damage/misincorporation.txt.gz $B
@@ -122,6 +126,7 @@ AIN=../../data/amplicon/amplicon_in.fq.gz
 PRG=${AMP} expect_fail "amplicon -m without numbers"     -a ${AIN} -f fq -m Illumina
 PRG=${AMP} expect_fail "amplicon unknown -m"             -a ${AIN} -f fq -m Foo,0.024,0.36,0.68,0.0097
 PRG=${AMP} expect_fail "amplicon -m too few numbers"     -a ${AIN} -f fq -m Illumina,0.024,0.36
+PRG=${AMP} MSG="Lambda must be above 0 and at most 1" expect_fail "amplicon -m Lambda above 1" -a ${AIN} -f fq -m Illumina,0.04,2.2475,0.0432,0.0194
 PRG=${AMP} expect_fail "amplicon -indel too few numbers" -a ${AIN} -f fq -indel 0.05,0.1
 
 rm -f ${OUT}.* ${OUT}_*
