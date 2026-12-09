@@ -350,7 +350,6 @@ int main(int argc,char **argv){
       DoIndel = 1;
 
     int doMisMatchErr = 0;
-    int MisMatchLength = 0;
     
     if (mypars->SubProfile != NULL)
       doMisMatchErr = 1;
@@ -388,7 +387,7 @@ int main(int argc,char **argv){
       mypars->LengthFile,mypars->Length,SizeDistType,SizeDistval1,SizeDistval2,mypars->LowerLimit,
       AddAdapt,mypars->Adapter1,mypars->Adapter2,Polynt,
       mypars->DoSeqErr,QualStringFlag,qualstringoffset,mypars->QualProfile1,mypars->QualProfile2,mypars->FixedQual,readcycle,mypars->CycleLength,
-      doMisMatchErr,mypars->SubProfile,MisMatchLength,mypars->MisMatchMatrix_bdam,mypars->M3outname,
+      doMisMatchErr,mypars->SubProfile,mypars->MisMatchMatrix_bdam,mypars->M3outname,
       PMDParam,DoNonBiotin,DoBiotin,mypars->Duplicates,
       mypars->mutationrate,mypars->referencevariations,mypars->generations,mypars->VariantDumpFile,
       mypars->vcffile,mypars->HeaderIndiv,mypars->NameIndiv,mypars->VCFDumpFile,
@@ -401,7 +400,7 @@ int main(int argc,char **argv){
     fragment length specific - @param const char* Sizefile,int FixedSize,int SizeDistType, double val1, double val2,int Lowerlimit,
     Additional nucleotide post simulation specific - @param int AddAdapt,const char* Adapter_1,const char* Adapter_2,const char* Polynt,
     Sequencing error (fastq,sam,bam,cram) specific - @param int DoSeqErr,const char* QualStringFlag,int qualstringoffset,const char* QualProfile1,const char* QualProfile2,int FixedQual,int readcycle,int readcycle_fix,
-    Nucleotide misincorporation specific - @param int doMisMatchErr,const char* SubProfile,int MisLength,const char* MisMatchMatrix,const char* M3outname,
+    Nucleotide misincorporation specific - @param int doMisMatchErr,const char* SubProfile,const char* MisMatchMatrix,const char* M3outname,
     PMD specific - @param float BriggsParam[4],int DoNonBiotin,int DoBiotin,int Duplicates,
     Reference specific stochastic variation - @param double mutationrate, size_t referencevariations, int generations,
     Allele specific variations - @param const char *VariantFile,int HeaderIndivIdx,const char* NameIndiv,const char* VCFfileDump,
