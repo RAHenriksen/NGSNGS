@@ -346,9 +346,8 @@ int main(int argc,char **argv){
       die("Conflicting deamination parameters, provide only one of Briggs parameters (-m), a mismatch file (-mf) or a mismatch matrix (-m3).");
 
 
-    if(do_roche454==1){
-      fprintf(stderr,"\t-> Number of PCR duplicates for non-biotin simulated deamination model is %d\n",mypars->duplicates);
-    }
+    if(do_illumina)
+      fprintf(stderr,"\t-> Number of PCR duplicates for the Illumina deamination model (-m Illumina) is %d\n",mypars->duplicates);
 
     // the values derived above, used by simulate_reads
     mypars->read_cycle = readcycle;
