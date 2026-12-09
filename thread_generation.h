@@ -4,7 +4,7 @@
 #define LENS 10000
 
 // simulates the reads of the options in mypars, after main has set the derived values
-// (ReadCycle, LengthType, ...) at the end of argStruct
-void simulate_reads(argStruct *mypars);
+// (read_cycle, length_type, ...) at the end of arg_struct
+void simulate_reads(arg_struct *mypars);
 
 #endif

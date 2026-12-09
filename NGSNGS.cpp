@@ -77,7 +77,7 @@ static int quality_profile_cycles(const char *file,const char *opt){
 int main(int argc,char **argv){
   // NEXT GENERATION SIMULATOR FOR NEXT GENERATION SEQUENCING DATA - Rasmus Amund Henriksen, Lei Zhao, Thorfinn Sand Korneliussen 
   
-  argStruct *mypars = NULL;
+  arg_struct *mypars = NULL;
   if(argc==1||(argc==2&&(strcasecmp(argv[1],"--help")==0||strcasecmp(argv[1],"-h")==0))){
     help_page(stderr);
     return argc==1 ? 1 : 0; // no arguments is an error, asking for help is not
@@ -93,12 +93,12 @@ int main(int argc,char **argv){
       return 1;
     
     fprintf(stderr,"\n\t-> ngsngs version %s: %s (htslib: %s) build(%s %s)\n",NGSNGS_RELEASE,NGSNGS_VERSION,hts_version(),__DATE__,__TIME__); 
-    fprintf(stderr,"\t-> My commmand: %s\n",mypars->CommandRun);
+    fprintf(stderr,"\t-> My commmand: %s\n",mypars->command);
 
     clock_t t = clock();
     time_t t2 = time(NULL);
 
-    outputformat_e OutputFormat = mypars->OutFormat;
+    outputformat_e out_format = mypars->out_format;
     double readcov = mypars->coverage;
 
     // OS specific random number generator
@@ -113,141 +113,141 @@ int main(int argc,char **argv){
       #endif
     }
     
-    if (mypars->Reference == NULL){die("Input reference file not recognized, provide -i | --input");}
-    if (mypars->OutName == NULL){die("Output filename not provided, provide -o.");}
+    if (mypars->reference == NULL){die("Input reference file not recognized, provide -i | --input");}
+    if (mypars->out_name == NULL){die("Output filename not provided, provide -o.");}
     
     int readcycle = 0;
-    const char* SizeDist = mypars->LengthDist;
+    const char* size_dist = mypars->length_dist;
     double mean_length = 0;
-    int SizeDistType=-1;double SizeDistval1 = 0; double SizeDistval2  = 0;
+    int length_type=-1;double dist_par1 = 0; double dist_par2  = 0;
     
     // quality profile and cycle length relevant for specific formats (fastq and sequence alignment map format)
-    if(OutputFormat==fqT|| OutputFormat== fqgzT ||OutputFormat==samT ||OutputFormat==bamT|| OutputFormat== cramT){
-      if (mypars->CycleLength != 0){
-        readcycle = mypars->CycleLength;
-        if (mypars->QualProfile1 == NULL && mypars->FixedQual == 0){
+    if(out_format==fqT|| out_format== fqgzT ||out_format==samT ||out_format==bamT|| out_format== cramT){
+      if (mypars->cycle_length != 0){
+        readcycle = mypars->cycle_length;
+        if (mypars->qual_profile1 == NULL && mypars->fixed_qual == 0){
           die("Could not parse the Nucleotide Quality profile(s), for format <fq, fq.gz, sam, bam, cram> provide -q1 for SE and -q1, -q2 for PE.");
         }
 
         // the quality profile has a distribution for each cycle, so the reads cannot be longer
-        if(mypars->QualProfile1 != NULL){
-          int cycles = quality_profile_cycles(mypars->QualProfile1,"-q1");
-          if(mypars->CycleLength > cycles)
-            die("The read cycle length (-cl %d) is longer than the %d cycles of the quality profile (-q1)",mypars->CycleLength,cycles);
+        if(mypars->qual_profile1 != NULL){
+          int cycles = quality_profile_cycles(mypars->qual_profile1,"-q1");
+          if(mypars->cycle_length > cycles)
+            die("The read cycle length (-cl %d) is longer than the %d cycles of the quality profile (-q1)",mypars->cycle_length,cycles);
         }
-        if(mypars->QualProfile2 != NULL && mypars->FixedQual == 0){
-          int cycles = quality_profile_cycles(mypars->QualProfile2,"-q2");
-          if(mypars->CycleLength > cycles)
-            die("The read cycle length (-cl %d) is longer than the %d cycles of the quality profile (-q2)",mypars->CycleLength,cycles);
+        if(mypars->qual_profile2 != NULL && mypars->fixed_qual == 0){
+          int cycles = quality_profile_cycles(mypars->qual_profile2,"-q2");
+          if(mypars->cycle_length > cycles)
+            die("The read cycle length (-cl %d) is longer than the %d cycles of the quality profile (-q2)",mypars->cycle_length,cycles);
         }
       }
       else{
-        if (mypars->QualProfile1 == NULL && mypars->FixedQual == 0){
+        if (mypars->qual_profile1 == NULL && mypars->fixed_qual == 0){
           die("Could not parse the Nucleotide Quality profile(s), for format <fq, fq.gz, sam, bam, cram> provide -q1 for SE and -q1, -q2 for PE.");
         }
-        else if (mypars->QualProfile1 != NULL){
-          readcycle = quality_profile_cycles(mypars->QualProfile1,"-q1");
+        else if (mypars->qual_profile1 != NULL){
+          readcycle = quality_profile_cycles(mypars->qual_profile1,"-q1");
         }
       }
     }
 
     // Fragment length (-l, -lf, -ld)
-    if (mypars->Length != 0){
-      if (mypars->Length < 0){die("Unable to simulate reads of the desired fixed length (-l), use integers above 0.");}
+    if (mypars->frag_length != 0){
+      if (mypars->frag_length < 0){die("Unable to simulate reads of the desired fixed length (-l), use integers above 0.");}
       else{
-        mean_length = mypars->Length;
+        mean_length = mypars->frag_length;
         //fprintf(stderr,"Mean_length mypars-length %f\n",mean_length);
-        SizeDistType=0;
+        length_type=0;
         fprintf(stderr,"\t-> Mean fragment length equals the fixed length (-l) of %f nt\n",mean_length);
       } 
     }
-    else if (mypars->LengthFile != NULL){
+    else if (mypars->length_file != NULL){
       // read the (optionally gzipped) length file; entry 0 is (0,0)
       int n_len = 0;
-      int *Len = new int[LENS];
-      double *Freq = new double[LENS];
-      fraglen_read_file(n_len,Len,Freq,mypars->LengthFile);
+      int *lens = new int[LENS];
+      double *freqs = new double[LENS];
+      fraglen_read_file(n_len,lens,freqs,mypars->length_file);
       if(n_len < 2)
-        die("The fragment length file (-lf) '%s' has no entries",mypars->LengthFile);
+        die("The fragment length file (-lf) '%s' has no entries",mypars->length_file);
       // the frequencies used to be read as float; keep that so the mean (and -c read counts) is unchanged
-      auto F = [&](int i){ return (double)(float)Freq[i]; };
+      auto cum_freq = [&](int i){ return (double)(float)freqs[i]; };
 
-      if (OutputFormat==faT|| OutputFormat== fagzT) {
+      if (out_format==faT|| out_format== fagzT) {
         // Calculate mean length for all lines, i.e. the fragment length determines the number of reads, given a specific coverage
         for(int i=1;i<n_len;i++)
-          mean_length += Len[i] * (F(i)-F(i-1));
+          mean_length += lens[i] * (cum_freq(i)-cum_freq(i-1));
       }
       else{
         // Calculate mean length up to a certain readcycle limit, i.e. the read length determines the number of reads, given a specific coverage
-        if(mypars->FixedQual > 0 && mypars->CycleLength == 0)
-          readcycle = Len[n_len-1];
+        if(mypars->fixed_qual > 0 && mypars->cycle_length == 0)
+          readcycle = lens[n_len-1];
 
         int prev = 1;
-        mean_length += Len[prev] * F(prev);
+        mean_length += lens[prev] * cum_freq(prev);
         for(int cur=2;cur<n_len;cur++){
-          if (Len[prev] < readcycle && Len[cur] > readcycle) {
+          if (lens[prev] < readcycle && lens[cur] > readcycle) {
             // If the next line exceeds the limit, only consider the fraction of the current line up to the limit
-            double fraction = (F(prev) + (F(cur)-F(prev)) *
-                              ((double)(readcycle-Len[prev])/(Len[cur]-Len[prev])));
+            double fraction = (cum_freq(prev) + (cum_freq(cur)-cum_freq(prev)) *
+                              ((double)(readcycle-lens[prev])/(lens[cur]-lens[prev])));
             mean_length += readcycle * fraction;
             break;
           }
-          else if (Len[cur] <= readcycle){
+          else if (lens[cur] <= readcycle){
             // If the current line does not exceed the limit, add its full length to the mean
-            mean_length += Len[cur] * (F(cur)-F(prev));
+            mean_length += lens[cur] * (cum_freq(cur)-cum_freq(prev));
             prev = cur;
           }
         }
       }
-      delete[] Len;
-      delete[] Freq;
+      delete[] lens;
+      delete[] freqs;
       fprintf(stderr,"\t-> Mean fragment length of the provided length file (-lf) is %f nt\n",mean_length);
-      SizeDistType=1;
+      length_type=1;
     }
-    else if (SizeDist != NULL){
+    else if (size_dist != NULL){
       // -ld <Name,par1[,par2]>
-      char* DistParam = strdup(SizeDist);
-      char* Dist = strtok(DistParam,",");
+      char* dist_param = strdup(size_dist);
+      char* dist = strtok(dist_param,",");
       char* tok1 = strtok(NULL,",");
       char* tok2 = strtok(NULL,",");
       char* tok3 = strtok(NULL,",");
       int npar = (tok1 != NULL) + (tok2 != NULL);
-      SizeDistval1 = tok1 ? atof(tok1) : 0;
-      SizeDistval2 = tok2 ? atof(tok2) : 0;
+      dist_par1 = tok1 ? atof(tok1) : 0;
+      dist_par2 = tok2 ? atof(tok2) : 0;
 
       int needpar = 0;
       int valid = 0;
-      if (Dist == NULL){}
-      else if (strcasecmp(Dist,"Uni")==0){SizeDistType=2;needpar=2;valid=SizeDistval1>=0 && SizeDistval1<=SizeDistval2;mean_length=(double)(0.5*(SizeDistval1+SizeDistval2));}
-      else if (strcasecmp(Dist,"Norm")==0){SizeDistType=3;needpar=2;valid=SizeDistval2>0;mean_length= (double)SizeDistval1;}
-      else if (strcasecmp(Dist,"LogNorm")==0){SizeDistType=4;needpar=2;valid=SizeDistval2>0;mean_length= (double)exp((SizeDistval1+((SizeDistval2*SizeDistval2)/2)));}
-      else if (strcasecmp(Dist,"Pois")==0){SizeDistType=5;needpar=1;valid=SizeDistval1>0;mean_length= (double)SizeDistval1;}
-      else if (strcasecmp(Dist,"Exp")==0){SizeDistType=6;needpar=1;valid=SizeDistval1>0;mean_length= (double)(1/SizeDistval1);}
-      else if (strcasecmp(Dist,"Gam")==0){SizeDistType=7;needpar=2;valid=SizeDistval1>0 && SizeDistval2>0;mean_length= (double)(SizeDistval1*SizeDistval2);}
+      if (dist == NULL){}
+      else if (strcasecmp(dist,"Uni")==0){length_type=2;needpar=2;valid=dist_par1>=0 && dist_par1<=dist_par2;mean_length=(double)(0.5*(dist_par1+dist_par2));}
+      else if (strcasecmp(dist,"Norm")==0){length_type=3;needpar=2;valid=dist_par2>0;mean_length= (double)dist_par1;}
+      else if (strcasecmp(dist,"LogNorm")==0){length_type=4;needpar=2;valid=dist_par2>0;mean_length= (double)exp((dist_par1+((dist_par2*dist_par2)/2)));}
+      else if (strcasecmp(dist,"Pois")==0){length_type=5;needpar=1;valid=dist_par1>0;mean_length= (double)dist_par1;}
+      else if (strcasecmp(dist,"Exp")==0){length_type=6;needpar=1;valid=dist_par1>0;mean_length= (double)(1/dist_par1);}
+      else if (strcasecmp(dist,"Gam")==0){length_type=7;needpar=2;valid=dist_par1>0 && dist_par2>0;mean_length= (double)(dist_par1*dist_par2);}
 
       if (needpar == 0){
-        die("Unknown length distribution (-ld) '%s', use Uni, Norm, LogNorm, Pois, Exp or Gam.",SizeDist);
+        die("Unknown length distribution (-ld) '%s', use Uni, Norm, LogNorm, Pois, Exp or Gam.",size_dist);
       }
       if (npar != needpar || tok3 != NULL){
-        die("The length distribution (-ld) '%s' takes %d parameter%s.",SizeDist,needpar,needpar==1?"":"s");
+        die("The length distribution (-ld) '%s' takes %d parameter%s.",size_dist,needpar,needpar==1?"":"s");
       }
       if (!valid){
-        die("Invalid parameters for the length distribution (-ld) '%s'.",SizeDist);
+        die("Invalid parameters for the length distribution (-ld) '%s'.",size_dist);
       }
-      free(DistParam);
+      free(dist_param);
       fprintf(stderr,"\t-> Mean fragment length calculated from the provided length distribution (-ld) and parameters is %f nt\n",mean_length);
     }
 
-    if (mypars->CycleLength == 0 && mypars->QualProfile1 == NULL){
+    if (mypars->cycle_length == 0 && mypars->qual_profile1 == NULL){
       readcycle = (int) mean_length;
       fprintf(stderr,"\t-> The read cycle length is equal to the mean length from the length distribution (-ld) or fixed length (-l): %d\n",readcycle);
     }
     else{
-      fprintf(stderr,"\t-> The read cycle length is either provided (-cl): %d or inferred from the quality profile dimension (-q1): %d\n",mypars->CycleLength,readcycle);
+      fprintf(stderr,"\t-> The read cycle length is either provided (-cl): %d or inferred from the quality profile dimension (-q1): %d\n",mypars->cycle_length,readcycle);
     }
 
     // read in reference genome to calculate the number of reads or coverage depending on genome length
-    faidx_t *seq_ref = load_fasta_index(mypars->Reference);
+    faidx_t *seq_ref = load_fasta_index(mypars->reference);
     
     int chr_total = faidx_nseq(seq_ref);
 
@@ -269,7 +269,7 @@ int main(int argc,char **argv){
         int chr_len = faidx_seq_len(seq_ref,chr_name);
         genome_size += chr_len;
       }
-      if(OutputFormat==fqT|| OutputFormat== fqgzT ||OutputFormat==samT ||OutputFormat==bamT|| OutputFormat== cramT){
+      if(out_format==fqT|| out_format== fqgzT ||out_format==samT ||out_format==bamT|| out_format== cramT){
         if (mean_length >= readcycle){mean_length = (double)readcycle;}
       }
       if (mypars->seq_type == PE){
@@ -281,83 +281,83 @@ int main(int argc,char **argv){
     }
 
 
-    fprintf(stderr,"\t-> Number of contigs/scaffolds/chromosomes in input file (-i): \'%s\': %d\n",mypars->Reference,chr_total);
-    if(mypars->Glob_seed_binary == 1){
-      fprintf(stderr,"\t-> Seed is provided (-s): %d\n",mypars->Glob_seed/1000);
+    fprintf(stderr,"\t-> Number of contigs/scaffolds/chromosomes in input file (-i): \'%s\': %d\n",mypars->reference,chr_total);
+    if(mypars->seed_given == 1){
+      fprintf(stderr,"\t-> Seed is provided (-s): %d\n",mypars->seed/1000);
     }
     else{
-      fprintf(stderr,"\t-> Seed is set at current calendar time: %d\n",mypars->Glob_seed);
+      fprintf(stderr,"\t-> Seed is set at current calendar time: %d\n",mypars->seed);
     }
-    fprintf(stderr,"\t-> Number of sampling threads used (-t): %d and number of compression threads (-t2): %d\n",mypars->SamplThreads,mypars->CompressThreads);
+    fprintf(stderr,"\t-> Number of sampling threads used (-t): %d and number of compression threads (-t2): %d\n",mypars->threads,mypars->compress_threads);
 
     if (readcov > 0.0){fprintf(stderr,"\t-> Number of reads to be simulated %zu, based on the desired coverage (-c): %f\n",mypars->nreads,mypars->coverage);}
     else{fprintf(stderr,"\t-> Number of reads to be simulated (-r): %zu\n",mypars->nreads);}
 
     // additional nucleotides for sequencing reads; the poly-X tail (-p) is added after the adapter
-    int AddAdapt = mypars->Adapter1 != NULL;
-    if (!AddAdapt && mypars->Poly != NULL)
+    int add_adapter = mypars->adapter1 != NULL;
+    if (!add_adapter && mypars->poly != NULL)
       die("Poly tail error: Missing adapter sequence, provide adapter sequence (-a1,-a2) as well");
     
     // quality scores from a profile (-q1/-q2) or a fixed score (-qs)
-    int has_quality = mypars->QualProfile1 != NULL || mypars->FixedQual != 0;
+    int has_quality = mypars->qual_profile1 != NULL || mypars->fixed_qual != 0;
     
     if (has_quality){
-      if(OutputFormat==fqT|| OutputFormat== fqgzT ||OutputFormat==samT ||OutputFormat==bamT|| OutputFormat== cramT){
-        if (mypars->seq_type == PE && mypars->QualProfile2 == NULL && mypars->FixedQual == 0){
+      if(out_format==fqT|| out_format== fqgzT ||out_format==samT ||out_format==bamT|| out_format== cramT){
+        if (mypars->seq_type == PE && mypars->qual_profile2 == NULL && mypars->fixed_qual == 0){
           //fprintf(stderr,"OUTPUTFORMAT 1");
           die("Could not parse the Nucleotide Quality profile(s), for format <fq, fq.gz, sam, bam, cram> provide -q1 for SE and -q1, -q2 for PE.");
         }
       }
     }
     else{
-      if(OutputFormat== fqT ||OutputFormat==fqgzT){
+      if(out_format== fqT ||out_format==fqgzT){
         //fprintf(stderr,"OUTPUTFORMAT 2");
         die("Could not parse the Nucleotide Quality profile(s), for format <fq, fq.gz, sam, bam, cram> provide -q1 for SE and -q1, -q2 for PE.");
       }
     }
 
-    if((OutputFormat==faT || OutputFormat==fagzT) && (mypars->QualProfile1 != NULL || mypars->QualProfile2 != NULL || mypars->FixedQual != 0))
+    if((out_format==faT || out_format==fagzT) && (mypars->qual_profile1 != NULL || mypars->qual_profile2 != NULL || mypars->fixed_qual != 0))
       warn("The quality options (-q1, -q2, -qs) are not used for the output format <fa, fa.gz>; no sequencing errors are added.");
 
     int qualstringoffset = 0;
-    if(fqT==OutputFormat|| fqgzT==OutputFormat)
+    if(fqT==out_format|| fqgzT==out_format)
       qualstringoffset = 33;
     
     // PMD
-    int DoNonBiotin = 0;
-    int DoBiotin = 0;
-    if (mypars->PMD_NonBiotin != NULL)
-      DoNonBiotin = 1;
-    else if (mypars->PMD_Biotin != NULL)
-      DoBiotin = 1;
+    int do_illumina = 0;
+    int do_roche454 = 0;
+    if (mypars->pmd_illumina != NULL)
+      do_illumina = 1;
+    else if (mypars->pmd_roche454 != NULL)
+      do_roche454 = 1;
     
     // Stochastic indels
-    int DoIndel = 0;
-    if (mypars->Indel != NULL)
-      DoIndel = 1;
+    int do_indel = 0;
+    if (mypars->indel != NULL)
+      do_indel = 1;
 
-    int doMisMatchErr = 0;
+    int do_mismatch = 0;
     
-    if (mypars->SubProfile != NULL)
-      doMisMatchErr = 1;
+    if (mypars->sub_profile != NULL)
+      do_mismatch = 1;
     
-    if (mypars->MisMatchMatrix_bdam != NULL)
-      doMisMatchErr = 2;
+    if (mypars->mismatch_matrix != NULL)
+      do_mismatch = 2;
     
     // -m (either model), -mf and -m3 each add deamination; only one of them
-    int deamination_sources = (DoNonBiotin || DoBiotin) + (mypars->SubProfile != NULL) + (mypars->MisMatchMatrix_bdam != NULL);
+    int deamination_sources = (do_illumina || do_roche454) + (mypars->sub_profile != NULL) + (mypars->mismatch_matrix != NULL);
     if(deamination_sources > 1)
       die("Conflicting deamination parameters, provide only one of Briggs parameters (-m), a mismatch file (-mf) or a mismatch matrix (-m3).");
 
 
-    if(DoBiotin==1){
-      fprintf(stderr,"\t-> Number of PCR duplicates for non-biotin simulated deamination model is %d\n",mypars->Duplicates);
+    if(do_roche454==1){
+      fprintf(stderr,"\t-> Number of PCR duplicates for non-biotin simulated deamination model is %d\n",mypars->duplicates);
     }
     
     /*
     int qsreadcyclelen = 0;
-    if(OutputFormat==fqT|| OutputFormat== fqgzT ||OutputFormat==samT ||OutputFormat==bamT|| OutputFormat== cramT){      
-      if (mypars->CycleLength > 0){
+    if(out_format==fqT|| out_format== fqgzT ||out_format==samT ||out_format==bamT|| out_format== cramT){      
+      if (mypars->cycle_length > 0){
         qsreadcyclelen=1;
       }
 
@@ -367,16 +367,16 @@ int main(int argc,char **argv){
     }*/
 
     // the values derived above, used by simulate_reads
-    mypars->ReadCycle = readcycle;
-    mypars->LengthType = SizeDistType;
-    mypars->LengthPar1 = SizeDistval1;
-    mypars->LengthPar2 = SizeDistval2;
-    mypars->AddAdapt = AddAdapt;
-    mypars->QualOffset = qualstringoffset;
-    mypars->DoNonBiotin = DoNonBiotin;
-    mypars->DoBiotin = DoBiotin;
-    mypars->DoIndel = DoIndel;
-    mypars->DoMisMatch = doMisMatchErr;
+    mypars->read_cycle = readcycle;
+    mypars->length_type = length_type;
+    mypars->length_par1 = dist_par1;
+    mypars->length_par2 = dist_par2;
+    mypars->add_adapter = add_adapter;
+    mypars->qual_offset = qualstringoffset;
+    mypars->do_illumina = do_illumina;
+    mypars->do_roche454 = do_roche454;
+    mypars->do_indel = do_indel;
+    mypars->do_mismatch = do_mismatch;
 
     simulate_reads(mypars);
 
@@ -385,6 +385,6 @@ int main(int argc,char **argv){
     fprintf(stderr, "\t[ALL done] walltime used =  %.2f sec\n", (float)(time(NULL) - t2));
   }
 
-  argStruct_destroy(mypars);
+  arg_struct_destroy(mypars);
 }
 

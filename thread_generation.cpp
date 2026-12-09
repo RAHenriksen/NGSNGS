@@ -51,27 +51,27 @@ struct quality_profiles{
   or everything but the regions of -bed-complement. bedfilesample is set if the sequences are
   regions, so the read names get the coordinates of the region.
 */
-static fasta_sampler *load_reference(const char *refSseq,const char *Specific_Chr,const char *BedFile,int MaskBed,int *bedfilesample){
+static fasta_sampler *load_reference(const char *ref_file,const char *chromosomes,const char *bed_file,int mask_bed,int *bedfilesample){
   time_t t_ref = time(NULL);
   fasta_sampler *reffasta;
-  if(Specific_Chr != NULL && BedFile != NULL)
+  if(chromosomes != NULL && bed_file != NULL)
     die("-chr cannot be combined with -bed or -bed-complement"); // also rejected by getpars
 
-  if(BedFile == NULL && Specific_Chr == NULL){
-    reffasta = fasta_sampler_alloc_full(refSseq);
+  if(bed_file == NULL && chromosomes == NULL){
+    reffasta = fasta_sampler_alloc_full(ref_file);
     fprintf(stderr,"\t-> Allocated memory for full genome with %d chromosomes/contigs/scaffolds from input reference genome (-i) with the full length %zu nt\n",reffasta->nref,reffasta->seq_l_total);
   }
-  else if(BedFile == NULL){
-    reffasta = fasta_sampler_alloc_subset(refSseq,Specific_Chr);
+  else if(bed_file == NULL){
+    reffasta = fasta_sampler_alloc_subset(ref_file,chromosomes);
     fprintf(stderr,"\t-> Allocated memory for subset (-chr) of the input reference genome (-i) with %d chromosomes/contigs/scaffolds with the full length %zu nt\n",reffasta->nref,reffasta->seq_l_total);
   }
-  else if(MaskBed == 0){
-    reffasta = fasta_sampler_alloc_bedentry(refSseq,BedFile);
+  else if(mask_bed == 0){
+    reffasta = fasta_sampler_alloc_bedentry(ref_file,bed_file);
     *bedfilesample = 1;
     fprintf(stderr,"\t-> Allocated memory for regions of interest (-bed) from the input reference genome (-i) with %d chromosomes/contigs/scaffolds with the full length %zu nt\n",reffasta->nref,reffasta->seq_l_total);
   }
   else{
-    reffasta = fasta_sampler_alloc_maskbedentry(refSseq,BedFile);
+    reffasta = fasta_sampler_alloc_maskbedentry(ref_file,bed_file);
     *bedfilesample = 1;
     fprintf(stderr,"\t-> Allocated memory masking regions (-bed-complement) within the genome from the input reference genome (-i) with a total of %d chromosomes/contigs/scaffolds with the full length %zu nt\n",reffasta->nref,reffasta->seq_l_total);
   }
@@ -83,13 +83,13 @@ static fasta_sampler *load_reference(const char *refSseq,const char *Specific_Ch
   The alleles of an individual in a vcf/bcf file (-vcf). -DumpVCF writes the whole chromosomes
   of each allele; with -flanking N only the regions N nt around the variants are kept.
 */
-static void add_variants_from_vcf(fasta_sampler *reffasta,const char *VariantFile,int HeaderIndivIdx,const char *NameIndiv,
-                                  const char *VCFfileDump,long flankingregion,int *bedfilesample){
+static void add_variants_from_vcf(fasta_sampler *reffasta,const char *vcf_file,int indiv_idx,const char *indiv_name,
+                                  const char *vcf_dump,long flankingregion,int *bedfilesample){
   time_t t_vcf = time(NULL);
-  add_vcf_variants(reffasta,VariantFile,HeaderIndivIdx,NameIndiv,flankingregion);
-  if(VCFfileDump!=NULL){
+  add_vcf_variants(reffasta,vcf_file,indiv_idx,indiv_name,flankingregion);
+  if(vcf_dump!=NULL){
     char dumpfile[FILE_NAME_MAX];
-    file_name(dumpfile,sizeof(dumpfile),VCFfileDump,".fa");
+    file_name(dumpfile,sizeof(dumpfile),vcf_dump,".fa");
     dump_internal(reffasta,dumpfile);
   }
   if(flankingregion >= 0){
@@ -106,7 +106,7 @@ static void add_variants_from_vcf(fasta_sampler *reffasta,const char *VariantFil
   number (-v). Positions that are N are skipped. -DumpVar writes them to <prefix>.txt.
 */
 static void add_stochastic_variants(fasta_sampler *reffasta,double mutationrate,size_t referencevariations,int generations,
-                                    int seed,int RandMacro,const char *VariationfileDump){
+                                    int seed,int rng_type,const char *variant_dump){
   time_t t_mutation = time(NULL);
   const char *bases = "ACGTN";
 
@@ -125,16 +125,16 @@ static void add_stochastic_variants(fasta_sampler *reffasta,double mutationrate,
 
   kstring_t dump = {0,0,NULL};
   BGZF *dump_fp = NULL;
-  if(VariationfileDump!=NULL){
+  if(variant_dump!=NULL){
     char vardumpfile[FILE_NAME_MAX];
-    file_name(vardumpfile,sizeof(vardumpfile),VariationfileDump,".txt");
+    file_name(vardumpfile,sizeof(vardumpfile),variant_dump,".txt");
     dump_fp = bgzf_open(vardumpfile,"wu");
     if (!dump_fp)
       die("Could not open output file '%s' for writing",vardumpfile);
     bgzf_mt(dump_fp,2,256);
   }
 
-  mrand_t *mutation_rand = mrand_alloc(RandMacro,seed);
+  mrand_t *mutation_rand = mrand_alloc(rng_type,seed);
   for (size_t i = 0; i < num_variations;){
     int chr_idx = 0;
     if(reffasta->nref>1){
@@ -172,9 +172,9 @@ static void add_stochastic_variants(fasta_sampler *reffasta,double mutationrate,
 }
 
 // file name extension and htslib open mode of an output format; aligned is set for sam/bam/cram
-static void output_format(outputformat_e OutputFormat,const char **ext,const char **mode,int *aligned){
+static void output_format(outputformat_e out_format,const char **ext,const char **mode,int *aligned){
   *aligned = 0;
-  switch(OutputFormat){
+  switch(out_format){
     case faT:   *ext = ".fa";    *mode = "wu"; break;
     case fagzT: *ext = ".fa.gz"; *mode = "wb"; break;
     case fqT:   *ext = ".fq";    *mode = "wu"; break;
@@ -195,7 +195,7 @@ static BGZF *open_bgzf(const char *filename,const char *mode,int threads){
   return fp;
 }
 
-static void write_sam_header(const char *outfile_nam,samFile *outfile,sam_hdr_t *header,fasta_sampler *fs,char CommandArray[LENS],const char* version){
+static void write_sam_header(const char *outfile_nam,samFile *outfile,sam_hdr_t *header,fasta_sampler *fs,char command[LENS],const char* version){
   // Creates a header for the bamfile. The header is initialized before the function is called //
   
   char genome_len_buf[1024];
@@ -208,7 +208,7 @@ static void write_sam_header(const char *outfile_nam,samFile *outfile,sam_hdr_t 
       die("Could not add %s to the header of %s",fs->seqs_names[i],outfile_nam);
   }
   // Adding PG tag specifying the command used for simulations
-  if (sam_hdr_add_pg(header,"NGSNGS","VN",version,"CL",CommandArray,NULL) < 0)
+  if (sam_hdr_add_pg(header,"NGSNGS","VN",version,"CL",command,NULL) < 0)
     die("Could not add the @PG line to the header of %s",outfile_nam);
   // saving the header to the file
   if (sam_hdr_write(outfile, header) < 0)
@@ -217,27 +217,27 @@ static void write_sam_header(const char *outfile_nam,samFile *outfile,sam_hdr_t 
 
 /*
   Open the output files: <prefix>.<ext> for single-end and sam/bam/cram, <prefix>_R1.<ext> and
-  <prefix>_R2.<ext> for paired-end fasta/fastq, and <IndelDumpFile>.txt for -DumpIndel.
+  <prefix>_R2.<ext> for paired-end fasta/fastq, and <indel_dump>.txt for -DumpIndel.
 */
-static void open_outputs(output_files *out,const char *OutputName,outputformat_e OutputFormat,seqtype_e SeqType,int threadwriteno,
-                         const char *refSseq,fasta_sampler *reffasta,char CommandArray[LENS],const char *version){
+static void open_outputs(output_files *out,const char *out_name,outputformat_e out_format,seqtype_e seq_type,int threadwriteno,
+                         const char *ref_file,fasta_sampler *reffasta,char command[LENS],const char *version){
   memset(out,0,sizeof(*out));
   const char *ext, *mode;
   int aligned;
-  output_format(OutputFormat,&ext,&mode,&aligned);
+  output_format(out_format,&ext,&mode,&aligned);
 
   char suffix[32];
-  snprintf(suffix,sizeof(suffix),"%s%s",(SeqType==PE && !aligned) ? "_R1" : "",ext);
+  snprintf(suffix,sizeof(suffix),"%s%s",(seq_type==PE && !aligned) ? "_R1" : "",ext);
   char file1[FILE_NAME_MAX];
-  file_name(file1,sizeof(file1),OutputName,suffix);
+  file_name(file1,sizeof(file1),out_name,suffix);
   fprintf(stderr,"\t-> File output name is %s\n",file1);
 
   if(!aligned){
     out->fp[0] = open_bgzf(file1,mode,threadwriteno);
-    if(PE==SeqType){
+    if(PE==seq_type){
       char file2[FILE_NAME_MAX];
       snprintf(suffix,sizeof(suffix),"_R2%s",ext);
-      file_name(file2,sizeof(file2),OutputName,suffix);
+      file_name(file2,sizeof(file2),out_name,suffix);
       out->fp[1] = open_bgzf(file2,mode,threadwriteno);
     }
     return;
@@ -253,8 +253,8 @@ static void open_outputs(output_files *out,const char *OutputName,outputformat_e
       die("Could not create a thread pool for writing %s",file1);
     hts_set_opt(out->sam, HTS_OPT_THREAD_POOL, &out->pool);
   }
-  hts_set_opt(out->sam, CRAM_OPT_REFERENCE, refSseq);
-  write_sam_header(file1,out->sam,out->header,reffasta,CommandArray,version);
+  hts_set_opt(out->sam, CRAM_OPT_REFERENCE, ref_file);
+  write_sam_header(file1,out->sam,out->header,reffasta,command,version);
 }
 
 static void close_outputs(output_files *out){
@@ -271,15 +271,15 @@ static void close_outputs(output_files *out){
 }
 
 // the quality profiles -q1 (and -q2 for paired-end); not used with a fixed quality score (-qs)
-static void load_quality(quality_profiles *q,const char *QualProfile1,const char *QualProfile2,
-                         int FixedQual,seqtype_e SeqType,int qualstringoffset){
+static void load_quality(quality_profiles *q,const char *qual_profile1,const char *qual_profile2,
+                         int fixed_qual,seqtype_e seq_type,int qualstringoffset){
   q->dist[0] = q->dist[1] = NULL;
   q->cycles[0] = q->cycles[1] = 0;
-  if(QualProfile1 == NULL || FixedQual != 0)
+  if(qual_profile1 == NULL || fixed_qual != 0)
     return;
-  q->dist[0] = ReadQuality(q->nt_qual[0],q->err[0],qualstringoffset,QualProfile1,q->cycles[0]);
-  if(PE==SeqType)
-    q->dist[1] = ReadQuality(q->nt_qual[1],q->err[1],qualstringoffset,QualProfile2,q->cycles[1]);
+  q->dist[0] = ReadQuality(q->nt_qual[0],q->err[0],qualstringoffset,qual_profile1,q->cycles[0]);
+  if(PE==seq_type)
+    q->dist[1] = ReadQuality(q->nt_qual[1],q->err[1],qualstringoffset,qual_profile2,q->cycles[1]);
 }
 
 static void free_quality(quality_profiles *q){
@@ -296,20 +296,20 @@ static void free_quality(quality_profiles *q){
 }
 
 // the misincorporation frequencies of -mf or -m3 (a metaDMG bdamage.gz file); -Dumpm3 writes -m3 converted
-static double *load_mismatch(const char *SubProfile,const char *MisMatchMatrix,const char *M3outname,int *cyclelength){
+static double *load_mismatch(const char *sub_profile,const char *mismatch_matrix,const char *m3_dump,int *cyclelength){
   double *freq = new double[LENS];
-  int numElements = 0;
+  int num_elements = 0;
   *cyclelength = 0;
-  if (SubProfile != NULL)
-    MisMatchFileArray(freq,SubProfile,*cyclelength,numElements);
-  if (MisMatchMatrix != NULL){
-    char dumpM3[FILE_NAME_MAX];
-    const char *dumpM3full = NULL;
-    if(M3outname!=NULL){
-      file_name(dumpM3,sizeof(dumpM3),M3outname,".txt");
-      dumpM3full = dumpM3;
+  if (sub_profile != NULL)
+    MisMatchFileArray(freq,sub_profile,*cyclelength,num_elements);
+  if (mismatch_matrix != NULL){
+    char dump_m3[FILE_NAME_MAX];
+    const char *dump_m3_full = NULL;
+    if(m3_dump!=NULL){
+      file_name(dump_m3,sizeof(dump_m3),m3_dump,".txt");
+      dump_m3_full = dump_m3;
     }
-    MisMatchMetaFileArray(freq,MisMatchMatrix,*cyclelength,numElements,dumpM3full);
+    MisMatchMetaFileArray(freq,mismatch_matrix,*cyclelength,num_elements,dump_m3_full);
   }
   return freq;
 }
@@ -331,14 +331,14 @@ static void run_threads(Parsarg_for_Sampling_thread *args,int nthreads){
   delete[] threads;
 }
 
-void simulate_reads(argStruct *mypars){
+void simulate_reads(arg_struct *mypars){
   // 1) the reference, with the variants of -vcf and the random ones of -mr/-v
   int bedfilesample = 0;
-  fasta_sampler *reffasta = load_reference(mypars->Reference,mypars->Chromosomes,mypars->BedFile,mypars->MaskBed,&bedfilesample);
-  if(mypars->vcffile)
-    add_variants_from_vcf(reffasta,mypars->vcffile,mypars->HeaderIndiv,mypars->NameIndiv,mypars->VCFDumpFile,mypars->flankingregion,&bedfilesample);
-  if(mypars->mutationrate > 0.0 || mypars->referencevariations > 0)
-    add_stochastic_variants(reffasta,mypars->mutationrate,mypars->referencevariations,mypars->generations,mypars->Glob_seed,mypars->rng_type,mypars->VariantDumpFile);
+  fasta_sampler *reffasta = load_reference(mypars->reference,mypars->chromosomes,mypars->bed_file,mypars->mask_bed,&bedfilesample);
+  if(mypars->vcf_file)
+    add_variants_from_vcf(reffasta,mypars->vcf_file,mypars->indiv_idx,mypars->indiv_name,mypars->vcf_dump,mypars->flanking_region,&bedfilesample);
+  if(mypars->mutation_rate > 0.0 || mypars->ref_variations > 0)
+    add_stochastic_variants(reffasta,mypars->mutation_rate,mypars->ref_variations,mypars->generations,mypars->seed,mypars->rng_type,mypars->variant_dump);
   if (reffasta->seqs == NULL){
     fasta_sampler_destroy(reffasta);
     return;
@@ -346,43 +346,43 @@ void simulate_reads(argStruct *mypars){
 
   // 2) the output files and what the sampling threads read
   output_files out;
-  open_outputs(&out,mypars->OutName,mypars->OutFormat,mypars->seq_type,mypars->CompressThreads,mypars->Reference,reffasta,mypars->CommandRun,NGSNGS_VERSION);
+  open_outputs(&out,mypars->out_name,mypars->out_format,mypars->seq_type,mypars->compress_threads,mypars->reference,reffasta,mypars->command,NGSNGS_VERSION);
 
   int no_elem = -1;
-  double *Frag_freq = NULL;
-  int *Frag_len = NULL;
-  if(mypars->LengthType==1){
-    Frag_len = new int[LENS];
-    Frag_freq = new double[LENS];
-    fraglen_read_file(no_elem,Frag_len,Frag_freq,mypars->LengthFile);
+  double *frag_freq = NULL;
+  int *frag_len = NULL;
+  if(mypars->length_type==1){
+    frag_len = new int[LENS];
+    frag_freq = new double[LENS];
+    fraglen_read_file(no_elem,frag_len,frag_freq,mypars->length_file);
   }
 
   quality_profiles qual;
-  load_quality(&qual,mypars->QualProfile1,mypars->QualProfile2,mypars->FixedQual,mypars->seq_type,mypars->QualOffset);
+  load_quality(&qual,mypars->qual_profile1,mypars->qual_profile2,mypars->fixed_qual,mypars->seq_type,mypars->qual_offset);
 
   // a poly-X tail (-p) is one nucleotide; 'F' means none
-  char polynucleotide = (mypars->Poly != NULL && strlen(mypars->Poly) == 1) ? mypars->Poly[0] : 'F';
+  char polynucleotide = (mypars->poly != NULL && strlen(mypars->poly) == 1) ? mypars->poly[0] : 'F';
 
   int mismatchcyclelength;
-  double *MisMatchFreqArray = load_mismatch(mypars->SubProfile,mypars->MisMatchMatrix_bdam,mypars->M3outname,&mismatchcyclelength);
+  double *mismatch_freq = load_mismatch(mypars->sub_profile,mypars->mismatch_matrix,mypars->m3_dump,&mismatchcyclelength);
 
-  if(mypars->IndelDumpFile!=NULL){
-    char IndelFile[FILE_NAME_MAX];
-    file_name(IndelFile,sizeof(IndelFile),mypars->IndelDumpFile,".txt");
-    out.fp[2] = open_bgzf(IndelFile,"wu",mypars->CompressThreads);
+  if(mypars->indel_dump!=NULL){
+    char indel_file[FILE_NAME_MAX];
+    file_name(indel_file,sizeof(indel_file),mypars->indel_dump,".txt");
+    out.fp[2] = open_bgzf(indel_file,"wu",mypars->compress_threads);
   }
 
   // 3) the sampling threads; the reads are split evenly, the last thread takes the rest
-  int nthreads = mypars->SamplThreads;
+  int nthreads = mypars->threads;
   Parsarg_for_Sampling_thread *args = new Parsarg_for_Sampling_thread[nthreads];
-  size_t ThreadReads = (size_t) floor( mypars->nreads / (double) nthreads);
+  size_t thread_reads = (size_t) floor( mypars->nreads / (double) nthreads);
   for (int i = 0; i < nthreads; i++){
     Parsarg_for_Sampling_thread *a = &args[i];
     a->reffasta = reffasta;
-    a->reads = (i < nthreads-1) ? ThreadReads : mypars->nreads - ThreadReads*(nthreads-1);
+    a->reads = (i < nthreads-1) ? thread_reads : mypars->nreads - thread_reads*(nthreads-1);
 
     // output
-    a->OutputFormat = mypars->OutFormat;
+    a->OutputFormat = mypars->out_format;
     a->SeqType = mypars->seq_type;
     a->bgzf_fp = out.fp;
     a->SAMout = out.sam;
@@ -392,57 +392,57 @@ void simulate_reads(argStruct *mypars){
     a->list_of_reads = (bam1_t**) malloc(sizeof(bam1_t*)*SAM_READS_PER_WRITE); // the bam1_t are destroyed by Sampling_threads
     for(int j=0; j<SAM_READS_PER_WRITE;j++)
       a->list_of_reads[j] = bam_init1();
-    a->BufferLength = mypars->KstrBuf;
-    a->Align = mypars->Align;
+    a->BufferLength = mypars->buffer_length;
+    a->Align = mypars->align;
 
     // sampling
     a->threadno = i;
     a->totalThreads = nthreads;
-    a->threadseed = mypars->Glob_seed;
+    a->threadseed = mypars->seed;
     a->rng_type = mypars->rng_type;
-    a->simmode = mypars->simmode;
+    a->simmode = mypars->sim_mode;
     a->bedfilesample = bedfilesample;
 
     // quality scores and sequencing errors
-    a->DoSeqErr = mypars->DoSeqErr;
+    a->DoSeqErr = mypars->do_seq_err;
     a->NtQual_r1 = qual.nt_qual[0];
     a->NtQual_r2 = qual.nt_qual[1];
     a->QualDist_r1 = qual.dist[0];
     a->QualDist_r2 = qual.dist[1];
     a->NtErr_r1 = qual.err[0];
     a->NtErr_r2 = qual.err[1];
-    a->FixedQual_r1r2 = mypars->FixedQual;
-    a->qsreadcycle = mypars->CycleLength;
-    a->maxreadlength = mypars->ReadCycle;
+    a->FixedQual_r1r2 = mypars->fixed_qual;
+    a->qsreadcycle = mypars->cycle_length;
+    a->maxreadlength = mypars->read_cycle;
 
     // stochastic indels
-    a->IndelFuncParam = mypars->IndelParam;
-    a->DoIndel = mypars->DoIndel;
-    a->IndelDumpFile = mypars->IndelDumpFile;
+    a->IndelFuncParam = mypars->indel_param;
+    a->DoIndel = mypars->do_indel;
+    a->IndelDumpFile = mypars->indel_dump;
 
     // deamination
-    a->DoNonBiotin = mypars->DoNonBiotin;
-    a->DoBiotin = mypars->DoBiotin;
-    a->BriggsParam = mypars->PMDParam;
-    a->Duplicates = mypars->Duplicates;
-    a->MisMatch = MisMatchFreqArray;
-    a->doMisMatchErr = mypars->DoMisMatch;
+    a->DoNonBiotin = mypars->do_illumina;
+    a->DoBiotin = mypars->do_roche454;
+    a->BriggsParam = mypars->pmd_param;
+    a->Duplicates = mypars->duplicates;
+    a->MisMatch = mismatch_freq;
+    a->doMisMatchErr = mypars->do_mismatch;
     a->MisLength = mismatchcyclelength;
 
     // fragment lengths
-    a->FragLen = Frag_len;
-    a->FragFreq = Frag_freq;
+    a->FragLen = frag_len;
+    a->FragFreq = frag_freq;
     a->No_Len_Val = no_elem;
-    a->FixedSize = mypars->Length;
-    a->distparam1 = mypars->LengthPar1;
-    a->distparam2 = mypars->LengthPar2;
-    a->LengthType = mypars->LengthType;
-    a->lowerlimit = mypars->LowerLimit;
+    a->FixedSize = mypars->frag_length;
+    a->distparam1 = mypars->length_par1;
+    a->distparam2 = mypars->length_par2;
+    a->LengthType = mypars->length_type;
+    a->lowerlimit = mypars->lower_limit;
 
     // adapters and poly-X tail
-    a->AddAdapt = mypars->AddAdapt;
-    a->Adapter_1 = mypars->Adapter1;
-    a->Adapter_2 = mypars->Adapter2;
+    a->AddAdapt = mypars->add_adapter;
+    a->Adapter_1 = mypars->adapter1;
+    a->Adapter_2 = mypars->adapter2;
     a->PolyNt = polynucleotide;
   }
   run_threads(args,nthreads);
@@ -454,8 +454,8 @@ void simulate_reads(argStruct *mypars){
     free(args[i].list_of_reads);
   delete[] args;
   free_quality(&qual);
-  delete[] Frag_freq;
-  delete[] Frag_len;
-  delete[] MisMatchFreqArray;
+  delete[] frag_freq;
+  delete[] frag_len;
+  delete[] mismatch_freq;
   fflush(stderr);
 }
