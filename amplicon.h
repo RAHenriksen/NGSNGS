@@ -23,7 +23,7 @@ struct struct_for_amplicon_threads{
   char* Briggs;
   char* Indel;
   int rng_type;
-  long int Seed;
+  int64_t Seed;
   
   int fixqual;
   int DoSeqErr;
@@ -47,6 +47,6 @@ void* ProcessFAFQ(void* args);
 
 void* ProcessBAM(void* args);
 
-void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_in_fp,int filetype,const char* Amplicon_out_fp,const char* Subprofile,int threads,char *Briggs,char *Indel,int seed,int rng_type,int fixqual,const char* QualProfile,size_t moduloread,size_t totalLines,size_t linesPerThread);
+void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_in_fp,int filetype,const char* Amplicon_out_fp,const char* Subprofile,int threads,char *Briggs,char *Indel,int64_t seed,int rng_type,const char *command,int fixqual,int DoSeqErr,const char* QualProfile,int DoSeqErrDist,size_t moduloread,size_t totalLines,size_t linesPerThread);
 
 #endif

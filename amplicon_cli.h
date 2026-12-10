@@ -4,6 +4,7 @@
 #include <ctime>
 #include <cstring>
 #include <cstdio>
+#include <cstdint>
 
 enum ampliconformat_e {unknownT, faT, fagzT, fqT, fqgzT, samT, bamT};
 
@@ -14,7 +15,9 @@ typedef struct{
   char *BriggsBiotin;  //the four briggs parameters in relation to Biotin
   char *Indel;         //the four indel parameters in relation to random indels
   int Threads;
-  long int Seed;
+  int64_t Seed;               //the seed of -s (SeedArg) times 1000
+  int64_t SeedArg;            //the value of -s, or the one drawn from the time and the PID if -s is not given
+  int SeedGiven;              //1 if the seed was given with -s, 0 if it was drawn
   char *SubProfile;           //filename for misincorperation, typespecific and position specific
   int rng_type;
   int fixqual;

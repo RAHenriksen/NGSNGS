@@ -42,13 +42,13 @@ static pthread_mutex_t amplicon_read_mutex = PTHREAD_MUTEX_INITIALIZER;
 static kseq_t *amplicon_kseq = NULL; // fasta and fastq input
 static size_t amplicon_next_read = 0;
 
-static long amplicon_read_seed(long seed,size_t readno){
+static int64_t amplicon_read_seed(int64_t seed,size_t readno){
   // splitmix64 of the seed and the number of the read, made a positive 31-bit number for every generator
   uint64_t z = (uint64_t) seed * 0x9e3779b97f4a7c15ULL + (uint64_t) readno * 0xbf58476d1ce4e5b9ULL + 0x94d049bb133111ebULL;
   z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
   z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
   z = z ^ (z >> 31);
-  return (long) (z >> 33);
+  return (int64_t) (z >> 33);
 }
 
 static void amplicon_progress(size_t readno,size_t moduloread){
@@ -61,7 +61,7 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
   int filetype,const char* Amplicon_out_fp,
   const char* Subprofile,int threads,
   char *Briggs,char *Indel,
-  int seed,int rng_type,
+  int64_t seed,int rng_type,const char *command,
   int fixqual,int DoSeqErr,const char* QualProfile,int DoSeqErrDist,
   size_t moduloread,size_t totalLines,size_t linesPerThread) {
   
@@ -85,8 +85,9 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
   @param threads: An integer specifying the number of threads to use for parallel processing. As of 27-08-2024 the threading doesn't work properly but the structure of the code is made - for potential future improvements
   @param Briggs: A character pointer used to specify Briggs-related parameters.
   @param Indel: A character pointer specifying the indel (insertion/deletion) parameters or profile.
-  @param seed: An integer value used to seed the random number generator for reproducibility.
+  @param seed: The seed of -s times 1000, used to seed the random number generator for reproducibility.
   @param rng_type: An integer indicating the type of random number generator to use.
+  @param command: The command line, with -s and -rng, for the @PG line of sam/bam output.
   @param fixqual: An integer indicating whether quality scores should be fixed (non-variable).
   @param DoSeqErr: An integer flag to enable or disable sequencing error simulation.
   @param QualProfile: A constant character pointer to the file or profile containing quality scores or profiles.
@@ -192,6 +193,11 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
     htsFormat *fmt_hts =(htsFormat*) calloc(1,sizeof(htsFormat));
     amplicon_out_sam = sam_open_format(filename_out, mode, fmt_hts);
 
+    //the header of the input with a @PG line for this run, which has the seed and the generator
+    if (hdr != NULL && sam_hdr_add_pg(hdr,"NGSNGS","VN",NGSNGS_VERSION,"CL",command,NULL) < 0) {
+      fprintf(stderr, "Error adding the @PG line to the header of %s\n", filename_out);
+      exit(1);
+    }
     //Write header information to sam output file
     if (sam_hdr_write(amplicon_out_sam, hdr) < 0) {
       fprintf(stderr, "Error writing header to BAM file %s\n", filename_out);
@@ -330,7 +336,7 @@ void* ProcessFAFQ(void* args){
   int threadid = amp_thread_struct->threadid;
 
   int filetype = amp_thread_struct->filetype;
-  long int Seed = amp_thread_struct->Seed;
+  int64_t Seed = amp_thread_struct->Seed;
 
   
   // Initialize briggs parameters
@@ -554,7 +560,7 @@ void* ProcessBAM(void* args){
 
   int threadid = amp_thread_struct->threadid;
 
-  long int Seed = amp_thread_struct->Seed;
+  int64_t Seed = amp_thread_struct->Seed;
   
   // Initialize briggs parameters
   float Param[4] = {0,0,0,0};
@@ -818,9 +824,8 @@ int main(int argc,char **argv){
 
     clock_t t = clock();
     time_t t2 = time(NULL);
-    fprintf(stderr,"\t-> Seed is provided (-s): %ld\n",mypars->Seed/1000);
-
     //Initate seed
+    int rng_given = mypars->rng_type != -1;
     if (mypars->rng_type == -1){
       #if defined(__linux__) || defined(__unix__)
         mypars->rng_type = 0;
@@ -830,6 +835,19 @@ int main(int argc,char **argv){
       #else
       #   error "Unknown compiler"
       #endif
+    }
+    fprintf(stderr,"\t-> Seed and random number generator: -s %lld -rng %d (%s; repeat the run with these options)\n",
+            (long long) mypars->SeedArg,mypars->rng_type,mypars->SeedGiven ? "seed given with -s" : "seed drawn from the time and the process ID");
+    {
+      // the command of the @PG line gets the seed and the generator if they were not given
+      kstring_t cmd = {0,0,NULL};
+      kputs(mypars->CommandRun,&cmd);
+      if(!mypars->SeedGiven)
+        ksprintf(&cmd,"-s %lld ",(long long) mypars->SeedArg);
+      if(!rng_given)
+        ksprintf(&cmd,"-rng %d ",mypars->rng_type);
+      free(mypars->CommandRun);
+      mypars->CommandRun = cmd.s;
     }
 
     const char* Amplicon_in = mypars->Amplicon_in_pars;
@@ -961,7 +979,7 @@ int main(int argc,char **argv){
       fprintf(stderr,"\t-> Total number of reads in input file %zu\n",no_reads);  
       //fprintf(stderr,"filetype < 2 fix qual %d\n",mypars->fixqual);
       AmpliconThreadInitialize(mypars->OutFormat,mypars->Amplicon_in_pars,filetype,mypars->Amplicon_out_pars,mypars->SubProfile,
-        mypars->Threads,mypars->BriggsBiotin,mypars->Indel,mypars->Seed,mypars->rng_type,
+        mypars->Threads,mypars->BriggsBiotin,mypars->Indel,mypars->Seed,mypars->rng_type,mypars->CommandRun,
         mypars->fixqual,mypars->DoSeqErr,mypars->QualProfile,DoSeqErrDist,
         moduloread,totalLines,linesPerThread);
     }
@@ -993,7 +1011,7 @@ int main(int argc,char **argv){
 
       //insert thread initialization for bam with different read in function
       AmpliconThreadInitialize(mypars->OutFormat,mypars->Amplicon_in_pars,filetype,mypars->Amplicon_out_pars,mypars->SubProfile,
-        mypars->Threads,mypars->BriggsBiotin,mypars->Indel,mypars->Seed,mypars->rng_type,
+        mypars->Threads,mypars->BriggsBiotin,mypars->Indel,mypars->Seed,mypars->rng_type,mypars->CommandRun,
         mypars->fixqual,mypars->DoSeqErr,mypars->QualProfile,DoSeqErrDist,
         moduloread,totalLines,linesPerThread);
       /*ProcessBAM(mypars->Amplicon_in_pars);
