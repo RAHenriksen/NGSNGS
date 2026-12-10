@@ -120,4 +120,21 @@ handle_error
 gzip -dc MutationRateSeqErr_R1.fq.gz > MutationRateSeqErr_R1.fq
 gzip -dc MutationRateSeqErr_R2.fq.gz > MutationRateSeqErr_R2.fq
 
+echo "---------------------------------------------------------------------------------------------------------------"
+echo "6) Testing amplicon with threads: every read once, and the same reads for any number of threads"
+echo "---------------------------------------------------------------------------------------------------------------"
+# the threads used to read the input file at the same time, each with a reader of its own, and lost most reads
+AMP=${AMP:-../../amplicon}
+for input in ../../data/amplicon/amplicon_in.fq.gz ../../data/amplicon/amplicon_in.bam; do
+    for t in 1 4; do
+        ${AMP} -a ${input} -m Illumina,0.024,0.36,0.68,0.0097 -mf ${MF} -f fq -s 5 -t ${t} -o AmpliconThreads${t}
+        handle_error
+        paste - - - - < AmpliconThreads${t}.fq | sort > AmpliconThreads${t}.txt
+    done
+    n=$(wc -l < AmpliconThreads1.txt | tr -d " ")
+    if [ "$n" -ne 1000 ] || ! cmp -s AmpliconThreads1.txt AmpliconThreads4.txt; then
+        echo "amplicon -t 4 does not give the 1000 reads of -t 1 for ${input} (-t 1: $n reads, -t 4: $(wc -l < AmpliconThreads4.txt | tr -d " "))"; exit 1;
+    fi
+done
+
 md5sum -c ../TestSub.md5 || exit 2;

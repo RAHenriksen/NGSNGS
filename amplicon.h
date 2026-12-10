@@ -19,8 +19,6 @@ struct struct_for_amplicon_threads{
   samFile* amplicon_out_sam; 
   bam_hdr_t *hdr;
   int filetype;
-  int startLine;
-  int endLine;
   int threadid;
   char* Briggs;
   char* Indel;

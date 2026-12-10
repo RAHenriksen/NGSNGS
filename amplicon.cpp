@@ -33,6 +33,29 @@ pthread_mutex_t amplicon_write_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 KSEQ_INIT(BGZF*, bgzf_read);
 
+// The threads share one reader of the input file: each takes the next read under this lock, so every read
+// is read once (each thread used to read the shared file with a reader of its own, and reads were lost).
+// The reads are numbered in the order of the file, and the random numbers of a read come from a generator
+// seeded with the seed and that number: a seed gives the same reads for any number of threads (-t), only
+// the order of the output differs.
+static pthread_mutex_t amplicon_read_mutex = PTHREAD_MUTEX_INITIALIZER;
+static kseq_t *amplicon_kseq = NULL; // fasta and fastq input
+static size_t amplicon_next_read = 0;
+
+static long amplicon_read_seed(long seed,size_t readno){
+  // splitmix64 of the seed and the number of the read, made a positive 31-bit number for every generator
+  uint64_t z = (uint64_t) seed * 0x9e3779b97f4a7c15ULL + (uint64_t) readno * 0xbf58476d1ce4e5b9ULL + 0x94d049bb133111ebULL;
+  z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
+  z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
+  z = z ^ (z >> 31);
+  return (long) (z >> 33);
+}
+
+static void amplicon_progress(size_t readno,size_t moduloread){
+  if (moduloread > 0 && (readno+1) % moduloread == 0)
+    fprintf(stderr,"\t-> Processed %zu reads\n",readno+1);
+}
+
 
 void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_in_fp,
   int filetype,const char* Amplicon_out_fp,
@@ -189,6 +212,10 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
     }
   }
 
+  amplicon_next_read = 0;
+  if(filetype<2)
+    amplicon_kseq = kseq_init(amplicon_in);
+
   // Create an array to hold thread IDs dynamically
   pthread_t* mythreads = new pthread_t[threads];
 
@@ -197,10 +224,6 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
 
   // Create threads dynamically
   for (int i = 0; i < threads; ++i) {
-    int startLine = i * linesPerThread+1;
-    int endLine = (i == threads - 1) ? totalLines : startLine + linesPerThread - 1;
-
-    //fprintf(stderr, "Thread %d reads in line start %d to line end %d\n", i, startLine, endLine);
     amp_thread_struct[i].OutFormat = OutFormat;
     amp_thread_struct[i].filetype = filetype;
     amp_thread_struct[i].moduloread = moduloread;
@@ -215,8 +238,6 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
     amp_thread_struct[i].amplicon_out_sam = amplicon_out_sam;
     amp_thread_struct[i].hdr = hdr;
 
-    amp_thread_struct[i].startLine = startLine;
-    amp_thread_struct[i].endLine = endLine;
     amp_thread_struct[i].threadid = i;
     amp_thread_struct[i].Seed = seed; 
     amp_thread_struct[i].rng_type = rng_type;
@@ -255,6 +276,11 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
   for (int i = 0; i < threads; ++i) {
     pthread_join(mythreads[i], NULL);
     //fprintf(stderr, "Thread %d finished\n", i+1);
+  }
+
+  if(amplicon_kseq != NULL){
+    kseq_destroy(amplicon_kseq);
+    amplicon_kseq = NULL;
   }
 
   // Delete allocated memory
@@ -300,26 +326,23 @@ void* ProcessFAFQ(void* args){
   // The input paramter struct
   struct_for_amplicon_threads* amp_thread_struct = (struct_for_amplicon_threads*)args;
 
-  BGZF* amplicon_in_fp = amp_thread_struct->amplicon_in_fp;
   BGZF* amplicon_out_fp = amp_thread_struct->amplicon_out_fp;
-  int startLine = amp_thread_struct->startLine;
-  int endLine = amp_thread_struct->endLine;
   int threadid = amp_thread_struct->threadid;
 
   int filetype = amp_thread_struct->filetype;
   long int Seed = amp_thread_struct->Seed;
 
-  //fprintf(stderr,"initialize thread %d reading chunk starting from line %d to ending line %d\n",threadid,startLine,endLine);
   
   // Initialize briggs parameters
   float Param[4] = {0,0,0,0};
   if (amp_thread_struct->Briggs != NULL){
     char* BriggsParam;
     BriggsParam = strdup(amp_thread_struct->Briggs);
-    Param[0] = atof(strtok(BriggsParam,"\", \t"));
-    Param[1] = atof(strtok(NULL,"\", \t"));
-    Param[2] = atof(strtok(NULL,"\", \t"));
-    Param[3] = atof(strtok(NULL,"\", \t"));
+    char *tokpos = NULL; // strtok_r: strtok keeps its position in a global, and the threads parse at the same time
+    Param[0] = atof(strtok_r(BriggsParam,"\", \t",&tokpos));
+    Param[1] = atof(strtok_r(NULL,"\", \t",&tokpos));
+    Param[2] = atof(strtok_r(NULL,"\", \t",&tokpos));
+    Param[3] = atof(strtok_r(NULL,"\", \t",&tokpos));
       
     free(BriggsParam);
   }
@@ -328,42 +351,45 @@ void* ProcessFAFQ(void* args){
   float IndelFuncParam[4] = {0,0,0,0};
   if (amp_thread_struct->Indel != NULL){
     char* IndelInputParam = strdup(amp_thread_struct->Indel);
-    IndelFuncParam[0] = atof(strtok(IndelInputParam,"\", \t"));
-    IndelFuncParam[1] = atof(strtok(NULL,"\", \t"));
-    IndelFuncParam[2] = atof(strtok(NULL,"\", \t"));
-    IndelFuncParam[3] = atof(strtok(NULL,"\", \t"));
+    char *tokpos = NULL; // strtok_r: strtok keeps its position in a global, and the threads parse at the same time
+    IndelFuncParam[0] = atof(strtok_r(IndelInputParam,"\", \t",&tokpos));
+    IndelFuncParam[1] = atof(strtok_r(NULL,"\", \t",&tokpos));
+    IndelFuncParam[2] = atof(strtok_r(NULL,"\", \t",&tokpos));
+    IndelFuncParam[3] = atof(strtok_r(NULL,"\", \t",&tokpos));
     
     free(IndelInputParam); 
   }
 
-  // Count the number of processed reads  fprintf(stderr,"\t-> Number of reads generated by thread %d is %zu \n",struct_obj->threadno,localread);
   size_t moduloread = amp_thread_struct->moduloread;
-  size_t localread = 0;
-  size_t current_reads_atom = 0;
+  mrand_t *mr = NULL;
 
-  //allocate the random generator
-  mrand_t *mr = mrand_alloc(amp_thread_struct->rng_type,Seed);
-
-  //fprintf(stderr,"process FAFQ %d \n",amp_thread_struct->fixqual);
-
-  // 27-08-2024 consider some kind of wrappter with kseq_init to read in specific chuncks of dataset - this would be ideal in terms of multi-threading to jump to a specific starting line
-  kseq_t *FQseq = kseq_init(amplicon_in_fp);
-
-  
   int ErrProbTypeOffset=33; //quality score offset, 33 only for fastq it should be 0 for bam
 
-  while (startLine <= endLine){
-    //read id sequence recors
-    if (kseq_read(FQseq) < 0) {
-      //for failed read in break
-      break;    
-    }
+  // this thread's copy of the read it works on
+  struct { kstring_t name, seq, qual; } rec = {{0,0,NULL},{0,0,NULL},{0,0,NULL}};
 
-    localread++;
-    current_reads_atom++;
-    //printing out every tenth of the runtime
-    if (current_reads_atom > 1 && current_reads_atom%moduloread == 0)
-      fprintf(stderr,"\t-> Processed %zu reads with a current total of %zu\n",moduloread,current_reads_atom);
+  while (1){
+    // take the next read of the shared reader
+    pthread_mutex_lock(&amplicon_read_mutex);
+    int ret = kseq_read(amplicon_kseq);
+    size_t readno = amplicon_next_read;
+    if (ret >= 0){
+      amplicon_next_read++;
+      rec.name.l = rec.seq.l = rec.qual.l = 0;
+      kputsn(amplicon_kseq->name.s,amplicon_kseq->name.l,&rec.name);
+      kputsn(amplicon_kseq->seq.s,amplicon_kseq->seq.l,&rec.seq);
+      kputsn(amplicon_kseq->qual.s ? amplicon_kseq->qual.s : "",amplicon_kseq->qual.l,&rec.qual);
+    }
+    pthread_mutex_unlock(&amplicon_read_mutex);
+    if (ret == -1)
+      break; // end of the file
+    if (ret < -1)
+      die("Could not read the amplicon input file: a sequence or quality string is truncated or malformed");
+
+    amplicon_progress(readno,moduloread);
+    if (mr != NULL)
+      mrand_destroy(mr);
+    mr = mrand_alloc(amp_thread_struct->rng_type,amplicon_read_seed(Seed,readno));
 
     // Flags to indicate which sequence alteration has been performed for each specific read
     int FragMisMatch = 0;
@@ -374,12 +400,12 @@ void* ProcessFAFQ(void* args){
     // deamination
     if (amp_thread_struct->Briggs != NULL){
       mrand_pop(mr); // a strand used to be drawn here; kept so the random stream is unchanged
-      ReadDeam = PMD_Amplicon(&FQseq->seq,Param[0],Param[1],Param[2],Param[3], mr);
+      ReadDeam = PMD_Amplicon(&rec.seq,Param[0],Param[1],Param[2],Param[3], mr);
     }
 
     // Mismatch matrix input file
     if(amp_thread_struct->doMisMatchErr > 0){
-      FragMisMatch = MisMatchFile_kstring(&FQseq->seq,mr,amp_thread_struct->MisMatch,amp_thread_struct->MisLength);
+      FragMisMatch = MisMatchFile_kstring(&rec.seq,mr,amp_thread_struct->MisMatch,amp_thread_struct->MisLength);
       //fprintf(stderr,"FragMisMatch val %d \n",FragMisMatch);
     }
 
@@ -394,10 +420,10 @@ void* ProcessFAFQ(void* args){
         //only potential insertions
         if(mrand_pop(mr)<pars[0]){
           if (amp_thread_struct->OutFormat==faT || amp_thread_struct->OutFormat==fagzT){
-            add_indel_amplicon_fa(mr,&FQseq->seq,pars,ops);
+            add_indel_amplicon_fa(mr,&rec.seq,pars,ops);
           }
           else if (amp_thread_struct->OutFormat==fqT || amp_thread_struct->OutFormat==fqgzT){
-            add_indel_amplicon_fqbam(mr,&FQseq->seq,&FQseq->qual,pars,ops,ErrProbTypeOffset);
+            add_indel_amplicon_fqbam(mr,&rec.seq,&rec.qual,pars,ops,ErrProbTypeOffset);
           }
         }
         else{
@@ -408,10 +434,10 @@ void* ProcessFAFQ(void* args){
         //only potential deletions
         if(mrand_pop(mr)<pars[1]){
           if (amp_thread_struct->OutFormat==faT || amp_thread_struct->OutFormat==fagzT){
-            add_indel_amplicon_fa(mr,&FQseq->seq,pars,ops);
+            add_indel_amplicon_fa(mr,&rec.seq,pars,ops);
           }
           else if (amp_thread_struct->OutFormat==fqT || amp_thread_struct->OutFormat==fqgzT){
-            add_indel_amplicon_fqbam(mr,&FQseq->seq,&FQseq->qual,pars,ops,ErrProbTypeOffset);
+            add_indel_amplicon_fqbam(mr,&rec.seq,&rec.qual,pars,ops,ErrProbTypeOffset);
           }
         }
         else{
@@ -421,14 +447,14 @@ void* ProcessFAFQ(void* args){
       else if(mrand_pop(mr)<pars[0] && mrand_pop(mr)<pars[1]){
         // both insertions and deletions
         if (amp_thread_struct->OutFormat==faT || amp_thread_struct->OutFormat==fagzT){
-          add_indel_amplicon_fa(mr,&FQseq->seq,pars,ops);
+          add_indel_amplicon_fa(mr,&rec.seq,pars,ops);
         }
         else if (amp_thread_struct->OutFormat==fqT || amp_thread_struct->OutFormat==fqgzT){
-          add_indel_amplicon_fqbam(mr,&FQseq->seq,&FQseq->qual,pars,ops,ErrProbTypeOffset);
+          add_indel_amplicon_fqbam(mr,&rec.seq,&rec.qual,pars,ops,ErrProbTypeOffset);
         }
       }
 
-      //fprintf(stderr,"done adding insertions sequence for read \n\t%s\n\t%s\n\t%s\t\n with sizes seq %d \t qual %d\n",FQseq->name.s,FQseq->seq.s,FQseq->qual.s,FQseq->seq.l,FQseq->qual.l);
+      //fprintf(stderr,"done adding insertions sequence for read \n\t%s\n\t%s\n\t%s\t\n with sizes seq %d \t qual %d\n",rec.name.s,rec.seq.s,rec.qual.s,rec.seq.l,rec.qual.l);
       
       // update appropriate sequenc read indel flag
       if (ops[0] > 0 && ops[1] == 0){
@@ -448,45 +474,45 @@ void* ProcessFAFQ(void* args){
     kstring_t thread_out = {0, 0, NULL};  // Initialize kstring_t for the formatted output
     
     if (amp_thread_struct->OutFormat==faT || amp_thread_struct->OutFormat==fagzT){
-      ksprintf(&thread_out, ">%s_mod%d%d%d%d\n%s\n",FQseq->name.s,ReadDeam,FragMisMatch,has_indels,seq_err,FQseq->seq.s);
+      ksprintf(&thread_out, ">%s_mod%d%d%d%d\n%s\n",rec.name.s,ReadDeam,FragMisMatch,has_indels,seq_err,rec.seq.s);
     }
     else if (amp_thread_struct->OutFormat==fqT || amp_thread_struct->OutFormat==fqgzT){
       if(filetype == 0){
         //Simulate qualityscores to convert input fasta file to output fastq file
         kstring_t qual;
         qual.s = NULL; qual.l=qual.m=0;
-        qual.s = (char*)malloc(( FQseq->seq.l + 1) * sizeof(char));
-        qual.m = FQseq->seq.m + 1;  // Set the maximum allocated length
-        qual.l = FQseq->seq.l;
+        qual.s = (char*)malloc(( rec.seq.l + 1) * sizeof(char));
+        qual.m = rec.seq.m + 1;  // Set the maximum allocated length
+        qual.l = rec.seq.l;
           
         if(amp_thread_struct->fixqual > 0 && amp_thread_struct->DoSeqErrDist == 0){
           //simulates a fixed quality score
           char fixedscore = (char)(amp_thread_struct->fixqual + ErrProbTypeOffset);
 
           if(amp_thread_struct->DoSeqErr){
-            seq_err = sample_qscores_fix_amplicon(mr,&FQseq->seq,fixedscore,ErrProbTypeOffset);
+            seq_err = sample_qscores_fix_amplicon(mr,&rec.seq,fixedscore,ErrProbTypeOffset);
           }
-          memset(qual.s, fixedscore, FQseq->seq.l);
+          memset(qual.s, fixedscore, rec.seq.l);
         }
         else if(amp_thread_struct->DoSeqErrDist > 0 && amp_thread_struct->fixqual == 0){
           //simulate quality scores from quality score distribution
-          seq_err = sample_qscores_amplicon(&FQseq->seq,&qual,amp_thread_struct->QualDistProfile,amp_thread_struct->NtQual,mr,amp_thread_struct->DoSeqErr,ErrProbTypeOffset);
+          seq_err = sample_qscores_amplicon(&rec.seq,&qual,amp_thread_struct->QualDistProfile,amp_thread_struct->NtQual,mr,amp_thread_struct->DoSeqErr,ErrProbTypeOffset);
         }
         else{
           fprintf(stderr,"\t-> Conflicting parameters with both a quality profile (-q) and fixed quality score (-qs)\n");
           exit(1);
         }
 
-        qual.s[FQseq->seq.l] = '\0'; //create the null termination in the end*/
+        qual.s[rec.seq.l] = '\0'; //create the null termination in the end*/
 
-        ksprintf(&thread_out, "@%s_mod%d%d%d%d\n%s\n+\n%s\n",FQseq->name.s,ReadDeam,FragMisMatch,has_indels,seq_err,FQseq->seq.s,qual.s);
+        ksprintf(&thread_out, "@%s_mod%d%d%d%d\n%s\n+\n%s\n",rec.name.s,ReadDeam,FragMisMatch,has_indels,seq_err,rec.seq.s,qual.s);
         free(qual.s);
         qual.s = NULL;
         qual.l = qual.m = 0;
       }
       else{
         //Store altered sequence reads from input fastq to output fastq
-        ksprintf(&thread_out, "@%s_mod%d%d%d%d\n%s\n+\n%s\n",FQseq->name.s,ReadDeam,FragMisMatch,has_indels,seq_err,FQseq->seq.s, FQseq->qual.s);
+        ksprintf(&thread_out, "@%s_mod%d%d%d%d\n%s\n+\n%s\n",rec.name.s,ReadDeam,FragMisMatch,has_indels,seq_err,rec.seq.s, rec.qual.s);
       }
     }
     else if (amp_thread_struct->OutFormat==samT || amp_thread_struct->OutFormat==bamT){
@@ -494,7 +520,6 @@ void* ProcessFAFQ(void* args){
 
       die("NGSNGS amplicon mode on fasta or fastq files without alignment information. NGSNGS are unable to store the sequence reads in a Sequence Alignment/Map format, try using fa,fasta,fasta.gz,fa.gz,fq,fastq,fq.gz,fastq.gz output format");
     }
-    //fprintf(stderr,"TID%d_line%d_%s\t%s\t+\t%s\n", threadid, startLine,seq->name.s, seq->seq.s, seq->qual.s);
     
     //save altered sequence reads
     pthread_mutex_lock(&amplicon_write_mutex);
@@ -505,11 +530,11 @@ void* ProcessFAFQ(void* args){
     pthread_mutex_unlock(&amplicon_write_mutex);
 
     free(thread_out.s);
-    startLine++;
-    //fprintf(stderr,"thread %d \t startline %d\n",threadid,startLine);
   }
 
-  kseq_destroy(FQseq);
+  free(rec.name.s); free(rec.seq.s); free(rec.qual.s);
+  if (mr != NULL)
+    mrand_destroy(mr);
 
   return NULL;
 }
@@ -527,21 +552,20 @@ void* ProcessBAM(void* args){
   samFile* amplicon_out_sam = amp_thread_struct->amplicon_out_sam; 
   bam_hdr_t *hdr = amp_thread_struct->hdr;
 
-  int startLine = amp_thread_struct->startLine;
   int threadid = amp_thread_struct->threadid;
 
   long int Seed = amp_thread_struct->Seed;
-  //fprintf(stderr,"initialize thread %d reading chunk starting from line %d to ending line %d\n",threadid,startLine,endLine);
   
   // Initialize briggs parameters
   float Param[4] = {0,0,0,0};
   if (amp_thread_struct->Briggs != NULL){
     char* BriggsParam;
     BriggsParam = strdup(amp_thread_struct->Briggs);
-    Param[0] = atof(strtok(BriggsParam,"\", \t"));
-    Param[1] = atof(strtok(NULL,"\", \t"));
-    Param[2] = atof(strtok(NULL,"\", \t"));
-    Param[3] = atof(strtok(NULL,"\", \t"));
+    char *tokpos = NULL; // strtok_r: strtok keeps its position in a global, and the threads parse at the same time
+    Param[0] = atof(strtok_r(BriggsParam,"\", \t",&tokpos));
+    Param[1] = atof(strtok_r(NULL,"\", \t",&tokpos));
+    Param[2] = atof(strtok_r(NULL,"\", \t",&tokpos));
+    Param[3] = atof(strtok_r(NULL,"\", \t",&tokpos));
       
     free(BriggsParam);
   }
@@ -550,21 +574,17 @@ void* ProcessBAM(void* args){
   float IndelFuncParam[4] = {0,0,0,0};
   if (amp_thread_struct->Indel != NULL){
     char* IndelInputParam = strdup(amp_thread_struct->Indel);
-    IndelFuncParam[0] = atof(strtok(IndelInputParam,"\", \t"));
-    IndelFuncParam[1] = atof(strtok(NULL,"\", \t"));
-    IndelFuncParam[2] = atof(strtok(NULL,"\", \t"));
-    IndelFuncParam[3] = atof(strtok(NULL,"\", \t"));
+    char *tokpos = NULL; // strtok_r: strtok keeps its position in a global, and the threads parse at the same time
+    IndelFuncParam[0] = atof(strtok_r(IndelInputParam,"\", \t",&tokpos));
+    IndelFuncParam[1] = atof(strtok_r(NULL,"\", \t",&tokpos));
+    IndelFuncParam[2] = atof(strtok_r(NULL,"\", \t",&tokpos));
+    IndelFuncParam[3] = atof(strtok_r(NULL,"\", \t",&tokpos));
     
     free(IndelInputParam); 
   }
 
-  // Count the number of processed reads  fprintf(stderr,"\t-> Number of reads generated by thread %d is %zu \n",struct_obj->threadno,localread);
   size_t moduloread = amp_thread_struct->moduloread;
-  size_t localread = 0;
-  size_t current_reads_atom = 0;
-
-  //allocate the random generator
-  mrand_t *mr = mrand_alloc(amp_thread_struct->rng_type,Seed);
+  mrand_t *mr = NULL;
 
   int ErrProbTypeOffset = 0;
   if (amp_thread_struct->OutFormat==fqT || amp_thread_struct->OutFormat==fqgzT){
@@ -589,7 +609,22 @@ void* ProcessBAM(void* args){
   Quality.l=Quality.m=0; // Initialize a kstring_t structure
 
   // read each alignment and store information provided in the input bam file
-  while (sam_read1(amplicon_in_sam, hdr, aln) >= 0) {
+  while (1) {
+    // take the next record of the shared reader
+    pthread_mutex_lock(&amplicon_read_mutex);
+    int ret = sam_read1(amplicon_in_sam, hdr, aln);
+    size_t readno = amplicon_next_read;
+    if (ret >= 0)
+      amplicon_next_read++;
+    pthread_mutex_unlock(&amplicon_read_mutex);
+    if (ret == -1)
+      break; // end of the file
+    if (ret < -1)
+      die("Could not read the amplicon input file: a record is truncated or malformed");
+    if (mr != NULL)
+      mrand_destroy(mr);
+    mr = mrand_alloc(amp_thread_struct->rng_type,amplicon_read_seed(Seed,readno));
+
     const char* qname = bam_get_qname(aln);
     uint32_t flag = aln->core.flag;
     int32_t tid = aln->core.tid; 
@@ -613,11 +648,7 @@ void* ProcessBAM(void* args){
       //fprintf(stderr,"sequence after \t %s \n",Sequence.s);
     }
 
-    localread++;
-    current_reads_atom++;
-    //printing out every tenth of the runtime
-    if (current_reads_atom > 1 && current_reads_atom%moduloread == 0)
-      fprintf(stderr,"\t-> Processed %zu reads with a current total of %zu\n",moduloread,current_reads_atom);
+    amplicon_progress(readno,moduloread);
 
     // Flags to indicate which sequence alteration has been performed for each specific read
     int FragMisMatch = 0;
@@ -740,8 +771,6 @@ void* ProcessBAM(void* args){
       free(thread_out.s);
     }
 
-    startLine++;
-
     /*
     fprintf(stderr,"queryname %s\n",bam_get_qname(aln));
     fprintf(stderr,"qualitystring %s\n",Quality.s);
@@ -760,6 +789,8 @@ void* ProcessBAM(void* args){
 
   // Clean up
   bam_destroy1(aln);
+  if (mr != NULL)
+    mrand_destroy(mr);
 
   return NULL;
 }
