@@ -117,7 +117,7 @@ cleantest:
 
 test:
 	echo "All subprograms is being tested"
-	cd test && ./testFiles.sh && ./testVariants.sh && ./testSub.sh && ./testErrors.sh && ./testVcf.sh && ./testCoverage.sh && ./testMisConvert.sh && ./testQualProfile.sh
+	cd test && ./testFiles.sh && ./testVariants.sh && ./testSub.sh && ./testErrors.sh && ./testVcf.sh && ./testCoverage.sh && ./testMisConvert.sh && ./testQualProfile.sh && ./testLongReads.sh
 
 testfiles:
 	echo "Subprograms simulating file structure is being tested"
@@ -143,6 +143,10 @@ testqual:
 	echo "Quality profiles (-q1/-q2) are being tested"
 	cd test; ./testQualProfile.sh
 
+testlong:
+	echo "Long fragments (no upper limit on the length) are being tested"
+	cd test; ./testLongReads.sh
+
 force:
 
-.PHONY: all misc clean cleantest test testfiles testsub testvariants testerrors testvcf testqual force
+.PHONY: all misc clean cleantest test testfiles testsub testvariants testerrors testvcf testqual testlong force

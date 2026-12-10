@@ -22,7 +22,7 @@ int SimBriggsModel2(char *ori, int L, double nv, double lambda, double delta_s, 
                     int& C_to_T_counter,int& G_to_A_counter,
                     int& C_total,int& G_total){
   int IsDeam = 0;
-  assert(L<1024);
+  // res[0..3] must each hold L+1 bytes, zero from position L on
   //fprintf(stderr,"\n------------------------\nINSIDE BRIGGS\n");
 
   //The input reference should always be equal to the 5' ---> fwrd ---> 3' orientation similar to the reference genome
