@@ -86,6 +86,45 @@ for name in ${SAMPLES}; do
     id=$((id+1))
 done
 
+# -bed and -bed-complement: the variants are added (issue #50: with -bed they were skipped), and
+# the reads are the regions of every allele. The second MT region starts inside the 9 nt deletion
+# at 300; MT_2 has variants outside its region only.
+printf 'MT\t35\t80\nMT\t303\t360\nMT_2\t100\t200\n' > VcfBed.bed
+# in_bed <name> <bed> <reads.fa>: the reads of a sample without variants are in the bed regions
+in_bed(){
+    local res
+    res=$(awk 'FNR == 1 { f++ }
+               f == 1 { n++; c[n] = $1; b[n] = $2; e[n] = $3; next }
+               /^>/ { if (!match($0, /_S[01]_.*:[0-9]+-[0-9]+_length:/)) { bad++; next }
+                      r = substr($0, RSTART + 4, RLENGTH - 12); m = match(r, /:[0-9]+-[0-9]+$/)
+                      chr = substr(r, 1, m - 1); sub(/_s3_ref_allele_[0-9]+$/, "", chr); split(substr(r, m + 1), se, "-")
+                      ok = 0; for (i = 1; i <= n; i++) if (chr == c[i] && se[1] > b[i] && se[2] <= e[i]) ok = 1
+                      nr++; if (!ok) { bad++; print "outside the bed regions: " $0 } }
+               END { printf "%d reads, %d outside the bed regions\n", nr, bad; exit (bad > 0 || nr == 0) }' $2 $3 2>&1)
+    if [ $? -eq 0 ]; then ok "$1: $(echo "$res" | tail -1)"
+    else fail "$1: $(echo "$res" | tail -1)"; echo "$res" | head -5; fi
+}
+id=0
+for name in ${SAMPLES}; do
+    if run VcfBed_${id} -i ${REF} ${SIM} -vcf ${VCF} -id ${id} -bed VcfBed.bed -DumpVCF VcfBedDump_${id} -o VcfBed_${id}; then
+        if grep -q "Chromosome MT from the VCF is not" VcfBed_${id}.log; then fail "-bed -id ${id} (${name}): the variants of MT are skipped"
+        else ok "-bed -id ${id} (${name}): the variants of MT are added"; fi
+        same_alleles "-bed -id ${id} (${name})" VcfBedDump_${id}.fa VcfExpected_${id}.fa
+        reads_ok "-bed -id ${id} (${name}) reads" VcfBedDump_${id}.fa VcfBed_${id}.fa
+        if [ ${name} == s3_ref ]; then in_bed "-bed -id ${id} (${name}) reads" VcfBed.bed VcfBed_${id}.fa; fi
+    fi
+    id=$((id+1))
+done
+if run VcfBedCompl -i ${REF} ${SIM} -vcf ${VCF} -id 0 -bed-complement VcfBed.bed -DumpVCF VcfBedComplDump -o VcfBedCompl; then
+    reads_ok "-bed-complement -id 0 reads" VcfBedComplDump.fa VcfBedCompl.fa
+fi
+# a region that the variants delete on every allele leaves nothing to simulate from
+printf 'MT\t301\t305\n' > VcfBedDeleted.bed
+${PRG} -i ${REF} ${SIM} -vcf ${VCF} -id 2 -bed VcfBedDeleted.bed -o VcfBedDeleted > VcfBedDeleted.log 2>&1
+e=$?
+if [ $e -ne 0 ] && [ $e -lt 128 ] && grep -q "nothing left to simulate from" VcfBedDeleted.log; then ok "-bed region deleted on every allele: rejected"
+else fail "-bed region deleted on every allele: exit $e, expected an error"; fi
+
 # -chr MT: MT_2 (and chrX) are skipped; MT as without -chr
 if run VcfChr -i ${REF} ${SIM} -chr MT -vcf ${VCF} -id 0 -DumpVCF VcfChrDump -o VcfChr; then
     grep -A1 '^>MT_s0_phased_allele_' VcfExpected_0.fa | grep -v -- '^--$' > VcfChrExpected.fa

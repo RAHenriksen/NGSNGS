@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <cstring>
 #include <ctime>
+#include <set>
+#include <string>
 
 #include <pthread.h>
 
@@ -80,14 +82,38 @@ static fasta_sampler *load_reference(const char *ref_file,const char *chromosome
 }
 
 /*
+  -vcf with -bed or -bed-complement: the variants are in the coordinates of the whole chromosomes,
+  so the regions are replaced by the whole chromosomes they are on. The regions are returned in
+  *keep (reference coordinates, 1-based inclusive), for add_variants_from_vcf to cut out again.
+*/
+static fasta_sampler *whole_chromosomes_of_regions(fasta_sampler *regions,const char *ref_file,BedEntry **keep,int *nkeep){
+  *nkeep = regions->BedReferenceCount;
+  *keep = (BedEntry*) malloc(*nkeep*sizeof(BedEntry));
+  memcpy(*keep,regions->BedReferenceEntries,*nkeep*sizeof(BedEntry));
+  std::string chromosomes;
+  std::set<std::string> seen;
+  for(int i=0;i<*nkeep;i++){
+    if(seen.insert((*keep)[i].chromosome).second){
+      if(!chromosomes.empty())
+        chromosomes += ",";
+      chromosomes += (*keep)[i].chromosome;
+    }
+  }
+  fasta_sampler_destroy(regions);
+  return fasta_sampler_alloc_subset(ref_file,chromosomes.c_str());
+}
+
+/*
   The alleles of an individual in a vcf/bcf file (-vcf). -DumpVCF writes the whole chromosomes
   of each allele; with -flanking N only the regions N nt around the variants are kept, and
-  ref_length is set to the reference nucleotides in those regions.
+  ref_length is set to the reference nucleotides in those regions. With keep (-bed,
+  -bed-complement) only those regions are kept, on every allele.
 */
 static void add_variants_from_vcf(fasta_sampler *reffasta,const char *vcf_file,int indiv_idx,const char *indiv_name,
-                                  const char *vcf_dump,long flankingregion,int *bedfilesample,size_t *ref_length){
+                                  const char *vcf_dump,long flankingregion,int *bedfilesample,size_t *ref_length,
+                                  const BedEntry *keep,int nkeep){
   time_t t_vcf = time(NULL);
-  add_vcf_variants(reffasta,vcf_file,indiv_idx,indiv_name,flankingregion,ref_length);
+  add_vcf_variants(reffasta,vcf_file,indiv_idx,indiv_name,flankingregion,ref_length,keep,nkeep);
   if(vcf_dump!=NULL){
     char dumpfile[FILE_NAME_MAX];
     file_name(dumpfile,sizeof(dumpfile),vcf_dump,".fa");
@@ -98,6 +124,12 @@ static void add_variants_from_vcf(fasta_sampler *reffasta,const char *vcf_file,i
     fasta_sampler_keep_regions(reffasta);
     *bedfilesample = 1;
     fprintf(stderr,"\t-> Kept %d regions of %ld nt on each side of the variants (-flanking) with the full length %zu nt\n",reffasta->nref,flankingregion,reffasta->seq_l_total);
+  }
+  else if(nkeep > 0){
+    // read names in the coordinates of each allele, as for -flanking
+    fasta_sampler_keep_regions(reffasta);
+    *bedfilesample = 1;
+    fprintf(stderr,"\t-> Kept the %d regions (-bed or -bed-complement) on every allele: %d sequences with the full length %zu nt\n",nkeep,reffasta->nref,reffasta->seq_l_total);
   }
   fprintf(stderr, "\t-> Done adding variants from variant calling format, walltime used =  %.2f sec\n", (float)(time(NULL) - t_vcf));
 }
@@ -353,8 +385,14 @@ void simulate_reads(arg_struct *mypars){
   // the reference nucleotides simulated from, for -c: counted before -vcf adds a copy of each
   // chromosome per allele, so -c is the depth summed over the alleles, as for the reference alone
   size_t ref_length = reffasta->seq_l_total;
-  if(mypars->vcf_file)
-    add_variants_from_vcf(reffasta,mypars->vcf_file,mypars->indiv_idx,mypars->indiv_name,mypars->vcf_dump,mypars->flanking_region,&bedfilesample,&ref_length);
+  if(mypars->vcf_file){
+    BedEntry *keep = NULL;
+    int nkeep = 0;
+    if(mypars->bed_file)
+      reffasta = whole_chromosomes_of_regions(reffasta,mypars->reference,&keep,&nkeep);
+    add_variants_from_vcf(reffasta,mypars->vcf_file,mypars->indiv_idx,mypars->indiv_name,mypars->vcf_dump,mypars->flanking_region,&bedfilesample,&ref_length,keep,nkeep);
+    free(keep);
+  }
   if(mypars->coverage > 0.0)
     set_reads_from_coverage(mypars,ref_length);
   if(mypars->mutation_rate > 0.0 || mypars->ref_variations > 0)

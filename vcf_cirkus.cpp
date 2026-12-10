@@ -167,7 +167,7 @@ static void apply_variants(fasta_sampler *fs,int chr_idx,int ploidy,std::vector<
   }
 }
 
-// -flanking: the regions around the variants of one chromosome
+// -flanking, -bed or -bed-complement: the regions of one chromosome to simulate from
 typedef struct{
   int chr_idx;                                     // the chromosome (copy 0) in fs
   int ploidy;
@@ -195,11 +195,19 @@ static std::vector<std::pair<long,long> > flank_and_merge(const std::vector<vcf_
 }
 
 // a reference position in the coordinates of a copy: shifted by the length changes of the variants
-// applied to that copy that end at or before it (a region boundary is never inside a variant)
+// applied to that copy that end at or before it. A -flanking boundary is never inside a variant, a
+// -bed boundary can be: it is then the same distance into the allele, at most its end.
 static long ref_to_copy(const std::vector<applied_variant> &applied,long p){
   long shift = 0;
-  for(size_t i=0;i<applied.size() && applied[i].pos + applied[i].ref_len <= p;i++)
-    shift += applied[i].delta;
+  for(size_t i=0;i<applied.size() && applied[i].pos < p;i++){
+    if(applied[i].pos + applied[i].ref_len <= p)
+      shift += applied[i].delta;
+    else{
+      long into = p - applied[i].pos;
+      long allele_len = applied[i].ref_len + applied[i].delta;
+      return applied[i].pos + shift + (into < allele_len ? into : allele_len);
+    }
+  }
   return p + shift;
 }
 
@@ -208,7 +216,10 @@ static long ref_to_copy(const std::vector<applied_variant> &applied,long p){
 static void vcf_set_regions(fasta_sampler *fs,std::vector<region_set> &regions){
   std::vector<BedEntry> entries;
   for(size_t r=0;r<regions.size();r++){
-    int *copies = fs->pldmap[regions[r].chr_idx];
+    // a chromosome without records in the VCF has no copies, only itself
+    int self[1] = {regions[r].chr_idx};
+    ploidymap::iterator pl = fs->pldmap.find(regions[r].chr_idx);
+    int *copies = pl == fs->pldmap.end() ? self : pl->second;
     for(int k=0;k<regions[r].ploidy;k++){
       const char *name = fs->seqs_names[copies[k]];
       if(strlen(name) >= MAX_CHROM_NAME_LEN){
@@ -221,12 +232,13 @@ static void vcf_set_regions(fasta_sampler *fs,std::vector<region_set> &regions){
         strcpy(be.chromosome,name);
         be.start = ref_to_copy(regions[r].applied[k],regions[r].ref_regions[i].first) + 1;
         be.end = ref_to_copy(regions[r].applied[k],regions[r].ref_regions[i].second);
-        entries.push_back(be);
+        if(be.end >= be.start) // a -bed region inside a deletion is empty on that copy
+          entries.push_back(be);
       }
     }
   }
   if(entries.empty()){
-    fprintf(stderr,"Error: the sample has no variants, so -flanking leaves nothing to simulate from\n");
+    fprintf(stderr,"Error: there is nothing left to simulate from: -flanking with a sample without variants, or -bed regions deleted by the variants\n");
     exit(1);
   }
   free(fs->BedReferenceEntries);
@@ -235,7 +247,12 @@ static void vcf_set_regions(fasta_sampler *fs,std::vector<region_set> &regions){
   fs->BedReferenceCount = entries.size();
 }
 
-int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int id,const char* Name,long flanking,size_t *flanking_ref_length){
+static bool region_set_before(const region_set &a,const region_set &b){
+  return a.chr_idx < b.chr_idx;
+}
+
+int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int id,const char* Name,long flanking,size_t *flanking_ref_length,
+                     const BedEntry *keep,int nkeep){
   /*
     add_vcf_variants - Adds the variants of one sample from a VCF/BCF file to the reference: every chromosome
     with variants gets one copy per allele (ploidy), and in copy k each variant's REF is replaced by the
@@ -249,6 +266,10 @@ int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int id,const char
                      N nucleotides on each side of the variants (see vcf_set_regions), for fasta_sampler_keep_regions
     @param flanking_ref_length: if not NULL and flanking >= 0, set to the number of reference nucleotides in
                      those regions, counted once whatever the ploidy (for the number of reads of -c)
+    @param keep, nkeep: for -bed and -bed-complement (with flanking -1): the regions to simulate from, in the
+                     coordinates of the reference (name, 1-based inclusive start and end). fs->BedReferenceEntries
+                     is set to these regions on every copy, in the coordinates of that copy, as for -flanking.
+                     fs must hold the whole chromosomes, so the variants are found by their chromosome.
 
     #CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	HG00096	HG00097	HG00099
 
@@ -285,7 +306,7 @@ int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int id,const char
       char2int::iterator it = fs->char2idx.find(chr);
       int idx = (it == fs->char2idx.end() || it->second >= OrigFastaEntry) ? -1 : it->second;
       if(idx == -1)
-        fprintf(stderr,"\t-> Chromosome %s from the VCF is not in the reference (or not selected with -chr), its variants are skipped\n",chr);
+        fprintf(stderr,"\t-> Chromosome %s from the VCF is not in the reference (or not selected with -chr or -bed), its variants are skipped\n",chr);
       found = rid2fs.insert(std::make_pair(brec->rid,idx)).first;
     }
     int fai_chr = found->second;
@@ -353,6 +374,38 @@ int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int id,const char
     }
   }
 
+  // -bed, -bed-complement: the given regions on every chromosome, also those without variants
+  if(nkeep > 0){
+    std::map<int,std::vector<std::pair<long,long> > > keep_chr; // half-open, reference coordinates
+    for(int i=0;i<nkeep;i++){
+      char2int::iterator it = fs->char2idx.find(keep[i].chromosome);
+      if(it == fs->char2idx.end() || it->second >= OrigFastaEntry){
+        fprintf(stderr,"Error: the region %s:%d-%d is not in the reference\n",keep[i].chromosome,keep[i].start,keep[i].end);
+        exit(1);
+      }
+      keep_chr[it->second].push_back(std::make_pair((long) keep[i].start - 1,(long) keep[i].end));
+    }
+    std::vector<region_set> with_variants;
+    with_variants.swap(regions);
+    for(size_t r=0;r<with_variants.size();r++){
+      if(keep_chr.count(with_variants[r].chr_idx)){
+        with_variants[r].ref_regions = keep_chr[with_variants[r].chr_idx];
+        regions.push_back(with_variants[r]);
+      }
+    }
+    for(std::map<int,std::vector<std::pair<long,long> > >::iterator it=keep_chr.begin();it!=keep_chr.end();it++){
+      if(variants.count(it->first))
+        continue;
+      region_set rs;
+      rs.chr_idx = it->first;
+      // a chromosome with records but no variants for the sample has copies too, as without -bed
+      rs.ploidy = chr_ploidy.count(it->first) ? chr_ploidy[it->first] : 1;
+      rs.ref_regions = it->second;
+      regions.push_back(rs);
+    }
+    std::stable_sort(regions.begin(),regions.end(),region_set_before);
+  }
+
   // Update sequence names with sample information: <chr>_<sample>_allele_0
   for(int i = 0; i < OrigFastaEntry;i++){
     int new_length = snprintf(NULL, 0, "%s_%s_allele_0",fs->seqs_names[i],sample_name);
@@ -365,7 +418,7 @@ int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int id,const char
     fs->char2idx[new_name] = i;
   }
 
-  if(flanking >= 0)
+  if(flanking >= 0 || nkeep > 0)
     vcf_set_regions(fs,regions);
   if(flanking >= 0 && flanking_ref_length != NULL)
     *flanking_ref_length = ref_length_in_regions;
