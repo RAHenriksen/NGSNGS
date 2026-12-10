@@ -48,6 +48,40 @@ ${PRG} -i ${IN} -r 1000 -t 1 -s 1 -l 100 -seq SE -ne -mf ${MF} -f fa -o MycoBact
 #md5sum MycoBactMFSE.fa
 handle_error
 
+# The rows of -mf are for the 5' and 3' ends of the molecule, on both strands. A profile with only
+# C>T (50%) at the first 5' base: the reads of both strands (S0 and S1) must have C>T at their first
+# base and no other change; with the profile on the wrong end, S1 reads had G>A at their last base.
+awk 'BEGIN{ for(end=0;end<2;end++) for(b=0;b<4;b++) for(p=1;p<=5;p++){
+        r = (b==0) ? "1\t1\t1\t1" : (b==1) ? "0\t1\t1\t1" : (b==2) ? "0\t0\t1\t1" : "0\t0\t0\t1"
+        if(end==0 && b==3 && p==1) r = "0\t0.5\t0.5\t1"
+        print r } }' > AsymMF.txt
+${PRG} -i ${IN} -r 2000 -t 1 -s 1 -l 100 -seq SE -ne -mf AsymMF.txt -f fa -o MycoBactAsymMF
+handle_error
+gzip -dc ${IN} | awk '
+    FNR==NR { if ($0 !~ /^>/) ref = ref toupper($0); next }
+    /^>/ { name = substr($1, 2); next }
+    {
+        split(name, a, ":"); split(a[2], b, "-"); split(b[2], c, "_"); s = substr(name, index(name, "_S") + 2, 1)
+        frag = substr(ref, b[1], c[1] - b[1] + 1)
+        if (s == 1) { r = ""; for (i = length(frag); i >= 1; i--) r = r comp[substr(frag, i, 1)]; frag = r }
+        if (substr(frag, 1, 1) == "C") { nC[s]++; if (substr($0, 1, 1) == "T") ct[s]++ }
+        else if (substr($0, 1, 1) != substr(frag, 1, 1)) other[s]++
+        for (i = 2; i <= length($0); i++) if (substr($0, i, 1) != substr(frag, i, 1)) other[s]++
+    }
+    BEGIN { comp["A"] = "T"; comp["T"] = "A"; comp["G"] = "C"; comp["C"] = "G"; comp["N"] = "N" }
+    END {
+        bad = 0
+        for (s = 0; s <= 1; s++) {
+            f = nC[s] ? ct[s] / nC[s] : 0
+            printf "S%d: C>T at the 5%s base %d of %d (%.2f), other changes %d\n", s, "'"'"'", ct[s], nC[s], f, other[s]
+            if (nC[s] < 100 || f < 0.4 || f > 0.6 || other[s] > 0) bad = 1
+        }
+        exit bad
+    }' - MycoBactAsymMF.fa
+if [ $? -ne 0 ]; then
+    echo "The -mf profile is not on the 5' end of the molecules of both strands"; exit 1;
+fi
+
 echo "---------------------------------------------------------------------------------------------------------------"
 echo "2) Testing Single-end bdamage - cycle specific mismatch matrix from metagenomic dataset"
 echo "---------------------------------------------------------------------------------------------------------------"
