@@ -36,7 +36,7 @@ void mrand_destroy(mrand_t *mr){
   delete mr;
 }
 
-mrand_t *mrand_alloc(int type_a,long int seedval){
+mrand_t *mrand_alloc(int type_a,int64_t seedval){
   /*
   mrand_alloc - Allocates and initializes a random number generator structure (mrand_t) based on a specified type.
   

@@ -17,7 +17,7 @@ typedef struct{
 }fraglen_t;
 
 fraglen_t *fraglen_alloc(int type,double par1,double par2,int no_row,double* FreqArray,int* FragArray,
-                          int RandType,unsigned int Thread_Seed);
+                          int RandType,int64_t Thread_Seed);
 void fraglen_destroy(fraglen_t *sf);
 void fraglen_read_file(int& number,int*& Length,double*& Frequency,const char* filename);
 int fraglen_draw(fraglen_t *sf);

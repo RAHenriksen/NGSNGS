@@ -110,7 +110,7 @@ int fraglen_draw(fraglen_t *sf){
 }
 
 fraglen_t *fraglen_alloc(int type,double par1,double par2,int no_row,double* FreqArray,int* FragArray,
-                          int RandType,unsigned int Thread_Seed){
+                          int RandType,int64_t Thread_Seed){
   /*
   fraglen_alloc - Allocates a fragment length sampler.
 
@@ -136,9 +136,16 @@ fraglen_t *fraglen_alloc(int type,double par1,double par2,int no_row,double* Fre
   fp->noRow = type == 1 ? no_row : 0;
   fp->Frag_len = type == 1 ? FragArray : NULL;
   fp->Frequency = type == 1 ? FreqArray : NULL;
-  // -ld uses its own stream: Thread_Seed is below 2^32, so this seed is never a thread's seed.
+  // -ld uses its own stream. A thread seed below 2^32 (all seeds of -s up to 2147483) gets 2^32 added,
+  // as before; a larger one is mixed, which gives a seed that no thread of the run has in practice.
   // -lf still uses the thread's seed, which keeps its output unchanged for now.
-  long int seed = type >= 2 ? (((long int)1 << 32) | Thread_Seed) : (long int) Thread_Seed;
+  int64_t seed = Thread_Seed;
+  if(type >= 2){
+    if(Thread_Seed >= 0 && Thread_Seed < ((int64_t)1 << 32))
+      seed = ((int64_t)1 << 32) | Thread_Seed;
+    else
+      seed = (int64_t) (((uint64_t) Thread_Seed ^ 0x5851f42d4c957f2dULL) * 0x9e3779b97f4a7c15ULL);
+  }
   fp->mr = mrand_alloc(RandType,seed);
   return fp;
 }

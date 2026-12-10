@@ -90,7 +90,10 @@ void* Sampling_threads(void *arg) {
   Parsarg_for_Sampling_thread *struct_obj = (Parsarg_for_Sampling_thread*) arg;
 
   // local thread seeed ensuring each thread have a local seed 
-  unsigned int loc_seed = struct_obj->threadseed+struct_obj->threadno; 
+  int64_t loc_seed = struct_obj->threadseed+struct_obj->threadno;
+  // seeds that fitted the old 32-bit seed (-s up to 2147483) give the thread seed they always gave
+  if(struct_obj->threadseed >= INT32_MIN && struct_obj->threadseed <= INT32_MAX)
+    loc_seed = (uint32_t) ((uint32_t) struct_obj->threadseed + (uint32_t) struct_obj->threadno);
   
   // allocate memory for random sampling structure used for sampling with Alias method
   mrand_t *rand_alloc = mrand_alloc(struct_obj->rng_type,loc_seed);

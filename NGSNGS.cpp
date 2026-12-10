@@ -104,6 +104,7 @@ int main(int argc,char **argv){
     double readcov = mypars->coverage;
 
     // OS specific random number generator
+    int rng_given = mypars->rng_type != -1;
     if (mypars->rng_type == -1){
       #if defined(__linux__) || defined(__unix__)
         mypars->rng_type = 0;
@@ -114,7 +115,19 @@ int main(int argc,char **argv){
       #   error "Unknown compiler"
       #endif
     }
-    
+    {
+      // the command of the @PG line gets the seed and the generator if they were not given,
+      // so that the output file is enough to repeat the run
+      kstring_t cmd = {0,0,NULL};
+      kputs(mypars->command,&cmd);
+      if(!mypars->seed_given)
+        ksprintf(&cmd,"-s %lld ",(long long) mypars->seed_arg);
+      if(!rng_given)
+        ksprintf(&cmd,"-rng %d ",mypars->rng_type);
+      free(mypars->command);
+      mypars->command = cmd.s;
+    }
+
     if (mypars->reference == NULL){die("Input reference file not recognized, provide -i | --input");}
     if (mypars->out_name == NULL){die("Output filename not provided, provide -o.");}
     
@@ -274,12 +287,8 @@ int main(int argc,char **argv){
     }
 
     fprintf(stderr,"\t-> Number of contigs/scaffolds/chromosomes in input file (-i): \'%s\': %d\n",mypars->reference,chr_total);
-    if(mypars->seed_given == 1){
-      fprintf(stderr,"\t-> Seed is provided (-s): %d\n",mypars->seed/1000);
-    }
-    else{
-      fprintf(stderr,"\t-> Seed is set at current calendar time: %d\n",mypars->seed);
-    }
+    fprintf(stderr,"\t-> Seed and random number generator: -s %lld -rng %d (%s; repeat the run with these options)\n",
+            (long long) mypars->seed_arg,mypars->rng_type,mypars->seed_given ? "seed given with -s" : "seed drawn from the time and the process ID");
     fprintf(stderr,"\t-> Number of sampling threads used (-t): %d and number of compression threads (-t2): %d\n",mypars->threads,mypars->compress_threads);
 
     if (readcov == 0.0){fprintf(stderr,"\t-> Number of reads to be simulated (-r): %zu\n",mypars->nreads);}

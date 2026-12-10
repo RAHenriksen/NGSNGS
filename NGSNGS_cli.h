@@ -4,6 +4,7 @@
 #include <ctime>
 #include <cstring>
 #include <cstdio>
+#include <cstdint>
 enum outputformat_e {unknownT, faT, fagzT, fqT, fqgzT, samT, bamT,cramT };
 enum seqtype_e {unknownTT, SE,PE};
 enum dist_e {unknownDist,Uni,Norm,LogNorm,Pois,Exp,Gam};
@@ -15,8 +16,9 @@ typedef struct{
   int compress_threads;       //compression threads for the output (-t2)
   size_t nreads;              //number of reads (-r), or computed from -c
   double coverage;            //depth of coverage (-c)
-  int seed;                   //seed (-s, stored times 1000), or the time if -s is not given
-  int seed_given;             //1 if the seed was given with -s, 0 if it is the time
+  int64_t seed;               //the seed of -s (seed_arg) times 1000; the thread seeds are seed+threadno
+  int64_t seed_arg;           //the value of -s, or the one drawn from the time and the PID if -s is not given
+  int seed_given;             //1 if the seed was given with -s, 0 if it was drawn
   outputformat_e out_format;  //-f: fa, fa.gz, fq, fq.gz, sam, bam, cram
   char *out_name;             //prefix of the output files (-o)
   char *vcf_dump;             //prefix of the file with the variants added from -vcf (-DumpVCF)

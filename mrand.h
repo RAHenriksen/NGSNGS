@@ -58,7 +58,7 @@ typedef struct mrand_t{
 //type=3 is erand, the most recent member of the family.
 //type=4 is ran from nr
 //type=5 is xoshiro256+ (Blackman & Vigna 2021), inlined below
-mrand_t *mrand_alloc(int type_a, long int seedval);
+mrand_t *mrand_alloc(int type_a, int64_t seedval);
 void mrand_destroy(mrand_t *mr);
 double mrand_pop_other(mrand_t *mr);
 
