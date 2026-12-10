@@ -229,8 +229,9 @@ for f in L1000SE.bam L1000PE.bam; do
     samtools view $f | awk -F'\t' '
         {
             match($1, /:[0-9]+-[0-9]+_length:/); split(substr($1, RSTART + 1, RLENGTH - 9), b, "-"); beg = b[1]; end = b[2]
-            if (and($2, 16)) { if ($4 + length($10) - 1 != end) bad++ } else if ($4 != beg) bad++
-            if (and($2, 1) && $9 != (and($2, 16) ? -(end - beg + 1) : end - beg + 1)) bad++
+            rev = int($2 / 16) % 2; paired = $2 % 2   # FLAG bits 16 and 1, without and(): not in the MacOS awk
+            if (rev) { if ($4 + length($10) - 1 != end) bad++ } else if ($4 != beg) bad++
+            if (paired && $9 != (rev ? -(end - beg + 1) : end - beg + 1)) bad++
             strand[substr($1, index($1, "_S") + 2, 1)]++
         }
         END { exit (bad > 0 || strand[0] < 100 || strand[1] < 100) }'
