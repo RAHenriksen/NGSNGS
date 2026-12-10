@@ -493,12 +493,13 @@ int help_page(FILE *fp){
   fprintf(fp,"\t-t   | --threads: \t\t Number of sampling threads, default = 1.\n");
   fprintf(fp,"\t-t2  | --threads2: \t\t Number of compression threads, default = 0.\n");
   fprintf(fp,"\t-s   | --seed: \t\t\t Random seed, default = drawn from the time and the process ID; it is printed and put in the @PG line.\n");
-  fprintf(fp,"\t-rng | --rand: \t\t\t Pseudo-random number generator, OS specific\n");
+  fprintf(fp,"\t-rng | --rand: \t\t\t Pseudo-random number generator, default = 0 on Linux and 3 on MacOS.\n");
   fprintf(fp,"\t\t <0,1,2,3,4,5> \n"); 
   fprintf(fp,"\t\t 0 :  \t\t\t drand48_r, default for linux or unix, not available for MacOS.\n"); 
-  fprintf(fp,"\t\t 1 :  \t\t\t std::uniform_int_distribution\n"); 
+  fprintf(fp,"\t\t 1 :  \t\t\t std::default_random_engine, depends on the C++ library.\n"); 
   fprintf(fp,"\t\t 2 :  \t\t\t rand_r\n"); 
   fprintf(fp,"\t\t 3 :  \t\t\t erand48, default for MacOS.\n"); 
-  fprintf(fp,"\t\t 5 :  \t\t\t xoshiro256+, fastest.\n"); 
+  fprintf(fp,"\t\t 4 :  \t\t\t Ran from Numerical Recipes.\n"); 
+  fprintf(fp,"\t\t 5 :  \t\t\t xoshiro256+, the fastest, and the same on every platform.\n"); 
   return 0;
 }

@@ -142,12 +142,14 @@ int amplicon_help_page(FILE *fp){
   fprintf(fp,"\t Nucleotide sequence with corresponding quality score w. different compression levels. \n\t\t <fq||fastq> \n\t\t <fq.gz||fastq.gz>\t\n"); 
   fprintf(fp,"\t Sequence Alignment Map w. different compression levels. \n\t\t <sam||bam>\n"); 
   fprintf(fp,"-s   | --seed: \t\t Random seed, default = drawn from the time and the process ID; it is printed and put in the @PG line of sam/bam output.\n");
-  fprintf(fp,"-rng | --rand: \t\t Pseudo-random number generator, OS specific\n");
-  fprintf(fp,"\t <0,1,2,3> \n"); 
+  fprintf(fp,"-rng | --rand: \t\t Pseudo-random number generator, default = 0 on Linux and 3 on MacOS.\n");
+  fprintf(fp,"\t <0,1,2,3,4,5> \n"); 
   fprintf(fp,"\t 0 :  \t drand48_r, default for linux or unix, not available for MacOS.\n"); 
-  fprintf(fp,"\t 1 :  \t std::uniform_int_distribution\n"); 
+  fprintf(fp,"\t 1 :  \t std::default_random_engine, depends on the C++ library.\n"); 
   fprintf(fp,"\t 2 :  \t rand_r\n"); 
   fprintf(fp,"\t 3 :  \t erand48, default for MacOS.\n"); 
+  fprintf(fp,"\t 4 :  \t Ran from Numerical Recipes.\n"); 
+  fprintf(fp,"\t 5 :  \t xoshiro256+, the fastest, and the same on every platform.\n"); 
   fprintf(fp,"\nSequencing errors: \n\n");
   fprintf(fp,"\t-q  | --quality: \t\t Read Quality profile to simulate nucleotide quality scores for fasta input file to generate fastq output.\n");
   fprintf(fp,"\t-qs | --qualityscore: \t\t Simulate a fixed nucleotide quality score for fasta input file to generate fastq output.\n");

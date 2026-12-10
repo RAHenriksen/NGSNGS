@@ -246,13 +246,15 @@ Read Specific:
 Simulation Specific: 
 -t   | --threads: 		 Number of sampling threads, default = 1.
 -t2  | --threads2: 		 Number of compression threads, default = 0.
--s   | --seed: 			 Random seed, default = current calendar time (s).
--rng | --rand: 			 Pseudo-random number generator, OS specific
-	 <0,1,2,3> 
+-s   | --seed: 			 Random seed, default = drawn from the time and the process ID; it is printed and put in the @PG line.
+-rng | --rand: 			 Pseudo-random number generator, default = 0 on Linux and 3 on MacOS.
+	 <0,1,2,3,4,5> 
 	 0 :  			 drand48_r, default for linux or unix, not available for MacOS.
-	 1 :  			 std::uniform_int_distribution
+	 1 :  			 std::default_random_engine, depends on the C++ library.
 	 2 :  			 rand_r
 	 3 :  			 erand48, default for MacOS.
+	 4 :  			 Ran from Numerical Recipes.
+	 5 :  			 xoshiro256+, the fastest, and the same on every platform.
 ~~~~
 ### AMPLICON
 ~~~~bash
@@ -276,13 +278,15 @@ Optional:
 		 <fq.gz||fastq.gz>	
 	 Sequence Alignment Map w. different compression levels. 
 		 <sam||bam>
--s   | --seed: 		 Random seed, default = current calendar time (s).
--rng | --rand: 		 Pseudo-random number generator, OS specific
-	 <0,1,2,3> 
+-s   | --seed: 		 Random seed, default = drawn from the time and the process ID; it is printed and put in the @PG line of sam/bam output.
+-rng | --rand: 		 Pseudo-random number generator, default = 0 on Linux and 3 on MacOS.
+	 <0,1,2,3,4,5> 
 	 0 :  	 drand48_r, default for linux or unix, not available for MacOS.
-	 1 :  	 std::uniform_int_distribution
+	 1 :  	 std::default_random_engine, depends on the C++ library.
 	 2 :  	 rand_r
 	 3 :  	 erand48, default for MacOS.
+	 4 :  	 Ran from Numerical Recipes.
+	 5 :  	 xoshiro256+, the fastest, and the same on every platform.
 
 Sequencing errors:
 -q  | --quality: 	Read Quality profile to simulate nucleotide quality scores for fasta input file to generate fastq output.
@@ -365,6 +369,16 @@ Modern paired-end data with an insert size of 500, cycle length of 100 (inner di
 Modern paired-end data with overlapping reads and stochastic indels (-indel), without sequencing errors
 ~~~~bash
 ./ngsngs -i data/reference/mycobacterium_leprae.fa.gz -indel 0.005,0.001,0.1,0.2 -c 0.5 -ne -ld Uni,180,250 -seq PE -q1 data/quality/acc_freq_l150_r1.txt.gz -q2 data/quality/acc_freq_l150_r2.txt.gz -f fq -o PEreadOverlapIndel
+~~~~
+
+## Seed and random number generator
+A run is given by its options, the seed (-s) and the random number generator (-rng); the same three give the same reads (with more than one thread (-t) in another order). Without -s the seed is drawn from the time and the process ID, so runs started at the same time, e.g. the jobs of an array, get different seeds. The seed and the generator are printed, and put in the command of the @PG line of sam, bam and cram output, so a run can be repeated from its log or its output file:
+~~~~bash
+	-> Seed and random number generator: -s 2784558268990760 -rng 0 (seed drawn from the time and the process ID; repeat the run with these options)
+~~~~
+The default generator is 0 (drand48_r) on Linux and 3 (erand48) on MacOS, so the same seed gives different reads on the two. -rng 5 (xoshiro256+) gives the same reads on every platform and is about 40% faster than the default; with the same seed it gives other reads than the default generator, with the same distributions.
+~~~~bash
+./ngsngs -i data/reference/mycobacterium_leprae.fa.gz -c 1 -ld Norm,300,20 -cl 150 -seq PE -q1 data/quality/acc_freq_l150_r1.txt.gz -q2 data/quality/acc_freq_l150_r2.txt.gz -s 1 -rng 5 -f fq -o FastRng
 ~~~~
 
 ## Read ID
