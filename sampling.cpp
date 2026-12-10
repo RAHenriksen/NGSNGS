@@ -629,11 +629,6 @@ void* Sampling_threads(void *arg) {
               }
             }
           }
-          else{
-            //unaligned part
-            AlignCigar[0][0] = bam_cigar_gen(strlen(seq_r1), BAM_CSOFT_CLIP);
-            AlignCigar[1][0] = bam_cigar_gen(strlen(seq_r2), BAM_CSOFT_CLIP);
-          }
           //now reads, cigards and quals are correct 
 
           //generating sam field information - id, position etc. 
@@ -653,15 +648,6 @@ void* Sampling_threads(void *arg) {
               insert_mate = insert;
             }        
           }
-          if (struct_obj->Align == 0){
-            mapq = 255;
-            SamFlags[0] = SamFlags[1] = 4;
-            chr_idx = -1;
-            chr_idx_read = -1;
-            min_beg = -1;
-            max_end = 0;
-          }
-
           /*
           https://github.com/samtools/htslib/blob/develop/htslib/sam.h#L1040C1-L1047C1
           int bam_set1(bam1_t *bam,
@@ -673,8 +659,23 @@ void* Sampling_threads(void *arg) {
             size_t l_aux);
           */
 
-          //we have set the parameters accordingly above for no align and PE
-          if (SE==struct_obj->SeqType){
+          if (struct_obj->Align == 0){
+            // -na: unmapped records, with the reads as sequenced. Read 1 and 2 of a pair are flagged
+            // 77 (paired, unmapped, mate unmapped, first) and 141 (... last); RNAME, RNEXT and
+            // CIGAR are '*', and POS, PNEXT and TLEN are 0, as the SAM format has it for unmapped reads
+            bam_set1(struct_obj->list_of_reads[struct_obj->LengthData++],
+              strlen(READ_ID),READ_ID,
+              (PE==struct_obj->SeqType) ? (BAM_FPAIRED|BAM_FUNMAP|BAM_FMUNMAP|BAM_FREAD1) : BAM_FUNMAP,
+              -1,-1,255,0,NULL,-1,-1,0,
+              strlen(seq_r1),seq_r1,qual_r1,l_aux);
+            if (PE==struct_obj->SeqType)
+              bam_set1(struct_obj->list_of_reads[struct_obj->LengthData++],
+                strlen(READ_ID),READ_ID,BAM_FPAIRED|BAM_FUNMAP|BAM_FMUNMAP|BAM_FREAD2,
+                -1,-1,255,0,NULL,-1,-1,0,
+                strlen(seq_r2),seq_r2,qual_r2,l_aux);
+          }
+
+          else if (SE==struct_obj->SeqType){
             mpos = -1;
             if (struct_obj->DoNonBiotin){
               if (FragNo==1||FragNo==3){
@@ -693,7 +694,7 @@ void* Sampling_threads(void *arg) {
           }
           
           //write PE also
-          if (PE==struct_obj->SeqType){
+          else if (PE==struct_obj->SeqType){
             if (struct_obj->DoNonBiotin){
               if (strandR1 == 0){
                 if (FragNo==1||FragNo==3){

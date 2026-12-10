@@ -81,6 +81,19 @@ handle_error
 samtools view MycoBactBamPEOutNa.bam > BamPEna.txt
 handle_error
 
+# -na writes unmapped pairs: flags 77 and 141, POS and PNEXT 0, CIGAR '*'. The records must be valid
+# SAM text (htslib refuses a negative POS there), and samtools fastq must find read 1 and 2 of each pair
+samtools view -h MycoBactBamPEOutNa.bam | samtools view -c - > NaCount.txt
+handle_error
+awk -F'\t' '!(($2 == 77 || $2 == 141) && $4 == 0 && $6 == "*" && $8 == 0 && $9 == 0) { bad++ } END { exit bad > 0 }' BamPEna.txt
+if [ $? -ne 0 ] || [ "$(cat NaCount.txt)" -ne 2000 ]; then
+    echo "The -na records are not unmapped pairs with POS and PNEXT 0"; exit 1;
+fi
+samtools fastq -1 NaR1.fq -2 NaR2.fq -0 NaOther.fq -s NaSingle.fq MycoBactBamPEOutNa.bam 2>/dev/null
+if [ $(wc -l < NaR1.fq) -ne 4000 ] || [ $(wc -l < NaR2.fq) -ne 4000 ] || [ -s NaOther.fq ] || [ -s NaSingle.fq ]; then
+    echo "samtools fastq does not find the 1000 pairs of the -na output"; exit 1;
+fi
+
 echo " "
 echo "---------------------------------------------------------------------------------------------------------------"
 echo "3) Testing fastq compression"
