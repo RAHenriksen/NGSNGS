@@ -12,16 +12,8 @@ ALWAYS_FLAGS=-std=c++11
 
 FLAGS=-O3
 
-LIBS = -lz -lm -lbz2 -llzma -lpthread -lcurl
-
-## add isins crypto trick, copied from ANGSD makefile, which is based on something from samtools
-CRYPTO_TRY=$(shell echo 'int main(){}'|$(CXX) -x c++ - -lcrypto 1>/dev/null 2>/dev/null; echo $$?)
-ifeq "$(CRYPTO_TRY)" "0"
-$(info Crypto library is available to link; adding -lcrypto to LIBS)
-LIBS += -lcrypto
-else
-$(info Crypto library is not available to link; will not use -lcrypto)
-endif
+# NGSNGS itself needs zlib, libm and pthreads; anything else is what htslib was built with
+LIBS = -lz -lm -lpthread
 
 CXXFLAGS += $(FLAGS) $(ALWAYS_FLAGS)
 
@@ -31,8 +23,27 @@ $(info HTSSRC defined)
 CXXFLAGS += -I$(realpath $(HTSSRC))
 # the static library must come before the libraries it depends on (-lz etc.)
 HTSLIB = $(realpath $(HTSSRC))/libhts.a
+# A static libhts.a needs the libraries htslib was built with (libcurl only if it was).
+# htslib's ./configure && make writes them to htslib_static.mk; without that file (htslib
+# built without ./configure) link everything htslib may use.
+HTS_STATIC_MK = $(wildcard $(realpath $(HTSSRC))/htslib_static.mk)
+ifneq "$(HTS_STATIC_MK)" ""
+include $(HTS_STATIC_MK)
+$(info Linking the libraries htslib was built with: $(HTSLIB_static_LIBS))
+LDFLAGS += $(HTSLIB_static_LDFLAGS)
+LIBS += $(HTSLIB_static_LIBS)
+else
+$(info No htslib_static.mk in $(HTSSRC); linking -lbz2 -llzma -lcurl, which htslib may need)
+LIBS += -lbz2 -llzma -lcurl
+## add isins crypto trick, copied from ANGSD makefile, which is based on something from samtools
+CRYPTO_TRY=$(shell echo 'int main(){}'|$(CXX) -x c++ - -lcrypto 1>/dev/null 2>/dev/null; echo $$?)
+ifeq "$(CRYPTO_TRY)" "0"
+LIBS += -lcrypto
+endif
+endif
 else
 $(info HTSSRC not defined, assuming systemwide installation -lhts)
+# a shared libhts brings the libraries it needs itself
 HTSLIB = -lhts
 endif
 

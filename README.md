@@ -49,6 +49,23 @@ make
 cd ../NGSNGS; make HTSSRC=../htslib
 ```
 
+NGSNGS links the libraries HTSlib was built with. A plain `make` in htslib uses libcurl, libbz2 and liblzma, so their development files must be installed. If one of them is missing (e.g. libcurl, which NGSNGS does not need), build HTSlib with `./configure` and leave it out:
+```
+cd htslib
+git submodule update --init --recursive
+autoreconf -i
+./configure --disable-libcurl
+make
+
+cd ../NGSNGS; make HTSSRC=../htslib
+```
+
+### Install NGSNGS with conda
+A prebuilt NGSNGS is available from bioconda:
+```
+conda install -c bioconda ngsngs
+```
+
 ### Install NGSNGS with systemwide installation of htslib
 To install NGSNGS do:
 ```
