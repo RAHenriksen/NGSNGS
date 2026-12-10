@@ -94,23 +94,19 @@ void add_indel(mrand_t *mr,char **fragp,size_t *cap,int readlength,double *pars,
       // pars[1] Creates deletions based on insertion rate (prob) and alters the fragment
       ops[1]++;
       int len = Random_geometric_k(pars[3],mr)+1; //deletion length parameter pars[3]
+      // a deletion that runs past the end of the fragment deletes the bases from beg to the end,
+      // and the dump has the number of bases deleted; it never deletes the whole fragment
+      // (beg < end-1, so at least one base is deleted)
+      if(len > end-beg)
+        len = end-beg;
+      if(len > end-1)
+        len = end-1;
       ksprintf(DelOps,"[%d,%d:%d],",beg+offset,beg-cumlen+offset,len);
       cumlen = cumlen+len;
-        /*
-        Handle two deletion cases:
-         1) Deletion occurs in the middle of the fragment, and we shift the remaining nucleotides to the left.
-         2) Deletion covers the rest of the fragment, truncating it.
-        */
-        if(len+beg>end){
-          //case 2: truncate
-          frag[beg+1] = '\0';
-          end = beg+1;
-        }else{
-          //Case 1: Shift the fragment to the left to remove the deleted section
-          memmove(frag + beg, frag+(beg+len), end-(beg+len));
-          end -= len;
-          frag[end] = '\0';
-        }
+      // shift the fragment to the left to remove the deleted bases
+      memmove(frag + beg, frag+(beg+len), end-(beg+len));
+      end -= len;
+      frag[end] = '\0';
       i++;      
       beg++;
       offset++;

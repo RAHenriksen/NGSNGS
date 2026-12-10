@@ -23,7 +23,7 @@ run(){
     # run <description> <ngsngs arguments...>; returns 1 (and counts a failure) if ngsngs fails
     name=$1; shift
     rm -f ${OUT}*
-    ${PRG} "$@" -s 1 -t 1 -o ${OUT} > /dev/null 2> ${OUT}.log.txt
+    ${PRG} "$@" -s ${SEED:-1} -t 1 -o ${OUT} > /dev/null 2> ${OUT}.log.txt
     e=$?
     if [ $e -ne 0 ]; then fail "$name: exit $e"; return 1; fi
 }
@@ -88,8 +88,12 @@ run "insertions -l 20000" -i ${REF} -r 20 -l 20000 -seq SE -indel 0.05,0.0,0.9,0
     && indel_lengths "insertions -l 20000" ${OUT}.fq ${OUT}_dump.txt
 run "insertions and deletions -l 100000" -i ${REF} -r 5 -l 100000 -seq SE -indel 0.05,0.05,0.9,0.9 -qs 30 -cl 200000 -DumpIndel ${OUT}_dump -f fq \
     && indel_lengths "insertions and deletions -l 100000" ${OUT}.fq ${OUT}_dump.txt
-run "deletions -lf" -i ${REF} -r 1000 -lf ${LF} -seq SE -indel 0.0,0.05,0.0,0.9 -qs 30 -cl 30000 -DumpIndel ${OUT}_dump -f fq \
-    && indel_lengths "deletions -lf" ${OUT}.fq ${OUT}_dump.txt
+# deletions that run past the end of a fragment: several seeds, as a single seed may not have one
+for SEED in 1 2 3 4 5 6 7 8 9 10; do
+    run "deletions -lf -s ${SEED}" -i ${REF} -r 1000 -lf ${LF} -seq SE -indel 0.0,0.05,0.0,0.9 -qs 30 -cl 30000 -DumpIndel ${OUT}_dump -f fq \
+        && indel_lengths "deletions -lf -s ${SEED}" ${OUT}.fq ${OUT}_dump.txt
+done
+unset SEED
 
 if [ $fails -gt 0 ]; then
     echo "$fails long fragment check(s) failed"
