@@ -398,29 +398,13 @@ void* Sampling_threads(void *arg) {
     for (int FragNo = 0+Groupshift; FragNo < FragTotal; FragNo+=iter){
       qual_r1[0] = qual_r2[0] = seq_r1[0] = seq_r2[0] = '\0';
 
-      if(SE==struct_obj->SeqType){
-        if(struct_obj->DoNonBiotin){
-          strncpy(seq_r1,FragRes[FragNo],maxbases);
-        }
-        else{
-          if (strandR1 == 0){
-            strncpy(seq_r1,FragRes[FragNo],maxbases);
-          }
-          else{
-            strncpy(seq_r1,FragRes[FragNo]+(fragmentLength-maxbases),maxbases);
-          }
-        }
-      }      
-      else if(PE==struct_obj->SeqType){
-        if (strandR1 == 0){
-          strncpy(seq_r1,FragRes[FragNo],maxbases);
-          strncpy(seq_r2,FragRes[FragNo]+(fragmentLength-maxbases),maxbases);
-        }
-        else{
-          strncpy(seq_r1,FragRes[FragNo]+(fragmentLength-maxbases),maxbases);
-          strncpy(seq_r2,FragRes[FragNo],maxbases);
-        }
-      }
+      // FragRes[FragNo] is the molecule from its 5' to its 3' end, on either strand: read 1 is its
+      // first bases, and read 2 is its last bases (reverse complemented below), so the reads of a
+      // pair face each other (FR). This used to be the other way round for the reads of strand 1,
+      // which then came from the 3' end of the molecule when it was longer than the read.
+      strncpy(seq_r1,FragRes[FragNo],maxbases);
+      if(PE==struct_obj->SeqType)
+        strncpy(seq_r2,FragRes[FragNo]+(fragmentLength-maxbases),maxbases);
     
       // discard the read (both reads of a pair) if more than MAX_N_FRACTION of a read is N, as wgsim -A
       if(too_many_n(seq_r1) || (PE==struct_obj->SeqType && too_many_n(seq_r2)))
@@ -675,57 +659,41 @@ void* Sampling_threads(void *arg) {
                 strlen(seq_r2),seq_r2,qual_r2,l_aux);
           }
 
-          else if (SE==struct_obj->SeqType){
-            mpos = -1;
-            if (struct_obj->DoNonBiotin){
-              if (FragNo==1||FragNo==3){
-                min_beg = max_end-strlen(seq_r1);
-              }
+          else{
+            // a read on the reverse strand ends where the fragment ends; one on the forward strand
+            // starts where it starts. naligned leaves out the adapter and poly-G bases (soft clipped)
+            hts_pos_t pos[2];
+            for(int r=0;r<2;r++){
+              pos[r] = (SamFlags[r] & BAM_FREVERSE) ? max_end-naligned[r] : min_beg;
+              if(pos[r] < 0) pos[r] = 0; // insertions can make a read longer than the reference it covers
             }
-
-            // store bam information
-            bam_set1(struct_obj->list_of_reads[struct_obj->LengthData++],
-              strlen(READ_ID),READ_ID,
-              SamFlags[0],chr_idx,min_beg,mapq,
-              n_cigar[0],AlignCigar[0],
-              chr_idx_read,mpos,insert_mate,
-              strlen(seq_r1),seq_r1,qual_r1,
-              l_aux);
-          }
-          
-          //write PE also
-          else if (PE==struct_obj->SeqType){
-            if (struct_obj->DoNonBiotin){
-              if (strandR1 == 0){
-                if (FragNo==1||FragNo==3){
-                  // sam flags 81 and 161 
-                  //reverse the start and end positions
-                  min_beg = max_end-strlen(seq_r1);
-                  max_end = posB+strlen(seq_r2); //adding strlen(seq_r2) since its removed further down on line 641 in the case of read 1 being on opposite strand 
-                }
-              }
-              else if (strandR1 == 1){
-                if (FragNo==0||FragNo==2){
-                  // sam flags 81 and 161 
-                  //reverse the start and end positions
-                  min_beg = max_end-strlen(seq_r1);
-                  max_end = posB+strlen(seq_r2); //adding strlen(seq_r2) since its removed further down on line 641 in the case of read 1 being on opposite strand 
-                }
-              }
+            if (SE==struct_obj->SeqType){
+              mpos = -1;
+              bam_set1(struct_obj->list_of_reads[struct_obj->LengthData++],
+                strlen(READ_ID),READ_ID,
+                SamFlags[0],chr_idx,pos[0],mapq,
+                n_cigar[0],AlignCigar[0],
+                chr_idx_read,mpos,insert_mate,
+                strlen(seq_r1),seq_r1,qual_r1,
+                l_aux);
             }
-            bam_set1(struct_obj->list_of_reads[struct_obj->LengthData++],
-            strlen(READ_ID),READ_ID,
-            SamFlags[0],chr_idx,min_beg,mapq,
-            n_cigar[0],AlignCigar[0],
-            chr_idx_read,max_end-strlen(seq_r2),insert_mate,
-            strlen(seq_r1),seq_r1,qual_r1,
-            l_aux);
-
-            bam_set1(struct_obj->list_of_reads[struct_obj->LengthData++],
-            strlen(READ_ID),READ_ID,SamFlags[1],chr_idx,max_end-strlen(seq_r2),mapq,
-            n_cigar[1],AlignCigar[1],
-            chr_idx_read,min_beg,0-insert_mate,
-            strlen(seq_r2),seq_r2,qual_r2,l_aux);
+            else if (PE==struct_obj->SeqType){
+              // TLEN is positive for the leftmost read of the pair, the forward one
+              hts_pos_t tlen1 = (SamFlags[0] & BAM_FREVERSE) ? -insert_mate : insert_mate;
+              bam_set1(struct_obj->list_of_reads[struct_obj->LengthData++],
+                strlen(READ_ID),READ_ID,
+                SamFlags[0],chr_idx,pos[0],mapq,
+                n_cigar[0],AlignCigar[0],
+                chr_idx_read,pos[1],tlen1,
+                strlen(seq_r1),seq_r1,qual_r1,
+                l_aux);
+              bam_set1(struct_obj->list_of_reads[struct_obj->LengthData++],
+                strlen(READ_ID),READ_ID,
+                SamFlags[1],chr_idx,pos[1],mapq,
+                n_cigar[1],AlignCigar[1],
+                chr_idx_read,pos[0],-tlen1,
+                strlen(seq_r2),seq_r2,qual_r2,l_aux);
+            }
           }
         
           if (struct_obj->LengthData < struct_obj->MaximumLength){   

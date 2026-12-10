@@ -222,6 +222,23 @@ fi
 samtools view L1000PESortMD.bam > L1000PESortMD.txt
 handle_error
 
+# The fragments (1000) are longer than the reads (150): every read starts at the 5' end of its molecule,
+# so forward reads start where the fragment starts and reverse reads end where it ends, on both strands,
+# the reads of a pair face each other (FR), and TLEN is the fragment length, positive for the forward read
+for f in L1000SE.bam L1000PE.bam; do
+    samtools view $f | awk -F'\t' '
+        {
+            match($1, /:[0-9]+-[0-9]+_length:/); split(substr($1, RSTART + 1, RLENGTH - 9), b, "-"); beg = b[1]; end = b[2]
+            if (and($2, 16)) { if ($4 + length($10) - 1 != end) bad++ } else if ($4 != beg) bad++
+            if (and($2, 1) && $9 != (and($2, 16) ? -(end - beg + 1) : end - beg + 1)) bad++
+            strand[substr($1, index($1, "_S") + 2, 1)]++
+        }
+        END { exit (bad > 0 || strand[0] < 100 || strand[1] < 100) }'
+    if [ $? -ne 0 ]; then
+        echo "The reads of $f are not at the 5' ends of their molecules on both strands"; exit 1;
+    fi
+done
+
 echo "---------------------------------------------------------------------------------------------------------------"
 echo "----------------------- V) Testing different simulation types, circular and capture ----------------------"
 echo "---------------------------------------------------------------------------------------------------------------"
