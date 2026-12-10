@@ -810,9 +810,15 @@ int main(int argc,char **argv){
         
     if (strcmp(extension, "gz") == 0) {
       BGZF* fp_tmp = bgzf_open(Amplicon_in, "r");
+      if (fp_tmp == NULL){
+        fprintf(stderr,"\t-> Could not open the amplicon input file (-a) '%s'\n",Amplicon_in);
+        exit(1);
+      }
 
-      char ch;
-      int result = bgzf_read(fp_tmp, &ch, 1);
+      // an empty or unreadable file leaves ch at 0 and is reported as an unknown format below
+      char ch = 0;
+      if (bgzf_read(fp_tmp, &ch, 1) != 1)
+        ch = 0;
       if (ch == '>'){
         filetype = 0;
         fprintf(stderr,"\t-> Amplicon mode is chosen with a compressed fasta input file\n");

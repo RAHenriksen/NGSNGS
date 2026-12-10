@@ -48,6 +48,7 @@ argStruct *getpars(int /*argc*/,char ** argv){
   mypars->Ref_input = NULL;
   mypars->RefVar_out = NULL;
   mypars->Codon = NULL;
+  mypars->Codonout = NULL;
   mypars->StopCodon = 0;
   mypars->seed = 0;
   mypars->iter = 5;
@@ -202,7 +203,7 @@ void RemoveSpecificCodon(fasta_sampler *fs,int /*seed*/,const char* codon,const 
   for(int chr_no = 0; chr_no<fs->nref;chr_no++){
     char* codonPtr = strstr(fs->seqs[chr_no], codon);
     while (codonPtr != NULL){
-      strncpy(codonPtr,codonout, 3);
+      memcpy(codonPtr,codonout, 3);
       codonPtr = strstr(fs->seqs[chr_no], codon);
     }
   }
@@ -225,6 +226,12 @@ int ProcessRef(int argc,char **argv){
       //const char *CodonFile = mypars->CodonFile;
       int seed = mypars->seed;
       int iter = mypars->iter;
+
+      // codons are copied into the reference 3 bytes at a time
+      if((Codon != NULL && strlen(Codon) != 3) || (Codonout != NULL && strlen(Codonout) != 3)){
+        fprintf(stderr,"--codon and --codonout must be exactly 3 nucleotides\n");
+        exit(1);
+      }
 
       fasta_sampler *fs = fasta_sampler_alloc_full(Ref_input);
 

@@ -79,8 +79,8 @@ int main_Length(int argc,char **argv){
         char buf[length];
         gzFile gz = Z_NULL;
 
-        int* Len_Val_tmp = new int[256];
-        int* Len_Obs_tmp = new int[256];
+        int* Len_Val_tmp = new int[256]();
+        int* Len_Obs_tmp = new int[256]();
         int Len_sum = 0;
 
 

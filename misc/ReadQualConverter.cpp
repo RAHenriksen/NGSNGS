@@ -76,11 +76,14 @@ int main_qual(int argc,char **argv){
 
         int count_line = 0;
         int qual_line = 1;
-        int* ObsQS = new int[256];
+        int* ObsQS = new int[256]();
         int col_no = 0;
         int FullQual[256];
         const int length = 6000;
         char buf[length];
+        // the quality line is kept from one line of the profile to the next, and each copy
+        // must hold a whole line of buf
+        char Qual_line[length];char Count_line1[length];char Count_line2[length];
         gzFile gz = Z_NULL;
 
         // IDENTIFY NUMBER OF QUALITIES
@@ -152,7 +155,6 @@ int main_qual(int argc,char **argv){
                 A	18	3	7	16	23	28	34	38	41
                 A	18	1	5554	47086	61240	125231	319599	997106	3188279
                 */
-                char Qual_line[256];char Count_line1[256];char Count_line2[256];
 
                 // creates one copy of the nucleotide quality scores before moving on to the quality counts (next line)
                 if (count_line % 2){snprintf(Qual_line, sizeof Qual_line, "%s", buf);} 
