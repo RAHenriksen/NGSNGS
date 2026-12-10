@@ -1,6 +1,6 @@
 de53168c74939c8e106fc21856fdaa96  SamSE.txt
 de53168c74939c8e106fc21856fdaa96  BamSE.txt
-c951a28e2eb0ca08388c67f4d080a167  BamPE.txt
+f0dbcc48b9485a4df4fc363fa153ac23  BamPE.txt
 33208fb99fe6f8e2c62f2dda6f2f1894  BamPEna.txt
 98ad2e0176196a7b345a02d13e776eaa  MycoBactFqout.fq
 e61c8ede82673451a3282dda16458b61  MycoBactFqPEOut_R1.fq
@@ -8,9 +8,9 @@ e61c8ede82673451a3282dda16458b61  MycoBactFqPEOut_R1.fq
 ddae90599f9ebffa93d2513cc75cc9ab  MycoBactFqSEPolyOut.fq
 870ca15c682d524939510c6e51c62506  MycoBactFqSEClOut.fq
 76fb0db683ae8c2b760c34bd59b2d8ab  L1000SEDeamin.txt
-189baedba6412caba5dc53ad0f623949  L1000PEDeamin.txt
+ac0b7b7b4db054119849546cf887df36  L1000PEDeamin.txt
 0962de61057bc913b73bf638d0ccc05c  L1000SESortMD.txt
-39cfb6aa4e39d777457f801d4fe054a1  L1000PESortMD.txt
+26ec3e7ef129694bb55f22ca1021dfe5  L1000PESortMD.txt
 929ad9494d911e47cd54ce0d30472ccc  BreakPointReadsMT.txt
 e6ea4efaa34424a050f1b68bbc984f5c  TestMSubCircular.fq
 bd6de3027328413c6324d646d368bb87  TestMSubCapture.fa

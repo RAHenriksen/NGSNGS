@@ -224,7 +224,8 @@ handle_error
 
 # The fragments (1000) are longer than the reads (150): every read starts at the 5' end of its molecule,
 # so forward reads start where the fragment starts and reverse reads end where it ends, on both strands,
-# the reads of a pair face each other (FR), and TLEN is the fragment length, positive for the forward read
+# the reads of a pair face each other (FR) and are flagged as a proper pair, and TLEN is the fragment
+# length, positive for the forward read
 for f in L1000SE.bam L1000PE.bam; do
     samtools view $f | awk -F'\t' '
         {
@@ -232,6 +233,7 @@ for f in L1000SE.bam L1000PE.bam; do
             rev = int($2 / 16) % 2; paired = $2 % 2   # FLAG bits 16 and 1, without and(): not in the MacOS awk
             if (rev) { if ($4 + length($10) - 1 != end) bad++ } else if ($4 != beg) bad++
             if (paired && $9 != (rev ? -(end - beg + 1) : end - beg + 1)) bad++
+            if (paired && int($2 / 2) % 2 == 0) bad++   # the simulated pairs are proper pairs (FLAG bit 2)
             strand[substr($1, index($1, "_S") + 2, 1)]++
         }
         END { exit (bad > 0 || strand[0] < 100 || strand[1] < 100) }'

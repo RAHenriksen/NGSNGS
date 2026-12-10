@@ -440,8 +440,8 @@ void* Sampling_threads(void *arg) {
           else if (PE==struct_obj->SeqType){
             // R1  5' |---R1-->|--FWD------------> 3'
             // R2  3' ------------REV---|<--R2---| 5'
-            SamFlags[0] = 97; // Read paired, mate reverse strand, first in pair 99
-            SamFlags[1] = 145; // Read paired, read reverse strand, second in pair 147
+            SamFlags[0] = 99;  // paired, proper pair, mate reverse strand, first in pair
+            SamFlags[1] = 147; // paired, proper pair, read reverse strand, second in pair
             ReversComplement(seq_r2);
           }
         }
@@ -457,8 +457,8 @@ void* Sampling_threads(void *arg) {
           else if (PE==struct_obj->SeqType){
             //R2  5' ------------FWD---|<--R2---| 3'  
             //R1  3' |---R1-->|--REV------------> 5'
-            SamFlags[0] = 81; // 83 
-            SamFlags[1] = 161; // 161
+            SamFlags[0] = 83;  // paired, proper pair, read reverse strand, first in pair
+            SamFlags[1] = 163; // paired, proper pair, mate reverse strand, second in pair
             ReversComplement(seq_r2);
           }
         }
@@ -474,12 +474,12 @@ void* Sampling_threads(void *arg) {
         }
         if (PE==struct_obj->SeqType){
           if (strandR1 == 0){
-            SamFlags[0] = 97;
-            SamFlags[1] = 145;
+            SamFlags[0] = 99;
+            SamFlags[1] = 147;
           }
           else if (strandR1 == 1){
-            SamFlags[0] = 81;
-            SamFlags[1] = 161;
+            SamFlags[0] = 83;
+            SamFlags[1] = 163;
           }
           ReversComplement(seq_r2);
         }
@@ -583,7 +583,7 @@ void* Sampling_threads(void *arg) {
               AlignCigar[0][1] = bam_cigar_gen(nsofts[0], BAM_CSOFT_CLIP);
               n_cigar[0] = 2;
             }
-            if(SamFlags[0]==16||SamFlags[0]==81){
+            if(SamFlags[0] & BAM_FREVERSE){
               // change reads orientation and change alignment flag
               ReversComplement(seq_r1);
               reverseChar(qual_r1,strlen(seq_r1));           
@@ -601,7 +601,7 @@ void* Sampling_threads(void *arg) {
                 AlignCigar[1][1] = bam_cigar_gen(nsofts[1], BAM_CSOFT_CLIP);
                 n_cigar[1] = 2;
               }
-              if(SamFlags[0] == 97){
+              if(SamFlags[1] & BAM_FREVERSE){
                 ReversComplement(seq_r2);
                 reverseChar(qual_r2,strlen(seq_r2));
                 if(n_cigar[1]>1){
