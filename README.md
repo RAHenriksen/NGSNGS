@@ -369,13 +369,13 @@ Modern paired-end data with overlapping reads and stochastic indels (-indel), wi
 ## Read ID
 All formats shares a similar read ID structure
 ~~~~bash
-T<ThreadNumber>_RID<RandomID>_S<Read1StrandInfo>_<Chromosome>:<Start>-<End>
+T<ThreadNumber>_RID<FragmentID>_S<Read1StrandInfo>_<Chromosome>:<Start>-<End>
 _length:<Fragmentlength>_<modVal1Val2Val3Val4> F<FragmentNumber> R<PairNumber>
 ~~~~
 e.g.
 @T0_RID49_S0_NZ_CP029543.1:2236795-2236942_length:148_mod1000 F0 R1
 
-S0 is the forward strand and S1 is the reverse strand, mod1000 equals read with deamination, F0 signifies the first fragment out of 4 possible PCR duplicates, R1 indicate the sequence is read 1 (See supplementary material for detailed description).
+RID49 is the 50th fragment simulated by thread T0 (RID counts from 0 in each thread), so T<ThreadNumber>_RID<FragmentID> is unique for each fragment; the PCR duplicates of a fragment (-dup) share it and differ in F<FragmentNumber>. S0 is the forward strand and S1 is the reverse strand, mod1000 equals read with deamination, F0 signifies the first fragment out of 4 possible PCR duplicates, R1 indicate the sequence is read 1 (See supplementary material for detailed description).
 
 ### Modification vector modVal1Val2Val3Val4
 * Val1 signifies deamination of the simulated fragment, 0 = no deamination, 1 = deamination.

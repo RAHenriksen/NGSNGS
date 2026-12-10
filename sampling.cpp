@@ -151,6 +151,9 @@ void* Sampling_threads(void *arg) {
   size_t localread = 0;
   // global number of sequencing reads ensuring it does increase above input reads (-r)
   size_t current_reads_atom = 0;
+  // the RID of the read names: the number of the fragment in this thread, so T<thread>_RID<n> is unique;
+  // the PCR duplicates of a fragment (-dup) share it
+  size_t fragment_id = 0;
   // calculate the value of reads for every print statement 
   int modulovalue;
   if (reads > 1000000){
@@ -280,9 +283,13 @@ void* Sampling_threads(void *arg) {
       continue;
     }
 
-    //Generating random ID unique for each read output
+    // The RID used to be this random number (rand_val_id*(fraglength+reads so far)), which was not unique:
+    // reads from the same position on a small genome or a capture region got the same name (issue #50).
+    // It is still drawn, but NOT used, only so the random numbers after it, and so the simulated reads,
+    // stay the same as before for a given seed. Removing it changes every simulated read.
     double rand_val_id = mrand_pop(rand_alloc);
-    int rand_id = (rand_val_id * fraglength-1)+(rand_val_id*current_reads_atom);
+    (void) rand_val_id;
+    size_t rid = fragment_id++;
 
     int strandR1 = mrand_pop(rand_alloc)>0.5?0:1;
 
@@ -497,14 +504,14 @@ void* Sampling_threads(void *arg) {
 
       // Create the sequencing read ID - and it depends on the simulate mode
       if(struct_obj->bedfilesample == 1){
-        snprintf(READ_ID,512,"T%d_RID%d_S%d_%s:%d-%d_length:%d_mod%d%d%d", struct_obj->threadno, rand_id,strandR1,
+        snprintf(READ_ID,512,"T%d_RID%zu_S%d_%s:%d-%d_length:%d_mod%d%d%d", struct_obj->threadno, rid,strandR1,
           struct_obj->reffasta->BedReferenceEntries[chr_idx].chromosome,
           struct_obj->reffasta->BedReferenceEntries[chr_idx].start+posB,
           struct_obj->reffasta->BedReferenceEntries[chr_idx].start+posE-1,
           fraglength,ReadDeam,FragMisMatch,has_indels);        
       }
       else{
-        snprintf(READ_ID,512,"T%d_RID%d_S%d_%s:%d-%d_length:%d_mod%d%d%d", struct_obj->threadno, rand_id,strandR1,chr,posB+1,posE,fraglength,ReadDeam,FragMisMatch,has_indels);
+        snprintf(READ_ID,512,"T%d_RID%zu_S%d_%s:%d-%d_length:%d_mod%d%d%d", struct_obj->threadno, rid,strandR1,chr,posB+1,posE,fraglength,ReadDeam,FragMisMatch,has_indels);
       }
       
       int nsofts[2] = {0,0}; //this will contain the softclip information to be used by sam/bam/cram output format for adapter and polytail
