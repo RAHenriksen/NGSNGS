@@ -41,6 +41,9 @@ awk 'BEGIN{for(i=1;i<=4100;i++) print i"\t"i/4100}' > ErrLF_TooLong.txt
 # quality profiles (30 positions) whose lines are not cumulative / do not reach 1
 awk 'BEGIN{print "10\t40"; print "0.1\t0.0001"; for(i=1;i<=150;i++) print (i==40 ? "0.6\t0.3" : "0.5\t1.0")}' > ErrQ_Decreasing.txt
 awk 'BEGIN{print "10\t40"; print "0.1\t0.0001"; for(i=1;i<=150;i++) print (i==40 ? "0.2\t0.5" : "0.5\t1.0")}' > ErrQ_NotOne.txt
+# a quality profile with 10 cycles (reads under 20 nt are discarded), and one with a line too many
+awk 'BEGIN{print "10\t40"; print "0.1\t0.0001"; for(i=1;i<=50;i++) print "0.5\t1.0"}' > ErrQ_TenCycles.txt
+awk 'BEGIN{print "10\t40"; print "0.1\t0.0001"; for(i=1;i<=151;i++) print "0.5\t1.0"}' > ErrQ_LineCount.txt
 
 B="-r 10 -t 1 -s 1 -seq SE -qs 30 -f fq"
 
@@ -62,6 +65,9 @@ expect_fail "-lf missing column"           -i ${IN} -lf ErrLF_MissingColumn.txt 
 expect_fail "-lf not cumulative"           -i ${IN} -lf ErrLF_Decreasing.txt $B
 expect_fail "-lf too many lines"           -i ${IN} -lf ErrLF_TooLong.txt $B
 MSG="does not reach 1" expect_fail "-q1 not cumulative" -i ${IN} -l 50 -r 10 -t 1 -s 1 -seq SE -f fq -q1 ErrQ_Decreasing.txt
+MSG="shorter than 20 nt are discarded" expect_fail "-q1 with 10 cycles" -i ${IN} -l 50 -r 10 -t 1 -s 1 -seq SE -f fq -q1 ErrQ_TenCycles.txt
+MSG="shorter than 20 nt are discarded" expect_fail "-cl below 20" -i ${IN} -l 100 -cl 15 $B
+MSG="it must have 2 + 5 x" expect_fail "-q1 wrong number of lines" -i ${IN} -l 50 -r 10 -t 1 -s 1 -seq SE -f fq -q1 ErrQ_LineCount.txt
 MSG="does not reach 1" expect_fail "-q1 line not reaching 1" -i ${IN} -l 50 -r 10 -t 1 -s 1 -seq SE -f fq -q1 ErrQ_NotOne.txt
 expect_fail "unknown -m"                   -i ${IN} -l 100 -m Foo,1 $B
 expect_fail "-m too few numbers"            -i ${IN} -l 100 -m Illumina,0.024,0.36 $B

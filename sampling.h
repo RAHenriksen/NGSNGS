@@ -1,6 +1,8 @@
 #ifndef SAMPLING_H
 #define SAMPLING_H
 #define LENS 10000
+// reads shorter than this are discarded
+#define MIN_READ_LENGTH 20
 #include "NGSNGS_cli.h"
 #include "fasta_sampler.h"
 

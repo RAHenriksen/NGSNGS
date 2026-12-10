@@ -17,7 +17,7 @@ cd "$(dirname "$0")" && mkdir -p out && cd out || exit 1
 PRG=${PRG:-../../ngsngs}
 IN=../../data/reference/mycobacterium_leprae.fa.gz
 OUT=QualProfileTest
-CYCLES=30   # reads are cut to the 30 cycles of the profile (fewer than 30 hangs, a separate bug)
+CYCLES=30   # reads are cut to the 30 cycles of the profile
 
 echo "--------------------------------------------------------------------------------------------------------------"
 echo "------------------------- Testing that quality profiles are read as cumulative, per base ---------------------"

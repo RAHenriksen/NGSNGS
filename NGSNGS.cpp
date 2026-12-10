@@ -71,6 +71,8 @@ static int quality_profile_cycles(const char *file,const char *opt){
   while(gzgets(gz,buf,LENS))
     nlines++;
   gzclose(gz);
+  if(nlines < 7 || (nlines-2) % 5)
+    die("The nucleotide quality profile (%s) '%s' has %d lines; it must have 2 + 5 x (number of cycles) lines",opt,file,nlines);
   return (nlines-2)/5;
 }
 
@@ -149,6 +151,9 @@ int main(int argc,char **argv){
           readcycle = quality_profile_cycles(mypars->qual_profile1,"-q1");
         }
       }
+      // shorter reads are discarded, so no read could ever be written
+      if(readcycle > 0 && readcycle < MIN_READ_LENGTH)
+        die("The reads would be at most %d nt (%s), but reads shorter than %d nt are discarded",readcycle,mypars->cycle_length ? "-cl" : "cycles of the quality profile -q1",MIN_READ_LENGTH);
     }
 
     // Fragment length (-l, -lf, -ld)

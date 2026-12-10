@@ -370,7 +370,7 @@ void* Sampling_threads(void *arg) {
       }
 
       // discard reads below low limit
-      if(strlen(seq_r1) < 20)
+      if(strlen(seq_r1) < MIN_READ_LENGTH)
         continue;
       
       //generating sam output information

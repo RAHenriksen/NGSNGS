@@ -224,15 +224,18 @@ int main_qual(int argc,char **argv){
                     //checking if the qualities from each line actual match the qualities from the array with total qualities
                     for (int col_i = 0; col_i < col_no; col_i++){
                         // if the index of nucleotide qualities match with the total nuceltide quality array, then save the CDF of that index
+                        // the column before (none for the first column)
+                        double prevCDF = col_i > 0 ? CDF_array[col_i-1] : 0;
+                        int prevQual = col_i > 0 ? Qual_no[col_i-1] : -1;
                         if(FullQual[col_i] == Qual_no[col_i]){
-                            if (CDF_array[col_i-1] == 1.000000e+00){
-                                // after having a CDF_array[col_i-1] to be the value of 1.000000e+00
-                                //fprintf(stderr,"line number %d col number %d \t %e\t %e\n",col_i,count_line,CDF_array[col_i-1],CDF_array[col_i]);
+                            if (prevCDF == 1.000000e+00){
+                                // after having a prevCDF to be the value of 1.000000e+00
+                                //fprintf(stderr,"line number %d col number %d \t %e\t %e\n",col_i,count_line,prevCDF,CDF_array[col_i]);
                                 fprintf(ReadQual_2,"%e\t",0.0);
                             }
                             else{
                                 /*if(count_line == 560){
-                                    fprintf(stderr,"line number v2 %d col number %d \t %e\t %e\n",col_i,count_line,CDF_array[col_i-1],CDF_array[col_i]);
+                                    fprintf(stderr,"line number v2 %d col number %d \t %e\t %e\n",col_i,count_line,prevCDF,CDF_array[col_i]);
                                     fprintf(ReadQual_2,"%d \t",2);
                                 }*/
                                 fprintf(ReadQual_2,"%e \t",CDF_array[col_i]);
@@ -250,14 +253,14 @@ int main_qual(int argc,char **argv){
                         if(FullQual[col_i] != Qual_no[col_i]){
                             // if the last column values are below 1.0e-100 after moving several columns into the
                             // quality profile then its an artefact of skipping columns.
-                            if (CDF_array[col_i-1] == 1.000000e+00){
+                            if (prevCDF == 1.000000e+00){
                                 fprintf(ReadQual_2,"%e \t",0.00);
                             }
                             else{
-                                if (FullQual[col_i] == Qual_no[col_i-1]){
+                                if (FullQual[col_i] == prevQual){
                                     fprintf(ReadQual_2,"%e \t",CDF_array[col_i]);
                                 }
-                                else if (CDF_array[col_i-1] == Qual_no[col_i-1]){
+                                else if (prevCDF == prevQual){
                                     fprintf(ReadQual_2,"%e \t",CDF_array[col_i]);
                                 }
                                 else{
@@ -265,7 +268,7 @@ int main_qual(int argc,char **argv){
                                         fprintf(ReadQual_2,"%e \t",0.00);
                                     }
                                     else{
-                                        fprintf(ReadQual_2,"%e \t",CDF_array[col_i-1]);
+                                        fprintf(ReadQual_2,"%e \t",prevCDF);
                                     }
                                 }
                             } 
