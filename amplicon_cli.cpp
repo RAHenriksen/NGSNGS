@@ -142,7 +142,7 @@ int amplicon_help_page(FILE *fp){
   fprintf(fp,"\t Nucleotide sequence with corresponding quality score w. different compression levels. \n\t\t <fq||fastq> \n\t\t <fq.gz||fastq.gz>\t\n"); 
   fprintf(fp,"\t Sequence Alignment Map w. different compression levels. \n\t\t <sam||bam>\n"); 
   fprintf(fp,"-s   | --seed: \t\t Random seed, default = drawn from the time and the process ID; it is printed and put in the @PG line of sam/bam output.\n");
-  fprintf(fp,"-rng | --rand: \t\t Pseudo-random number generator, default = 0 on Linux and 3 on MacOS.\n");
+  fprintf(fp,"-rng | --rand: \t\t Pseudo-random number generator, default = 5 (xoshiro256+).\n");
   fprintf(fp,"\t <0,1,2,3,4,5> \n"); 
   fprintf(fp,"\t 0 :  \t drand48_r, default for linux or unix, not available for MacOS.\n"); 
   fprintf(fp,"\t 1 :  \t std::default_random_engine, depends on the C++ library.\n"); 

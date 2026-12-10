@@ -103,9 +103,17 @@ ${PRG} -i ${IN} -r 1000 -t 1 -s 1 -lf ${LF} -seq SE -ll 50 -qs 30 -f fq -o MycoB
 
 handle_error
 
-No_SeqErr=$(cat MycoBactQSLLSEOUT.fq|grep 'mod0001'|wc -l)
-if [ $No_SeqErr -ne 88 ]; then 
-    echo "Warning different number of reads containing sequencing error with a fixed quality score of 30"; exit 1;
+# With quality 30 every base is an error with probability 0.001, so a read of length L has an error
+# with probability 1-0.999^L; the number of reads with an error (mod...1) must be within 4 standard
+# deviations of the sum of those probabilities (about 71 +- 8 here), for any seed and generator
+awk 'NR % 4 == 1 { err += ($0 ~ /mod[0-9][0-9][0-9]1/) }
+     NR % 4 == 2 { p = 1 - 0.999 ^ length($0); e += p; v += p * (1 - p) }
+     END {
+         printf "Reads with a sequencing error: %d, expected %.1f +- %.1f\n", err, e, sqrt(v)
+         exit ((err - e) ^ 2 > 16 * v)
+     }' MycoBactQSLLSEOUT.fq
+if [ $? -ne 0 ]; then
+    echo "Warning the number of reads containing sequencing error with a fixed quality score of 30 is not as expected"; exit 1;
 fi
 
 echo " "

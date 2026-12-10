@@ -826,16 +826,9 @@ int main(int argc,char **argv){
     time_t t2 = time(NULL);
     //Initate seed
     int rng_given = mypars->rng_type != -1;
-    if (mypars->rng_type == -1){
-      #if defined(__linux__) || defined(__unix__)
-        mypars->rng_type = 0;
-      #elif defined(__APPLE__) || defined(__MACH__)
-        mypars->rng_type = 3;
-        //when 0 it will have problems with drand48 reentrant, will default to erand48 (MacroRandType 3)
-      #else
-      #   error "Unknown compiler"
-      #endif
-    }
+    // the default generator is xoshiro256+ (5): the same on every platform, and the fastest
+    if (mypars->rng_type == -1)
+      mypars->rng_type = 5;
     fprintf(stderr,"\t-> Seed and random number generator: -s %lld -rng %d (%s; repeat the run with these options)\n",
             (long long) mypars->SeedArg,mypars->rng_type,mypars->SeedGiven ? "seed given with -s" : "seed drawn from the time and the process ID");
     {
