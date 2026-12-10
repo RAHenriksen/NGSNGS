@@ -558,7 +558,8 @@ void* Sampling_threads(void *arg) {
 
       //now seq_r1 and seq_r2 is completely done, we can generate the quality score if the format is different for Fasta
       if (struct_obj->OutputFormat==faT ||struct_obj->OutputFormat==fagzT){
-        snprintf(READ_ID+strlen(READ_ID),512-strlen(READ_ID),"%d F%d",0,FragNo);
+        // the sequencing error flag and the duplicate number, in the name so PCR duplicates (-dup) differ
+        snprintf(READ_ID+strlen(READ_ID),512-strlen(READ_ID),"%d_F%d",0,FragNo);
         ksprintf(fqs[0],">%s R1\n%s\n",READ_ID,seq_r1);//make this into read
         if (PE==struct_obj->SeqType)
         ksprintf(fqs[1],">%s R2\n%s\n",READ_ID,seq_r2);
@@ -575,8 +576,8 @@ void* Sampling_threads(void *arg) {
           if (PE==struct_obj->SeqType)
             has_seqerr = sample_qscores(seq_r2,qual_r2,strlen(seq_r2),struct_obj->QualDist_r2,struct_obj->NtQual_r2,rand_alloc,struct_obj->DoSeqErr,ErrProbTypeOffset);
         }
-        // add boolean flag and duplicate number
-        snprintf(READ_ID+strlen(READ_ID),512-strlen(READ_ID),"%d F%d",has_seqerr,FragNo);
+        // the sequencing error flag and the duplicate number, in the name so PCR duplicates (-dup) differ
+        snprintf(READ_ID+strlen(READ_ID),512-strlen(READ_ID),"%d_F%d",has_seqerr,FragNo);
 
         //write fq if requested
         if (struct_obj->OutputFormat==fqT || struct_obj->OutputFormat==fqgzT){
@@ -641,17 +642,11 @@ void* Sampling_threads(void *arg) {
           hts_pos_t insert = max_end - min_beg;
           hts_pos_t mpos;
 
-          const char* suffR1 = " R1";
-          const char* suffR2 = " R2";
-
-          char READ_ID2[512];
-          strcpy(READ_ID2,READ_ID);
-          
-          strcat(READ_ID,suffR1);
+          // the QNAME is the read name without " R1"/" R2": the SAM format allows no spaces in it,
+          // the mates of a pair must have the same QNAME, and the FLAG says which is read 1 and 2
           int insert_mate = 0; //TLEN
           int chr_idx_read = -1;
           if(PE==struct_obj->SeqType){
-            strcat(READ_ID2,suffR2);
             if (struct_obj->Align != 0){
               chr_idx_read = chr_idx;
               insert_mate = insert;
@@ -725,7 +720,7 @@ void* Sampling_threads(void *arg) {
             l_aux);
 
             bam_set1(struct_obj->list_of_reads[struct_obj->LengthData++],
-            strlen(READ_ID2),READ_ID2,SamFlags[1],chr_idx,max_end-strlen(seq_r2),mapq,
+            strlen(READ_ID),READ_ID,SamFlags[1],chr_idx,max_end-strlen(seq_r2),mapq,
             n_cigar[1],AlignCigar[1],
             chr_idx_read,min_beg,0-insert_mate,
             strlen(seq_r2),seq_r2,qual_r2,l_aux);
