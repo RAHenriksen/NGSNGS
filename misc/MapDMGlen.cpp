@@ -75,7 +75,7 @@ int main_Length(int argc,char **argv){
         const char* MapDMG_input = mypars->MapDMG_len_in;
         const char* NGSNGS_output = mypars->NGSNGS_len_out;
 
-        int length = 6000;
+        const int length = 6000;
         char buf[length];
         gzFile gz = Z_NULL;
 

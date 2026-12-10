@@ -292,7 +292,7 @@ fasta_sampler *fasta_sampler_alloc_bedentry(const char *fa,const char *bedfilena
     // Create a string representation of the sequence region for fetching to match string when using samtools faidx chr1:10000-100100
     int length = snprintf(NULL, 0, "%s:%ld-%ld", fs->BedReferenceEntries[i].chromosome, bedflankstart, bedflankend);
     fs->seqs_names[i] = (char*) malloc((length + 1) * sizeof(char));
-    sprintf(fs->seqs_names[i], "%s:%ld-%ld", fs->BedReferenceEntries[i].chromosome, bedflankstart, bedflankend);
+    snprintf(fs->seqs_names[i], length + 1, "%s:%ld-%ld", fs->BedReferenceEntries[i].chromosome, bedflankstart, bedflankend);
   }
 
   // Fetch and store sequence names, lengths, and actual sequences for regions of interest
@@ -370,7 +370,7 @@ fasta_sampler *fasta_sampler_alloc_maskbedentry(const char *fa,const char *bedfi
   for(int i=0;i<fs->nref;i++){
     int length = snprintf(NULL, 0, "%s:%d-%d", fs->BedReferenceEntries[i].chromosome,  fs->BedReferenceEntries[i].start, fs->BedReferenceEntries[i].end);
     fs->seqs_names[i] = (char*) malloc((length + 1) * sizeof(char));
-    sprintf(fs->seqs_names[i], "%s:%d-%d", fs->BedReferenceEntries[i].chromosome, fs->BedReferenceEntries[i].start, fs->BedReferenceEntries[i].end);
+    snprintf(fs->seqs_names[i], length + 1, "%s:%d-%d", fs->BedReferenceEntries[i].chromosome, fs->BedReferenceEntries[i].start, fs->BedReferenceEntries[i].end);
   }
 
   // Fetch and store sequence names, lengths, and actual sequences for regions of interest

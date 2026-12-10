@@ -77,10 +77,6 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
   const char* suffix = NULL;
   const char* mode = NULL;
 
-  char fileout[512];
-  const char* fileprefix = Amplicon_out_fp;
-  strcpy(fileout,fileprefix);
-
   switch(OutFormat){
     case faT:
       mode = "wu";
@@ -106,9 +102,11 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
       mode = "wb";
       suffix = ".bam";
       break;
+    default:
+      die("Unknown output format for amplicon");
   }
-  strcat(fileout,suffix);
-  const char* filename_out = fileout;
+  std::string fileout = std::string(Amplicon_out_fp) + suffix;
+  const char* filename_out = fileout.c_str();
 
   // creates the random sampling quality distribution structure
   ransampl_ws ***QualDist = NULL;
@@ -619,7 +617,6 @@ void* ProcessBAM(void* args){
     uint8_t *aux = bam_get_aux(aln);
 
 		char *chr = hdr->target_name[aln->core.tid] ; //contig name (chromosome)
-    //char *cigar_str =  PrintCigarBamSet1(n_cigar,cigar);
     //Create sequence and quality strings
     CreateSeqQualKString(aln, &Sequence, &Quality,ErrProbTypeOffset);
 
@@ -720,7 +717,7 @@ void* ProcessBAM(void* args){
       //sequence read id      
       size_t qnamelen = snprintf(NULL, 0, ">%s_mod%d%d%d%d", qname, ReadDeam, FragMisMatch, has_indels,seq_err);
       char* formatted_qname = (char*)malloc(qnamelen + 1);
-      sprintf(formatted_qname, ">%s_mod%d%d%d%d", qname, ReadDeam, FragMisMatch, has_indels,seq_err);
+      snprintf(formatted_qname, qnamelen + 1, ">%s_mod%d%d%d%d", qname, ReadDeam, FragMisMatch, has_indels,seq_err);
 
       //Reads aligning to reverse strand is in the orientation of the reference genome, before modifications they were reverse complemented, so now with bam output we change the orienation back to the reference genome
       if((aln->core.flag&BAM_FREVERSE) != 0){

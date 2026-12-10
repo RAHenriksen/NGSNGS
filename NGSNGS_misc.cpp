@@ -87,37 +87,6 @@ void ReversComplement_k(kstring_t* seq) {
   Complement_k(seq);
 }
 
-char* PrintCigarBamSet1(size_t n_cigar,const uint32_t *cigar){
-  /*
-  PrintCigarBamSet1 - Converts a BAM CIGAR array into a readable CIGAR string.
-  
-  @param n_cigar: The number of CIGAR operations.
-  @param cigar: A pointer to an array of CIGAR operations.
-  */
-  
-  // Allocate a buffer to store the CIGAR string
-  char *cigar_str = (char *)malloc(n_cigar * 2); // a safe overestimate
-  char *ptr = cigar_str;
-
-  /*
-  Bam structure in general:
-    size_t l_qname, const char *qname,
-    uint16_t flag, int32_t tid, hts_pos_t pos, uint8_t mapq,
-    size_t n_cigar, const uint32_t *cigar,
-    int32_t mtid, hts_pos_t mpos, hts_pos_t isize,
-    size_t l_seq, const char *seq, const char *qual,
-    size_t l_aux
-  */
-
-  // Convert CIGAR to string
-  for (int i = 0; i < n_cigar; ++i) {
-    int len = sprintf(ptr, "%d%c", bam_cigar_oplen(cigar[i]), bam_cigar_opchr(cigar[i]));
-    ptr += len;
-  }
-
-  return cigar_str;
-}
-
 void CreateSeqQualKString(bam1_t *aln, kstring_t *Sequence, kstring_t *Quality, int offset){
   /*
   CreateSeqQualKString - Extracts sequence and quality strings from a BAM alignment and stores them in kstring_t structures.
@@ -345,9 +314,6 @@ BedEntry* checkbedentriesfasta(fasta_sampler *fs,BedEntry* entries,int entryCoun
 
     // Iterate through all BED entries to identify potential matches with reference genome
     for (int j = 0; j < entryCount; j++) {
-      char region[1024];
-      // Format the current BED entry as a genomic region string
-      sprintf(region, "%s:%d-%d", entries[j].chromosome,entries[j].start,entries[j].end);
       if (strcmp(chrname, entries[j].chromosome) == 0) {
         //fprintf(stderr,"ref seq %d \t entry val %d \n",i,j);
         //fprintf(stderr,"Bed entry %s \t and name %s \t %d \t %d\n",entries[j].chromosome,chrname,entries[j].start,entries[j].end);

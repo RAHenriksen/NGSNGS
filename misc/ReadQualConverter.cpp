@@ -79,7 +79,7 @@ int main_qual(int argc,char **argv){
         int* ObsQS = new int[256];
         int col_no = 0;
         int FullQual[256];
-        int length = 6000;
+        const int length = 6000;
         char buf[length];
         gzFile gz = Z_NULL;
 
@@ -157,9 +157,9 @@ int main_qual(int argc,char **argv){
                 // creates one copy of the nucleotide quality scores before moving on to the quality counts (next line)
                 if (count_line % 2){snprintf(Qual_line, sizeof Qual_line, "%s", buf);} 
                 else if (qual_line % 2){
-                    double Freq_array[col_no];
-                    double CDF_array[col_no];
-                    int Qual_no[col_no];
+                    std::vector<double> Freq_array(col_no);
+                    std::vector<double> CDF_array(col_no);
+                    std::vector<int> Qual_no(col_no);
                     int linesum = 0;
                     int line_elem = 0;
 

@@ -226,7 +226,7 @@ int Reference_Variant(int argc,char **argv){
           }
 
           // Append data to the array
-          sprintf(entry, "%s \t %lu \t ref \t %c \t alt \t %c",fs->seqs_names[chr_idx], pos+1, previous, altered);
+          snprintf(entry, 10000, "%s \t %lu \t ref \t %c \t alt \t %c",fs->seqs_names[chr_idx], pos+1, previous, altered);
           //entry 1 RandChr2 	 120591 	 ref 	 C 	 alt 	 T
           //std::cout << "entry 1 " << var_operations << std::endl;
           if (data_count < num_variations) {

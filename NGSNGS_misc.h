@@ -19,7 +19,6 @@ void ReversComplement_k(kstring_t* seq);
 
 void CreateSeqQualKString(bam1_t *aln, kstring_t *Sequence, kstring_t *Quality,int offset);
 
-char* PrintCigarBamSet1(size_t n_cigar,const uint32_t *cigar);
 
 BedEntry* readBedFile(const char* filename, int* entryCount); // Function to read BED file and store entries in an array of BedEntry
 
