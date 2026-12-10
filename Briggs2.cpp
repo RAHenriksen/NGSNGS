@@ -20,7 +20,7 @@ extern const char *bass;
 
 int SimBriggsModel2(char *ori, int L, double nv, double lambda, double delta_s, double delta, mrand_t *mr,char **res,int strandR1,
                     int& C_to_T_counter,int& G_to_A_counter,
-                    int& C_total,int& G_total){
+                    int& C_total,int& /*G_total*/){
   int IsDeam = 0;
   // res[0..3] must each hold L+1 bytes, zero from position L on
   //fprintf(stderr,"\n------------------------\nINSIDE BRIGGS\n");
@@ -125,7 +125,7 @@ int SimBriggsModel2(char *ori, int L, double nv, double lambda, double delta_s, 
       p_nick_m +=1;
     }
 
-    int p_nick_n;
+    int p_nick_n = r; // only left unset when the overhangs cover the fragment, and then it is never read
     double u_nick_n = mrand_pop(mr);
     double CumPn;
   
@@ -232,16 +232,8 @@ int SimBriggsModel2(char *ori, int L, double nv, double lambda, double delta_s, 
   //for(int i=0; i < deamin_pos_vec.size(); i++)
   // fprintf(stderr,"deamin pos %d\n",deamin_pos_vec.at(i));
   
-  int mindeaminpos;
-  int maxdeaminpos;
-  
   if(deamin_pos_vec.size()>1){
     IsDeam = 1;
-    //*std::minmax_element(deamin_pos_vec.begin()+1, deamin_pos_vec.end()).first;
-    mindeaminpos = *std::minmax_element(deamin_pos_vec.begin()+1, deamin_pos_vec.end()).first;
-    maxdeaminpos = *std::minmax_element(deamin_pos_vec.begin()+1, deamin_pos_vec.end()).second;
-    //fprintf(stderr,"%d \t %d\n",mindeaminpos,maxdeaminpos);
-    //fprintf(stderr,"orig\t%.5s\nres[0]\t%.5s\nres[1]\t%.5s\n",ori+mindeaminpos-2,res[0]+mindeaminpos-2,res[1]+mindeaminpos-2);
   }
   /*else{
     fprintf(stderr,"non deaminated \n");
@@ -258,7 +250,7 @@ int SimBriggsModel2(char *ori, int L, double nv, double lambda, double delta_s, 
 
 int SimBriggsModel2_k(kstring_t* ori, int L, double nv, double lambda, double delta_s, double delta, mrand_t *mr, kstring_t* res[], int strandR1,
                     int& C_to_T_counter, int& G_to_A_counter,
-                    int& C_total, int& G_total){
+                    int& C_total, int& /*G_total*/){
 
   int IsDeam = 0;
   assert(L < 1024);
@@ -333,7 +325,7 @@ int SimBriggsModel2_k(kstring_t* ori, int L, double nv, double lambda, double de
       p_nick_m += 1;
     }
 
-    int p_nick_n;
+    int p_nick_n = r; // only left unset when the overhangs cover the fragment, and then it is never read
     double u_nick_n = mrand_pop(mr);
     double CumPn;
 
@@ -407,13 +399,8 @@ int SimBriggsModel2_k(kstring_t* ori, int L, double nv, double lambda, double de
   res[2] = thorfinn_rev_comp;
   res[3] = rasmus_rev_comp;
 
-  int mindeaminpos;
-  int maxdeaminpos;
-
   if (deamin_pos_vec.size() > 1) {
     IsDeam = 1;
-    mindeaminpos = *std::min_element(deamin_pos_vec.begin() + 1, deamin_pos_vec.end());
-    maxdeaminpos = *std::max_element(deamin_pos_vec.begin() + 1, deamin_pos_vec.end());
   }
 
   deamin_pos_vec.clear();

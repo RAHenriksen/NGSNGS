@@ -534,7 +534,7 @@ std::map<int, mydataD> load_mismatch(const char* fname,int &printlength){
   return retmap;
 }
 
-void parse_mismatch_Data(mydataD &md,double **dat,int howmany) {
+void parse_mismatch_Data(mydataD &md,double **dat,int /*howmany*/) {
   /*
   parse_mismatch_Data - Extracts and populates mismatch data from a mydataD structure into a 2D array, divided into forward and back.
 
@@ -577,7 +577,6 @@ void MisMatchMetaFileArray(double* freqval,const char* filename,int &mismatchcyc
     fprintf(stderr, "\t-> %lu mismatch matrices read for %d base pairs\n", retmap.size(), mismatchcyclelength);
 
     for (std::map<int, mydataD>::iterator it = retmap.begin(); it != retmap.end(); it++) {
-      int taxid = it->first;
       mydataD md = it->second;
       if (it->second.nreads == 0)
       continue;
@@ -764,7 +763,6 @@ void MisMatchMetaFileArray(double* freqval,const char* filename,int &mismatchcyc
         
 
       // 5 prime end
-      int offset = 0;
       for (int i = 0; i < mismatchcyclelength * 8; i++) {
         int section = i / mismatchcyclelength;
         int index_in_section = i % mismatchcyclelength;

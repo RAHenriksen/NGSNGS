@@ -38,7 +38,7 @@ int SIG_COND = 1;
 
 int really_kill =3;
 
-void handler(int s) {
+void handler(int /*s*/) {
   if(VERBOSE)
     fprintf(stderr,"\n\t-> Caught SIGNAL: Will try to exit nicely (no more threads are created.\n\t\t\t  We will wait for the current threads to finish)\n");
   

@@ -19,7 +19,7 @@ extern char NtComp[5];
 extern const char *bass;
 
 int SimBriggsModel3(char *ori, int L, double nv, double lambda, double delta_s, double delta_d,double end3primeoverhang, mrand_t *mr,char **&res,int* &frag_type,int strandR1,
-                    int& C_to_T_counter,int& G_to_A_counter,int& C_total,int& G_total,
+                    int& C_to_T_counter,int& G_to_A_counter,int& C_total,int& /*G_total*/,
                     int& total_frag,int& fwd_fragment_count,int& rev_fragment_count){
   
   int IsDeam = 0;
@@ -89,13 +89,11 @@ int SimBriggsModel3(char *ori, int L, double nv, double lambda, double delta_s, 
   //fprintf(stderr,"TK sequence 1 %s \n",thorfinn);
 
   // Deamination in single-stranded ends for 5' left overhang
-  int tk_n_val = 0;
   for (int i = 0; i < l5; i++) {
     // Replace thorfinn sequence with N to represent non-existing overhang regions within thorfinn,
     // due to no blunt-end repair, while keeping the length of the fragment the same length.
     // Before storing these fragment sequences as reads we need to remove the N parts later on
     thorfinn[i] = 'N'; 
-    tk_n_val = i;
     if (rasmus[i] == 'C' || rasmus[i] == 'c'){
       if (i == 0){C_total++;}
       double u = mrand_pop(mr);
@@ -362,16 +360,16 @@ int SimBriggsModel3(char *ori, int L, double nv, double lambda, double delta_s, 
     //fprintf(stderr,"rev_revcomp_fragments %d \t length %d \t %s \n",i,len,res[i]);
   }
 
-  for (int i = 0;i<fwd_fragments.size();i++) {
+  for (size_t i = 0;i<fwd_fragments.size();i++) {
     delete[] fwd_fragments[i];
   }
-  for (int i = 0;i<fwd_revcomp_fragments.size();i++) {
+  for (size_t i = 0;i<fwd_revcomp_fragments.size();i++) {
     delete[] fwd_revcomp_fragments[i];
   }
-  for (int i = 0;i<rev_fragments.size();i++) {
+  for (size_t i = 0;i<rev_fragments.size();i++) {
     delete[] rev_fragments[i];
   }
-  for (int i = 0;i<rev_revcomp_fragments.size();i++) {
+  for (size_t i = 0;i<rev_revcomp_fragments.size();i++) {
     delete[] rev_revcomp_fragments[i];
   }
 

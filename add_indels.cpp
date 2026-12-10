@@ -143,8 +143,6 @@ void add_indel_amplicon_fa(mrand_t *mr,kstring_t* seq,double *pars,int* ops){
   //int ops[2] ={0,0};
   int fragbefore = seq->l;
 
-  int i=0;
-
   while(beg<end-1){
     if(end>2*fragbefore && beg > fragbefore && ((end-beg)>fragbefore)){
       beg++;
@@ -223,9 +221,6 @@ void add_indel_amplicon_fqbam(mrand_t *mr,kstring_t* seq,kstring_t* qual,double 
   int end = seq->l;
   //int ops[2] ={0,0};
   int fragbefore = seq->l;
-
-  int i=0;
-  int qscoresval;
 
   while(beg<end-1){
     if(end>2*fragbefore && beg > fragbefore && ((end-beg)>fragbefore)){

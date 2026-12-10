@@ -364,7 +364,6 @@ BedEntry* maskbedentriesfasta(fasta_sampler *fs,BedEntry* entries,int entryCount
   // Initial capacity for the array of masked regions
   int region_capacity = INITIAL_BED_CAPACITY;
 
-  int warning = 0;
   int n_seqs = faidx_nseq(fs->fai);
   int reference_int = 0;
 

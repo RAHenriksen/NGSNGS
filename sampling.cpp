@@ -236,7 +236,7 @@ void* Sampling_threads(void *arg) {
     if(struct_obj->simmode == 1){
       // circular simulations, where sequencing reads can extend beyond the end chromosome end coordinate to continue at the start coordinate 
       
-      if(posE>chr_end){
+      if((size_t)posE>chr_end){
         //breakpoint reads
         fragmentLength = fraglength;
         assert(fragmentLength>20);
@@ -316,7 +316,6 @@ void* Sampling_threads(void *arg) {
     }
 
     // Mismatch matrix input file
-    int MisMatchMod = 0;
     if(struct_obj->doMisMatchErr){
       FragMisMatch = MisMatchFile(FragmentSequence,rand_alloc,struct_obj->MisMatch,struct_obj->MisLength);
     }
@@ -355,9 +354,7 @@ void* Sampling_threads(void *arg) {
         struct_obj->BriggsParam[2],
         struct_obj->BriggsParam[3],rand_alloc,FragRes,strandR1,
         C_to_T_counter,G_to_A_counter,C_total,G_total);
-        double C_Deam = (double)C_to_T_counter/(double)C_total;
-        double G_Deam = (double)G_to_A_counter/(double)C_total;
-        //fprintf(stderr,"C>T freq %f and G>A freq %f\n",C_Deam,G_Deam);
+        //fprintf(stderr,"C>T freq %f and G>A freq %f\n",(double)C_to_T_counter/C_total,(double)G_to_A_counter/C_total);
       
       if (struct_obj->Duplicates == 1){
         //keep one fragment out of the 4 possible
@@ -644,17 +641,12 @@ void* Sampling_threads(void *arg) {
           strcpy(READ_ID2,READ_ID);
           
           strcat(READ_ID,suffR1);
-          int chr_max_end_mate = 0; //PNEXT 0-> unavailable for SE
           int insert_mate = 0; //TLEN
           int chr_idx_read = -1;
           if(PE==struct_obj->SeqType){
             strcat(READ_ID2,suffR2);
-            if (struct_obj->Align == 0){
-              chr_max_end_mate = 0;
-            }
-            else{
+            if (struct_obj->Align != 0){
               chr_idx_read = chr_idx;
-              chr_max_end_mate = max_end;
               insert_mate = insert;
             }        
           }

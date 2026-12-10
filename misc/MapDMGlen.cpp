@@ -40,7 +40,7 @@ int help_page(FILE *fp){
   return 0;
 }
 
-argStruct *getpars(int argc,char ** argv){
+argStruct *getpars(int /*argc*/,char ** argv){
   argStruct *mypars = new argStruct;
   mypars->MapDMG_len_in = NULL;
   mypars->NGSNGS_len_out = NULL;
@@ -79,13 +79,10 @@ int main_Length(int argc,char **argv){
         char buf[length];
         gzFile gz = Z_NULL;
 
-        int row_no = 0;
         int* Len_Val_tmp = new int[256];
         int* Len_Obs_tmp = new int[256];
         int Len_sum = 0;
 
-        int Len_Val[256];
-        int Len_Obs[256];
 
         gz = gzopen(MapDMG_input,"r");
         if(gz == Z_NULL){

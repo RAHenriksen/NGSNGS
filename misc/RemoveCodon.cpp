@@ -43,7 +43,7 @@ int help_page(FILE *fp){
   return 0;
 }
  
-argStruct *getpars(int argc,char ** argv){
+argStruct *getpars(int /*argc*/,char ** argv){
   argStruct *mypars = new argStruct;
   mypars->Ref_input = NULL;
   mypars->RefVar_out = NULL;
@@ -103,10 +103,10 @@ void RemoveStop(fasta_sampler *fs,int seed){
       int replacementChoice = (int)(mrand_pop(mr) * 2);
       switch (replacementChoice){
         case 0:
-          strncpy(tagPtr, "TAC", 3);
+          memcpy(tagPtr,"TAC", 3);
           break;
         case 1:
-          strncpy(tagPtr, "TAT", 3);
+          memcpy(tagPtr,"TAT", 3);
           break;
       }
       tagPtr = strstr(fs->seqs[chr_no], "TAG");
@@ -116,10 +116,10 @@ void RemoveStop(fasta_sampler *fs,int seed){
       int replacementChoice = (int)(mrand_pop(mr) * 2);
       switch (replacementChoice){
         case 0:
-          strncpy(taaPtr, "TAC", 3);
+          memcpy(taaPtr,"TAC", 3);
           break;
         case 1:
-          strncpy(taaPtr, "TAT", 3);
+          memcpy(taaPtr,"TAT", 3);
           break;
       }
       taaPtr = strstr(fs->seqs[chr_no], "TAA");
@@ -129,13 +129,13 @@ void RemoveStop(fasta_sampler *fs,int seed){
       int replacementChoice = (int)(mrand_pop(mr) * 3);
       switch (replacementChoice){
         case 0:
-          strncpy(tgaPtr, "TGC", 3);
+          memcpy(tgaPtr,"TGC", 3);
           break;
         case 1:
-          strncpy(tgaPtr, "TGG", 3);
+          memcpy(tgaPtr,"TGG", 3);
           break;
         case 2:
-          strncpy(tgaPtr, "TGT", 3);
+          memcpy(tgaPtr,"TGT", 3);
           break;
       }
       tgaPtr = strstr(fs->seqs[chr_no], "TGA");
@@ -164,7 +164,7 @@ void RemoveCodon(fasta_sampler *fs,int seed,const char* codon){
         newString[2] = bases[(int)(mrand_pop(mr) * 3)];
         newString[3] = '\0';
         myString = newString;
-        strncpy(codonPtr,myString, 3);
+        memcpy(codonPtr,myString, 3);
         codonPtr = strstr(fs->seqs[chr_no], codon);
       }
       else if(codon[2] == 'G'){
@@ -172,7 +172,7 @@ void RemoveCodon(fasta_sampler *fs,int seed,const char* codon){
         newString[2] = bases[(int)(mrand_pop(mr) * 3)];
         newString[3] = '\0';
         myString = newString;
-        strncpy(codonPtr,myString, 3);
+        memcpy(codonPtr,myString, 3);
         codonPtr = strstr(fs->seqs[chr_no], codon);
       }
       else if(codon[2] == 'C'){
@@ -180,7 +180,7 @@ void RemoveCodon(fasta_sampler *fs,int seed,const char* codon){
         newString[2] = bases[(int)(mrand_pop(mr) * 3)];
         newString[3] = '\0';
         myString = newString;
-        strncpy(codonPtr,myString, 3);
+        memcpy(codonPtr,myString, 3);
         codonPtr = strstr(fs->seqs[chr_no], codon);
       }
       else if(codon[2] == 'T'){
@@ -188,7 +188,7 @@ void RemoveCodon(fasta_sampler *fs,int seed,const char* codon){
         newString[2] = bases[(int)(mrand_pop(mr) * 3)];
         newString[3] = '\0';
         myString = newString;
-        strncpy(codonPtr,myString, 3);
+        memcpy(codonPtr,myString, 3);
         codonPtr = strstr(fs->seqs[chr_no], codon);
       }
     }
@@ -196,7 +196,7 @@ void RemoveCodon(fasta_sampler *fs,int seed,const char* codon){
   }
 }
 
-void RemoveSpecificCodon(fasta_sampler *fs,int seed,const char* codon,const char* codonout){
+void RemoveSpecificCodon(fasta_sampler *fs,int /*seed*/,const char* codon,const char* codonout){
   // Function to Replace stop codons with another random codon.
   
   for(int chr_no = 0; chr_no<fs->nref;chr_no++){
@@ -225,8 +225,6 @@ int ProcessRef(int argc,char **argv){
       //const char *CodonFile = mypars->CodonFile;
       int seed = mypars->seed;
       int iter = mypars->iter;
-
-      const char *bases = "ACGTN";
 
       fasta_sampler *fs = fasta_sampler_alloc_full(Ref_input);
 

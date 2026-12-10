@@ -40,7 +40,7 @@ int help_page(FILE *fp){
   return 0;
 }
 
-argStruct *getpars(int argc,char ** argv){
+argStruct *getpars(int /*argc*/,char ** argv){
   argStruct *mypars = new argStruct;
   mypars->ART_qual_nt_profile_in = NULL;
   mypars->NGSNGS_qual_nt_profile_out = NULL;

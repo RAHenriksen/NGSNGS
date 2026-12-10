@@ -61,7 +61,7 @@ int help_page(FILE *fp){
 }
  
 
-argStruct *getpars(int argc,char ** argv){
+argStruct *getpars(int /*argc*/,char ** argv){
   argStruct *mypars = new argStruct;
   mypars->Ref_input = NULL;
   mypars->seed = 0;
@@ -173,7 +173,6 @@ int Reference_Variant(int argc,char **argv){
       size_t num_variations = 0;
       size_t genome_len = 0;
       
-      int chr_idx_tmp;
       
       for(int idx = 0; idx < (int)fs->nref;idx++){
         genome_len += fs->seqs_l[idx];
@@ -195,9 +194,9 @@ int Reference_Variant(int argc,char **argv){
 
       // Allocate memory for the data i need to store the actual variations
       char **data = (char **)malloc(num_variations * sizeof(char *));
-      int data_count = 0;
+      size_t data_count = 0;
       char *chr;
-      for (int i = 0; i < num_variations;){
+      for (size_t i = 0; i < num_variations;){
         chr_idx = 0; //(int)(mrand_pop_long(mr) % (fs->nref));
         //Choose random chromosome index each time
         
@@ -248,7 +247,7 @@ int Reference_Variant(int argc,char **argv){
       //std::cout << "after qsort "<< std::endl;
 
       // Write the sorted data to the file      
-      for (int i = 0; i < num_variations; i++){
+      for (size_t i = 0; i < num_variations; i++){
         fprintf(fp, "%s\n", data[i]);
         free(data[i]); // Free the dynamically allocated memory
       }

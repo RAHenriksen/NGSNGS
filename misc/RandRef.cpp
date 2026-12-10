@@ -45,7 +45,7 @@ int help_page(FILE *fp){
   return 0;
 }
 
-argStruct *getpars(int argc,char ** argv){
+argStruct *getpars(int /*argc*/,char ** argv){
   argStruct *mypars = new argStruct;
   mypars->RandRefLen = 0;
   mypars->seed = 0;
@@ -99,10 +99,10 @@ void replaceTagPattern(kstring_t* sequence,int seed) {
     int replacementChoice = (int)(mrand_pop(mr) * 2);
     switch (replacementChoice){
       case 0:
-        strncpy(tagPtr, "TAC", 3);
+        memcpy(tagPtr, "TAC", 3);
         break;
       case 1:
-        strncpy(tagPtr, "TAT", 3);
+        memcpy(tagPtr, "TAT", 3);
         break;
     }
     tagPtr = strstr(sequence->s, "TAG");
@@ -112,10 +112,10 @@ void replaceTagPattern(kstring_t* sequence,int seed) {
     int replacementChoice = (int)(mrand_pop(mr) * 2);
     switch (replacementChoice){
       case 0:
-        strncpy(taaPtr, "TAC", 3);
+        memcpy(taaPtr, "TAC", 3);
         break;
       case 1:
-        strncpy(taaPtr, "TAT", 3);
+        memcpy(taaPtr, "TAT", 3);
         break;
     }
     taaPtr = strstr(sequence->s, "TAA");
@@ -125,13 +125,13 @@ void replaceTagPattern(kstring_t* sequence,int seed) {
     int replacementChoice = (int)(mrand_pop(mr) * 3);
     switch (replacementChoice){
       case 0:
-        strncpy(tgaPtr, "TGC", 3);
+        memcpy(tgaPtr, "TGC", 3);
         break;
       case 1:
-        strncpy(tgaPtr, "TGG", 3);
+        memcpy(tgaPtr, "TGG", 3);
         break;
       case 2:
-        strncpy(tgaPtr, "TGT", 3);
+        memcpy(tgaPtr, "TGT", 3);
         break;
     }
     tgaPtr = strstr(sequence->s, "TGA");
@@ -179,7 +179,6 @@ int Reference_Variant(int argc,char **argv){
       bgzf_mt(bgzf_fp[0],mt_cores,bgzf_buf); //
       
       //generating kstring for random reference
-      char INDEL_INFO[512];
       kstring_t *RandRef;
       RandRef =(kstring_t*) calloc(1,sizeof(kstring_t));
       

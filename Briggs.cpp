@@ -219,7 +219,7 @@ int Biotin_ds_454Roche_kstring(kstring_t* seq, double nv, double lambda, double 
   int right_overhang = seq->l - 1;
 
   // Determine left and right overhang lengths
-  while (left_overhang + right_overhang > seq->l - 2) {
+  while ((size_t)(left_overhang + right_overhang) > seq->l - 2) {
     left_overhang = 0;
     right_overhang = 0;
     double uniform_prob_leftoverhang = dtemp1; // between 0 and 1
@@ -301,7 +301,7 @@ int Biotin_ds_454Roche_kstring(kstring_t* seq, double nv, double lambda, double 
   int pos_nick = left_overhang; //m
   double cumd = prob_place_nick; // P(m)
 
-  while ((uniformprob_nick > cumd) && (pos_nick < seq->l-right_overhang-1)){
+  while ((uniformprob_nick > cumd) && ((size_t)pos_nick < seq->l-right_overhang-1)){
     // pos_nick cannot be larger than L-r-1, so once pos_nick is equal then we 
     // go out of this loop. So at that time p_nick = L-r-1. So positions within
     // the full fragment
@@ -309,7 +309,7 @@ int Biotin_ds_454Roche_kstring(kstring_t* seq, double nv, double lambda, double 
     pos_nick +=1; 
   }
 
-  for (int i = left_overhang; i < seq->l-right_overhang; i++){
+  for (int i = left_overhang; (size_t)i < seq->l-right_overhang; i++){
     // The double strand part, the left and right hand overhang are probably cut, so only the midlle part of our DNA fragments (ds)
     if ((seq_intermediate.s[i] == 'C' || seq_intermediate.s[i] == 'c') && i<=pos_nick){
       dtemp1 = mrand_pop(mr);
@@ -409,7 +409,7 @@ int PMD_Amplicon(kstring_t* seq, double nv, double lambda, double delta_s, doubl
   int left_overhang = 0;
   int right_overhang = seq->l - 1;
 
-  while (left_overhang + right_overhang > seq->l - 2) {
+  while ((size_t)(left_overhang + right_overhang) > seq->l - 2) {
     left_overhang = 0;
     right_overhang = 0;
     double uniform_prob_leftoverhang = dtemp1; // between 0 and 1
@@ -478,7 +478,7 @@ int PMD_Amplicon(kstring_t* seq, double nv, double lambda, double delta_s, doubl
   int pos_nick = left_overhang; //m
   double cumd = prob_place_nick; // P(m)
 
-  while ((uniformprob_nick > cumd) && (pos_nick < seq->l-right_overhang-1)){
+  while ((uniformprob_nick > cumd) && ((size_t)pos_nick < seq->l-right_overhang-1)){
     // pos_nick cannot be larger than L-r-1, so once pos_nick is equal then we 
     // go out of this loop. So at that time p_nick = L-r-1. So positions within
     // the full fragment
@@ -486,7 +486,7 @@ int PMD_Amplicon(kstring_t* seq, double nv, double lambda, double delta_s, doubl
     pos_nick +=1; 
   }
 
-  for (int i = left_overhang; i < seq->l-right_overhang; i++){
+  for (int i = left_overhang; (size_t)i < seq->l-right_overhang; i++){
     // The double strand part, the left and right hand overhang are probably cut, so only the midlle part of our DNA fragments (ds)
     if ((seq_intermediate.s[i] == 'C' || seq_intermediate.s[i] == 'c') && i<=pos_nick){
       dtemp1 = mrand_pop(mr);

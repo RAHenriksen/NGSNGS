@@ -153,7 +153,7 @@ int sample_qscores(char *bases, char *qscores,int len,ransampl_ws ***ws,char *Nt
     double dtemp2 = mrand_pop(mr);
 
     // Convert the input base to its integer representation
-    char inbase = refToInt[bases[i]];
+    int inbase = refToInt[(unsigned char)bases[i]];
 
     // Draw a quality score index for the current base at position `i`
     int qscore_idx =  ransampl_draw2(ws[inbase][i],dtemp1,dtemp2);
@@ -165,11 +165,11 @@ int sample_qscores(char *bases, char *qscores,int len,ransampl_ws ***ws,char *Nt
     if (simError){
       double tmprand = mrand_pop(mr);
       // Check if the generated random number is less than the probability of error
-      if ( tmprand < phred2Prob[qscores[i]-ntcharoffset]){
+      if ( tmprand < phred2Prob[(unsigned char)qscores[i]-ntcharoffset]){
         // Calculate a random output base, ensuring it differs from the input base and set the error flag
         int outbase;
-        while (((outbase=((int)floor(4*mrand_pop(mr))))) == inbase);
-	      bases[i] = intToRef[outbase];
+        while (((outbase=((int)floor(4*mrand_pop(mr))))) == inbase){}
+        bases[i] = intToRef[outbase];
         seq_err = 1;
       }
     }
@@ -195,16 +195,16 @@ int sample_qscores_amplicon(kstring_t* seq,kstring_t* qual,ransampl_ws ***ws,cha
   int seq_err = 0;
 
   // Iterate over each base in the empirical sequence read
-  for(int i = 0;i<seq->l;i++){
+  for(size_t i = 0;i<seq->l;i++){
     // Generate two random numbers for sampling
     double dtemp1 = mrand_pop(mr);
     double dtemp2 = mrand_pop(mr);
 
     // Convert the input base to its integer representation
-    char inbase = refToInt[seq->s[i]];
+    int inbase = refToInt[(unsigned char)seq->s[i]];
     
     // Draw a quality score index for the current base at position `i`
-    int qscore_idx =  ransampl_draw2(ws[refToInt[seq->s[i]]][i],dtemp1,dtemp2);
+    int qscore_idx =  ransampl_draw2(ws[inbase][i],dtemp1,dtemp2);
 
     // Assign the corresponding quality score from NtQuals
     qual->s[i] = NtQuals[qscore_idx];
@@ -213,7 +213,7 @@ int sample_qscores_amplicon(kstring_t* seq,kstring_t* qual,ransampl_ws ***ws,cha
     if (simError){
       double tmprand = mrand_pop(mr);
       // Check if the generated random number is less than the probability of error
-      if ( tmprand < phred2Prob[qual->s[i]-ntcharoffset]){
+      if ( tmprand < phred2Prob[(unsigned char)qual->s[i]-ntcharoffset]){
         // Calculate a random output base, ensuring it differs from the input base and set the error flag
         int outbase;
         while (((outbase=((int)floor(4*mrand_pop(mr))))) == inbase);
@@ -247,7 +247,7 @@ int sample_qscores_fix(char *bases, char *qscores, int qscoresval,int len,mrand_
   
   for(int i = 0;i<len;i++){
     qscores[i] = fixedscore;
-    char inbase = refToInt[bases[i]];
+    int inbase = refToInt[(unsigned char)bases[i]];
 
     if (simError){
       double tmprand = mrand_pop(mr);
@@ -255,8 +255,8 @@ int sample_qscores_fix(char *bases, char *qscores, int qscoresval,int len,mrand_
       if ( tmprand < phred2Prob[fixedscore-ntcharoffset]){
         // Calculate a random output base, ensuring it differs from the input base and set the error flag
         int outbase;
-        while (((outbase=((int)floor(4*mrand_pop(mr))))) == inbase);
-	      bases[i] = intToRef[outbase];
+        while (((outbase=((int)floor(4*mrand_pop(mr))))) == inbase){}
+        bases[i] = intToRef[outbase];
         seq_err = 1;
       }
     }
@@ -287,15 +287,15 @@ int sample_qscores_fix_amplicon(mrand_t *mr,kstring_t* seq,int qscoresval,int nt
   seq_intermediate.s = (char *)malloc((seq->l + 1) * sizeof(char)); // Allocate memory
   strcpy(seq_intermediate.s, seq->s); // Copy seq->s to seq_intermediate.s
 
-  for(int i = 0;i<seq->l;i++){
-    char inbase = refToInt[seq->s[i]];
+  for(size_t i = 0;i<seq->l;i++){
+    int inbase = refToInt[(unsigned char)seq->s[i]];
     double tmprand = mrand_pop(mr);
     // Check if the generated random number is less than the probability of error
     if ( tmprand < phred2Prob[qscoresval-ntcharoffset]){
       // Calculate a random output base, ensuring it differs from the input base and set the error flag
       int outbase;
-      while (((outbase=((int)floor(4*mrand_pop(mr))))) == inbase);
-	    seq_intermediate.s[i] = intToRef[outbase];
+      while (((outbase=((int)floor(4*mrand_pop(mr))))) == inbase){}
+      seq_intermediate.s[i] = intToRef[outbase];
       seq->s[i] = seq_intermediate.s[i];
       seq_err = 1;
     }
