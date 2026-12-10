@@ -33,14 +33,14 @@ int Biotin_ds_454Roche(char seq[], int L, double nv, double lambda, double delta
   int IsDeam = 0;
   
   //lengths of overhangs
-  assert(L<1024);
   int left_overhang = 0;
   int right_overhang = L-1;
-  char seq_intermediate[1024];
-  
-  //Clear out intermediate sequence
-  memset(seq_intermediate, 0, sizeof seq_intermediate);
-  strcpy(seq_intermediate,seq);
+
+  // copy of the undamaged sequence; on the stack for the usual short fragments, on the heap for long ones
+  char seq_stack[1024];
+  size_t seqlen = strlen(seq);
+  char *seq_intermediate = seqlen < sizeof seq_stack ? seq_stack : (char*) malloc(seqlen+1);
+  memcpy(seq_intermediate,seq,seqlen+1);
 
   // Determine left and right overhang lengths
   while (left_overhang+right_overhang > L-2){
@@ -187,6 +187,8 @@ int Biotin_ds_454Roche(char seq[], int L, double nv, double lambda, double delta
     }
   }
 
+  if(seq_intermediate != seq_stack)
+    free(seq_intermediate);
   return IsDeam;
 }
 

@@ -31,7 +31,6 @@
 #include "add_indels.h"
 #include "NGSNGS_misc.h"
 
-#define LENS 10000
 #define MAXBINS 100
 extern int refToInt[256];
 extern char NtComp[5];
@@ -50,6 +49,38 @@ static int too_many_n(const char *seq){
   return n > MAX_N_FRACTION*len;
 }
 
+// first size of the per-thread sequence buffers; they double from here when a longer fragment comes
+#define INITIAL_BUFFER_SIZE 1024
+
+/*
+  grow_zeroed - makes *buf hold at least need bytes. The buffer only grows (doubling), so this
+  allocates a handful of times per thread however many reads are simulated. The contents are
+  discarded when it grows: call it only where the buffer holds nothing that is still needed.
+  The buffer is all zero after growing, which the callers rely on for the string terminator.
+*/
+static void grow_zeroed(char **buf,size_t *cap,size_t need){
+  if(need <= *cap)
+    return;
+  size_t newcap = *cap ? *cap : INITIAL_BUFFER_SIZE;
+  while(newcap < need)
+    newcap *= 2;
+  free(*buf);
+  *buf = (char*) calloc(newcap,1);
+  if(*buf == NULL)
+    die("Could not allocate %zu bytes for a sequence of length %zu",newcap,need-1);
+  *cap = newcap;
+}
+
+// grow_zeroed for n buffers that share one size; returns the new size
+static size_t grow_all_zeroed(char **bufs[],int n,size_t cap,size_t need){
+  size_t newcap = cap;
+  for(int i=0;i<n;i++){
+    newcap = cap;
+    grow_zeroed(bufs[i],&newcap,need);
+  }
+  return newcap;
+}
+
 void* Sampling_threads(void *arg) {
   /*
   Sampling_threads - create sampling threads
@@ -64,13 +95,32 @@ void* Sampling_threads(void *arg) {
   // allocate memory for random sampling structure used for sampling with Alias method
   mrand_t *rand_alloc = mrand_alloc(struct_obj->rng_type,loc_seed);
 
-  // Create character array for sequence and quality scores for first and second read in paired-end reads
+  // Create character array for sequence and quality scores for first and second read in paired-end reads.
+  // They grow with the fragments drawn (grow_zeroed), so there is no upper limit on the fragment length;
+  // everything past the current string is kept zero, which the strncpy calls below rely on.
   char READ_ID[512];
-  char *FragmentSequence = (char*) calloc(LENS,1);
-  char seq_r1[LENS] = {0};
-  char seq_r2[LENS] = {0};
-  char qual_r1[LENS] = "\0";
-  char qual_r2[LENS] = "\0";
+  char *FragmentSequence = NULL;
+  size_t FragCap = 0;
+  grow_zeroed(&FragmentSequence,&FragCap,INITIAL_BUFFER_SIZE);
+
+  char *seq_r1 = NULL, *seq_r2 = NULL, *qual_r1 = NULL, *qual_r2 = NULL;
+  char **ReadBufs[4] = {&seq_r1,&seq_r2,&qual_r1,&qual_r2};
+  size_t ReadCap = grow_all_zeroed(ReadBufs,4,0,INITIAL_BUFFER_SIZE); // the size of all four
+
+  // the four strands of the non-biotin Briggs model, reused for every fragment
+  char *BriggsBuf[4] = {NULL,NULL,NULL,NULL};
+  char **BriggsBufs[4] = {&BriggsBuf[0],&BriggsBuf[1],&BriggsBuf[2],&BriggsBuf[3]};
+  size_t BriggsCap = 0;
+  if(struct_obj->DoNonBiotin)
+    BriggsCap = grow_all_zeroed(BriggsBufs,4,0,INITIAL_BUFFER_SIZE);
+
+  // a read is at most the fragment (or the cycle length when padded with a poly-N tail) plus an adapter
+  size_t AdapterLen = 0;
+  if(struct_obj->AddAdapt){
+    AdapterLen = strlen(struct_obj->Adapter_1);
+    if(PE==struct_obj->SeqType)
+      AdapterLen = std::max(AdapterLen,strlen(struct_obj->Adapter_2));
+  }
 
   // change quality offset depending on output format
   int ErrProbTypeOffset = 0;
@@ -88,7 +138,7 @@ void* Sampling_threads(void *arg) {
   }
   
   //Generating kstring for potential records of the stochastic indels
-  char INDEL_INFO[1024];
+  indel_dump_t IndelDump = {}; // the -DumpIndel record of the current fragment
   kstring_t *indel;
   
   indel =(kstring_t*) calloc(1,sizeof(kstring_t));
@@ -177,7 +227,11 @@ void* Sampling_threads(void *arg) {
       continue;
     }
     too_short_in_a_row = 0;
-    
+
+    // make room for the fragment and its terminator; the previous fragment is no longer needed
+    if((size_t)fraglength+1 > FragCap)
+      grow_zeroed(&FragmentSequence,&FragCap,(size_t)fraglength+1);
+
     //extracting a biological fragment of the reference genome
     if(struct_obj->simmode == 1){
       // circular simulations, where sequencing reads can extend beyond the end chromosome end coordinate to continue at the start coordinate 
@@ -213,6 +267,8 @@ void* Sampling_threads(void *arg) {
       memset(FragmentSequence,0,strlen(FragmentSequence));
       strncpy(FragmentSequence,chrseq+(posB),fraglength); // same orientation as reference genome 5' -------> FWD -------> 3'
     }
+    // strncpy does not terminate a full copy, and indels on an earlier fragment can leave bytes after its end
+    FragmentSequence[fraglength] = '\0';
 
     int skipread = 0; // Initialize skipread to 0
 
@@ -240,7 +296,8 @@ void* Sampling_threads(void *arg) {
       double pars[4] = {struct_obj->IndelFuncParam[0],struct_obj->IndelFuncParam[1],struct_obj->IndelFuncParam[2],struct_obj->IndelFuncParam[3]};
 
       int ops[2] ={0,0};
-      add_indel(rand_alloc,FragmentSequence,struct_obj->maxreadlength,pars,INDEL_INFO,ops);
+      // insertions can make the fragment longer; add_indel grows the buffer as needed
+      add_indel(rand_alloc,&FragmentSequence,&FragCap,struct_obj->maxreadlength,pars,&IndelDump,ops);
       
       //create the flag illustrating the indels
       if (ops[0] > 0 && ops[1] == 0){
@@ -269,7 +326,12 @@ void* Sampling_threads(void *arg) {
       ReversComplement(FragmentSequence);
     }
 
-    char **FragRes;
+    // make room for the reads; the read buffers are all zero between reads, so nothing is lost
+    size_t ReadNeed = std::max((size_t)maxbases+AdapterLen,(size_t)std::max(struct_obj->maxreadlength,0))+1;
+    if(ReadNeed > ReadCap)
+      ReadCap = grow_all_zeroed(ReadBufs,4,ReadCap,ReadNeed);
+
+    char *FragRes[4];
 
     //Simulate PMD nucleotide alteration method
     int ReadDeam = 0;
@@ -278,10 +340,12 @@ void* Sampling_threads(void *arg) {
     int iter = 1; //iterating through all fragments
     if(struct_obj->DoNonBiotin){
       //For the none-biotin briggs model we need to store 4 fragments with slightly different deaminations patterns
-      FragRes = new char *[FragTotal];
+      if((size_t)fragmentLength+1 > BriggsCap)
+        BriggsCap = grow_all_zeroed(BriggsBufs,4,BriggsCap,(size_t)fragmentLength+1);
+      // SimBriggsModel2 copies fragmentLength bases into each and relies on the terminator after them
       for(int i=0;i<FragTotal;i++){
-        FragRes[i] = new char[1024];
-        memset(FragRes[i],'\0',1024);
+        FragRes[i] = BriggsBuf[i];
+        memset(FragRes[i],'\0',fragmentLength+1);
       }
 
       // simulate PMD to the original fragment and return the boolean value 
@@ -309,7 +373,6 @@ void* Sampling_threads(void *arg) {
     else if(struct_obj->DoBiotin){
       // use deamination with the 454 roche sequencing platform
       FragTotal = 1;
-      FragRes = new char *[FragTotal];
       FragRes[0] = FragmentSequence;
       ReadDeam=0;
       ReadDeam = Biotin_ds_454Roche(FragRes[0],fragmentLength,struct_obj->BriggsParam[0],
@@ -321,7 +384,6 @@ void* Sampling_threads(void *arg) {
     else{
       // This is for the none-deaminated data if we want PCR duplicates. Consider extending this to be probability of duplicate - check it works
       FragTotal = 1;//struct_obj->Duplicates;
-      FragRes = new char *[FragTotal];
       for (int i = 0; i < FragTotal; i++){
         FragRes[i] = FragmentSequence;
       }
@@ -362,10 +424,10 @@ void* Sampling_threads(void *arg) {
       // reset the sequencing and quality strings
       if(skipread==1){
         sampled_skipped++;
-        memset(qual_r1, 0, sizeof qual_r1); 
-        memset(qual_r2, 0, sizeof qual_r2);
-        memset(seq_r1, 0, sizeof seq_r1);
-        memset(seq_r2, 0, sizeof seq_r2);
+        memset(qual_r1, 0, ReadCap); 
+        memset(qual_r2, 0, ReadCap);
+        memset(seq_r1, 0, ReadCap);
+        memset(seq_r2, 0, ReadCap);
         continue;
       }
 
@@ -685,7 +747,7 @@ void* Sampling_threads(void *arg) {
       
       // store sequencing reads and indel information to internal stochastic indel file
       if (struct_obj->DoIndel && struct_obj->IndelDumpFile != NULL){
-        ksprintf(indel,"%s\t%s\n",READ_ID,INDEL_INFO);
+        ksprintf(indel,"%s\t%s\n",READ_ID,IndelDump.info.s);
 
         if (struct_obj->bgzf_fp[2]){
           if (indel->l > 0){
@@ -711,10 +773,10 @@ void* Sampling_threads(void *arg) {
       }
 
       // reset sequencing reads and quality strings
-      memset(qual_r1, 0, sizeof qual_r1); 
-      memset(qual_r2, 0, sizeof qual_r2);
-      memset(seq_r1, 0, sizeof seq_r1);
-      memset(seq_r2, 0, sizeof seq_r2);
+      memset(qual_r1, 0, ReadCap); 
+      memset(qual_r2, 0, ReadCap);
+      memset(seq_r1, 0, ReadCap);
+      memset(seq_r2, 0, ReadCap);
 
       // increment simulate read count
       localread++;
@@ -723,13 +785,7 @@ void* Sampling_threads(void *arg) {
       if (current_reads_atom > 1 && current_reads_atom%moduloread == 0)
         fprintf(stderr,"\t-> Thread %d produced %zu reads with a current total of %zu\n",struct_obj->threadno,moduloread,current_reads_atom);
     }
-    // delete assigned memory for PCR duplicate
     chr_idx = -1;
-    if(struct_obj->DoNonBiotin){
-      for(int i=0;i<4;i++)
-        delete[] FragRes[i];
-    }
-    delete[] FragRes;
   }
 
   // save the remaining reads
@@ -779,12 +835,16 @@ void* Sampling_threads(void *arg) {
   
   free(indel->s);
   free(indel);
+  indel_dump_free(&IndelDump);
 
   mrand_destroy(rand_alloc);
   
   fprintf(stderr,"\t-> Number of reads generated by thread %d is %zu \n",struct_obj->threadno,localread);
 
   free(FragmentSequence);
+  free(seq_r1); free(seq_r2); free(qual_r1); free(qual_r2);
+  for(int i=0;i<4;i++)
+    free(BriggsBuf[i]);
   if(struct_obj->totalThreads>1)
     pthread_exit(NULL);
   

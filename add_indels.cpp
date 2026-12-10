@@ -1,6 +1,7 @@
 #include <algorithm>
 #include "add_indels.h"
 #include "fasta_sampler.h"
+#include "NGSNGS_misc.h"
 #include <htslib/kstring.h>
 
 const char *bas = "ACGTN";
@@ -8,45 +9,43 @@ const char *bas = "ACGTN";
 static const char *ins_bases = "ACGT";
 const char *bas2 = "QWERY"; //bases used for testing to see alterations
 
-static void append_indel_op(char *buf,size_t bufsize,int *offset,int a,int b,int len){
-  /*
-  append_indel_op - Appends "[a,b:len]," to buf at *offset without writing past bufsize.
-  The size passed to snprintf is the space left in the buffer (bufsize - *offset), not
-  the full buffer size; if the buffer is full the record is truncated and *offset is
-  clamped so later calls stay inside the buffer.
-  */
-  if(*offset >= (int)bufsize-1)
-    return;
-  int n = snprintf(buf+*offset,bufsize-*offset,"[%d,%d:%d],",a,b,len);
-  if(n>0)
-    *offset = std::min(*offset+n,(int)bufsize-1);
+void indel_dump_free(indel_dump_t *d){
+  free(d->info.s);
+  free(d->ins.s);
+  free(d->del.s);
+  memset(d,0,sizeof(*d));
 }
 
-void add_indel(mrand_t *mr,char *frag,int readlength,double *pars,char *INDEL_INFO,int* ops){
+void add_indel(mrand_t *mr,char **fragp,size_t *cap,int readlength,double *pars,indel_dump_t *dump,int* ops){
   /*
   add_indel - creates random indels (insertions and deletions) into a DNA fragment representing an original molecule based on specified probabilities and lengths.
   
   @param mr: A pointer to an mrand_t struct, which is used for generating random numbers to determine the positions and lengths of indels.
-  @param frag: A character array representing the DNA sequence fragment that will be modified by adding insertions or deletions.
+  @param fragp: Pointer to a malloc'ed, NUL-terminated DNA fragment that will be modified by adding insertions or deletions.
+    Insertions make it longer: it is realloc'ed when it is too small, so *fragp can change.
+  @param cap: The size of the buffer *fragp, updated when it grows. Bytes after the fragment stay zero.
   @param readlength: An integer specifying the length of reads. Ensures that modifications do not shorten the fragment excessively such that it doesn't have a negative influence when generating sequence reads, particularly PE (both ends).
   @param pars: A double array of parameters. Expected to be in the following order:
       - pars[0]: Probability of an insertion occurring.
       - pars[1]: Probability of a deletion occurring.
       - pars[2]: Parameter for the exponential distribution governing insertion length.
       - pars[3]: Parameter for the exponential distribution governing deletion length.
-  @param INDEL_INFO: A character array where information about the indels (insertions and deletions) performed on the fragment will be stored. 
-    This is stored down into the file from the provided prefix of option -DumpIndel 
+  @param dump: dump->info is set to the information about the indels (insertions and deletions) performed on the fragment,
+    which is written to the file from the provided prefix of option -DumpIndel; dump->ins and dump->del are scratch space.
   @param ops: An integer array with two elements. It tracks the existance of insertions (ops[0]) and deletions (ops[1]) performed on the fragment.
   */
 
+  char *frag = *fragp;
   int beg = 0;
   int end = strlen(frag);
   int fragbefore = strlen(frag);
   
-  char DelOps[512] = "\0";
-  char InsOps[512] = "\0";
-  int offsetDel = 0;
-  int offsetIns = 0;
+  // the lists of insertions and deletions, "[a,b:len]," per operation
+  kstring_t *InsOps = &dump->ins;
+  kstring_t *DelOps = &dump->del;
+  InsOps->l = DelOps->l = 0;
+  kputs("",InsOps); // makes ->s a valid empty string
+  kputs("",DelOps);
 
   int i=0;
   int cumlen = 0;
@@ -61,9 +60,22 @@ void add_indel(mrand_t *mr,char *frag,int readlength,double *pars,char *INDEL_IN
       // pars[0] Creates insertions based on insertion rate (prob) and alters the fragment
       ops[0]++;
       int len = Random_geometric_k(pars[2],mr)+1; //insertion length parameter pars[2]
-      append_indel_op(InsOps,sizeof(InsOps),&offsetIns,beg-cumlen,beg,len);
+      ksprintf(InsOps,"[%d,%d:%d],",beg-cumlen,beg,len);
       cumlen = cumlen+len;
       //alters the original DNA molecule
+
+      // make room for the inserted bases and the terminator
+      if((size_t)(end+len+1) > *cap){
+        size_t newcap = *cap ? *cap : 1024;
+        while(newcap < (size_t)(end+len+1))
+          newcap *= 2;
+        char *tmp = (char*) realloc(frag,newcap);
+        if(tmp == NULL)
+          die("Could not allocate %zu bytes for a fragment with insertions",newcap);
+        memset(tmp+*cap,0,newcap-*cap);
+        frag = *fragp = tmp;
+        *cap = newcap;
+      }
 
       // Shift the fragment to the right to make space for the insertion
       for(int i=end-1;i>=beg;i--){
@@ -82,7 +94,7 @@ void add_indel(mrand_t *mr,char *frag,int readlength,double *pars,char *INDEL_IN
       // pars[1] Creates deletions based on insertion rate (prob) and alters the fragment
       ops[1]++;
       int len = Random_geometric_k(pars[3],mr)+1; //deletion length parameter pars[3]
-      append_indel_op(DelOps,sizeof(DelOps),&offsetDel,beg+offset,beg-cumlen+offset,len);
+      ksprintf(DelOps,"[%d,%d:%d],",beg+offset,beg-cumlen+offset,len);
       cumlen = cumlen+len;
         /*
         Handle two deletion cases:
@@ -107,21 +119,23 @@ void add_indel(mrand_t *mr,char *frag,int readlength,double *pars,char *INDEL_IN
     beg++;
   }
   //store the information into our file
+  kstring_t *info = &dump->info;
+  info->l = 0;
   if (ops[0] == 0){
-    snprintf(INDEL_INFO,1024,"%d\tNA\t%d\t%s\t%d\t%ld",ops[0],ops[1],DelOps,fragbefore,strlen(frag));
+    ksprintf(info,"%d\tNA\t%d\t%s\t%d\t%ld",ops[0],ops[1],DelOps->s,fragbefore,strlen(frag));
   }
   else if (ops[1] == 0){
-    snprintf(INDEL_INFO,1024,"%d\t%s\t%d\tNA\t%d\t%ld",ops[0],InsOps,ops[1],fragbefore,strlen(frag));
+    ksprintf(info,"%d\t%s\t%d\tNA\t%d\t%ld",ops[0],InsOps->s,ops[1],fragbefore,strlen(frag));
   }
   else
   {
-    snprintf(INDEL_INFO,1024,"%d\t%s\t%d\t%s\t%d\t%ld",ops[0],InsOps,ops[1],DelOps,fragbefore,strlen(frag));
+    ksprintf(info,"%d\t%s\t%d\t%s\t%d\t%ld",ops[0],InsOps->s,ops[1],DelOps->s,fragbefore,strlen(frag));
   }
 }
 
 void add_indel_amplicon_fa(mrand_t *mr,kstring_t* seq,double *pars,int* ops){
   /*
-  adds indels in an similar approach to the function void add_indel(mrand_t *mr,char *frag,int readlength,double *pars,char *INDEL_INFO,int* ops){
+  adds indels in an similar approach to the function add_indel
   however it alters already established sequences in a input fasta file in the NGSNGS amplicon mode
   */
   int beg = 0;
@@ -202,7 +216,7 @@ void add_indel_amplicon_fa(mrand_t *mr,kstring_t* seq,double *pars,int* ops){
 
 void add_indel_amplicon_fqbam(mrand_t *mr,kstring_t* seq,kstring_t* qual,double *pars,int* ops,int ErrProbTypeOffset){
   /*
-  adds indels in an similar approach to the function void add_indel(mrand_t *mr,char *frag,int readlength,double *pars,char *INDEL_INFO,int* ops){
+  adds indels in an similar approach to the function add_indel
   however it alters already established sequences in a input Sequence Alignment Map format (SAM/BAM) file in the NGSNGS amplicon mode
   */
   int beg = 0;
@@ -296,18 +310,20 @@ void add_indel_amplicon_fqbam(mrand_t *mr,kstring_t* seq,kstring_t* qual,double 
 
 #ifdef __WITH_MAIN__
 int main(int argc,char **argv){
-  char INDEL_INFO[1024];
+  indel_dump_t dump = {};
   int readlength = 100;
   mrand_t *mr = mrand_alloc(2,777);
-  char fragment[1024];
+  size_t cap = 1024;
+  char *fragment = (char*) calloc(cap,1);
   double pars[4] = {0.05,0.0,0.9,0.0};
+  int ops[2] = {0,0};
   while(1){
-    memset(fragment,'\0',1024);
+    memset(fragment,'\0',cap);
     int flen = 100; //mrand_pop_long(mr) % 32;
     for(int i=0;i<flen;i++)
       fragment[i] = bas[(int)(mrand_pop(mr) * 5)];
     fprintf(stderr,"1) %s len: %lu\n",fragment,strlen(fragment));
-    add_indel(mr,fragment,100,pars,INDEL_INFO);
+    add_indel(mr,&fragment,&cap,100,pars,&dump,ops);
     fprintf(stderr,"2) %s len: %lu\n",fragment,strlen(fragment));
     break;
   }
