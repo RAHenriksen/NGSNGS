@@ -46,6 +46,7 @@ mrand_t *mrand_alloc(int type_a,long int seedval){
                  2 - rand_r with a custom seed
                  3 - erand48 with a custom seed
                  4 - Custom 64-bit integer random generator
+                 5 - xoshiro256+
   @param seedval: A seed value for initializing the random number generator.
                   It is mixed with splitmix64 before being loaded into the state.
 
@@ -98,10 +99,15 @@ mrand_t *mrand_alloc(int type_a,long int seedval){
     ret->nr_uvw[2] =     ret->nr_uvw[1];ret->nr_int64();
 
   }
+  if(ret->type==5){
+    // fill the 256-bit state with splitmix64 outputs, as recommended by the authors
+    for(int i=0;i<4;i++)
+      ret->xo[i] = splitmix64((uint64_t) seedval + i*0x9e3779b97f4a7c15ULL);
+  }
   return ret;
 }
 
-double mrand_pop(mrand_t *mr){
+double mrand_pop_other(mrand_t *mr){
   /*
   mrand_pop - Generates a random double value between 0 and 1 from the specified random number generator type.
   
@@ -163,6 +169,9 @@ long mrand_pop_long(mrand_t *mr){
   }
   else if(mr->type==3){
     res = abs(jrand48(mr->xsubi));
+  }
+  else if(mr->type==5){
+    res = (long) (mrand_xoshiro_next(mr) >> 33); // [0, 2^31)
   }
   else if(mr->type==4){
     // Use custom 64-bit integer random generator if type is 4

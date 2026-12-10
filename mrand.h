@@ -38,6 +38,7 @@ typedef struct mrand_t{
   unsigned short xsubi[3];
   //below are states for nr. After comparing it should be removed.
   unsigned long long nr_uvw[3];
+  uint64_t xo[4]; // xoshiro256+ state (type 5)
   double nr_inv_rec;
   unsigned long long nr_int64(){
     unsigned long long u,v,w;
@@ -56,9 +57,38 @@ typedef struct mrand_t{
 //type=2 is rand_r
 //type=3 is erand, the most recent member of the family.
 //type=4 is ran from nr
+//type=5 is xoshiro256+ (Blackman & Vigna 2021), inlined below
 mrand_t *mrand_alloc(int type_a, long int seedval);
 void mrand_destroy(mrand_t *mr);
-double mrand_pop(mrand_t *mr);
+double mrand_pop_other(mrand_t *mr);
+
+/*
+  xoshiro256+ - https://prng.di.unimi.it/xoshiro256plus.c
+  Blackman, D., & Vigna, S. (2021). Scrambled linear pseudorandom number generators.
+  ACM Transactions on Mathematical Software, 47(4), 1-32. https://doi.org/10.1145/3460772
+  The upper 53 bits are used for doubles; the weak low bits are never used.
+*/
+static inline uint64_t mrand_rotl(const uint64_t x, int k){
+  return (x << k) | (x >> (64 - k));
+}
+static inline uint64_t mrand_xoshiro_next(mrand_t *mr){
+  uint64_t *s = mr->xo;
+  const uint64_t result = s[0] + s[3];
+  const uint64_t t = s[1] << 17;
+  s[2] ^= s[0];
+  s[3] ^= s[1];
+  s[1] ^= s[2];
+  s[0] ^= s[3];
+  s[2] ^= t;
+  s[3] = mrand_rotl(s[3], 45);
+  return result;
+}
+// value in (0,1): the 53 upper bits plus a half step, so it is never 0.0 or 1.0
+static inline double mrand_pop(mrand_t *mr){
+  if(mr->type==5)
+    return ((double)(mrand_xoshiro_next(mr) >> 11) + 0.5) * (1.0/9007199254740992.0);
+  return mrand_pop_other(mr);
+}
 long mrand_pop_long(mrand_t *mr);
 int Random_geometric_k(const double p,mrand_t *mr);
 
