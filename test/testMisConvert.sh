@@ -42,3 +42,18 @@ paste <(gzip -dc ${MF}) MisConvert_out.txt | awk '
        print "OK      MisConvert writes the order of -mf" }' || exit 1
 
 rm -f MisConvert_mapdamage.txt MisConvert_out.txt
+
+# misc/MetaMisConvert converts the output of metaDMG-cpp print; global_m3_print.txt is
+# 'metaDMG-cpp print global_m3.bdamage.gz'. It must give the same -mf file as ngsngs -m3 -Dumpm3.
+M3=../../data/damage/global_m3.bdamage.gz
+M3PRINT=../../data/damage/global_m3_print.txt
+make -s -C ../../misc MetaMisConvert > /dev/null 2>&1 || { echo "FAILED  could not build misc/MetaMisConvert"; exit 1; }
+../../misc/MetaMisConvert -i ${M3PRINT} -o MetaMisConvert_out.txt 2> /dev/null || { echo "FAILED  MetaMisConvert exited with an error"; exit 1; }
+../../ngsngs -i ../../data/reference/mycobacterium_leprae.fa.gz -r 10 -t 1 -s 1 -l 100 -seq SE -qs 30 -f fq \
+    -m3 ${M3} -Dumpm3 MetaMisConvert_dump -o MetaMisConvert_reads > /dev/null 2>&1 || { echo "FAILED  ngsngs -m3 -Dumpm3 exited with an error"; exit 1; }
+paste MetaMisConvert_dump.txt MetaMisConvert_out.txt | awk '
+  { for(i=1;i<=4;i++){ d=$i-$(i+4); if(d<0) d=-d; if(d>m) m=d } }
+  END{ if(NR!=120 || m>1e-5){ printf "FAILED  MetaMisConvert: %d lines, largest difference to -Dumpm3 %g\n",NR,m; exit 1 }
+       print "OK      MetaMisConvert gives the same -mf file as -m3 -Dumpm3" }' || exit 1
+
+rm -f MetaMisConvert_out.txt MetaMisConvert_dump.txt MetaMisConvert_reads.fq

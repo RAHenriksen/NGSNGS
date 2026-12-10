@@ -391,7 +391,7 @@ The folder `data/` holds the example input files used in this README, in the hel
 | `data/reference/` | `mycobacterium_leprae.fa.gz`, `hg19_mt_sub.fa.gz` (two small chromosomes, MT and MT_2) | `-i` |
 | `data/quality/` | `acc_freq_l150_r1.txt.gz`, `acc_freq_l150_r2.txt.gz` (quality profiles); `hiseq2500_l150_r1_counts.txt.gz`, `hiseq2500_l150_r2_counts.txt.gz` (ART profiles, input for `misc/QualConvert`) | `-q1`, `-q2` |
 | `data/length/` | `size_dist.txt.gz` (fragment length distribution) | `-lf` |
-| `data/damage/` | `misincorporation.txt.gz` (misincorporation file); `global_m3.bdamage.gz` (metaDMG mismatch matrix) | `-mf`, `-m3` |
+| `data/damage/` | `misincorporation.txt.gz` (misincorporation file); `global_m3.bdamage.gz` (metaDMG mismatch matrix) and `global_m3_print.txt` (the same matrix from `metaDMG-cpp print`) | `-mf`, `-m3` |
 | `data/variants/` | `mt_{snp,insertion,deletion}_{haploid,diploid}.vcf.gz`, `mt_str.vcf.gz` (short tandem repeat); `mt_capture.bed.gz` (regions) | `-vcf`, `-bed`, `-bed-complement` |
 | `data/amplicon/` | `amplicon_in.fq.gz`, `amplicon_in.fa.gz`, `amplicon_in.bam` (the same 1000 reads in three formats) | `amplicon --amplicon` |
 
@@ -445,7 +445,7 @@ Line46: 0.011151 	0.136731 	0.151450 	1.000000
 .
 Line120: 0.003241 	0.015273 	0.019467 	1.000000
 ~~~~
-A mapDamage 2 misincorporation.txt can be converted to this format with `misc/MisConvert -i misincorporation.txt -o NGSNGS_mis.txt` (build it with `make` in misc/); it sums the counts over chromosomes and strands and keeps the number of positions of the mapDamage table (25 by default). A metaDMG mismatch matrix can be converted with -m3 and -Dumpm3.
+A mapDamage 2 misincorporation.txt can be converted to this format with `misc/MisConvert -i misincorporation.txt -o NGSNGS_mis.txt` (build it with `make` in misc/); it sums the counts over chromosomes and strands and keeps the number of positions of the mapDamage table (25 by default). A metaDMG mismatch matrix can be converted with -m3 and -Dumpm3, or, from the text output of `metaDMG-cpp print` for a single reference/taxid (`-r <id>`), with `misc/MetaMisConvert -i print.txt -o NGSNGS_mis.txt`.
 
 ### Fragment length distribution file
 The CDF of the fragment lengths distribution (-lf) of the DNA sequences from which the sequence reads are generated.
