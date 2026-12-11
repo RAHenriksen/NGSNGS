@@ -100,7 +100,7 @@ argStruct *amplicongetpars(int argc,char ** argv){
       parse_four_numbers("-indel","InsProb,DelProb,InsParam,DelParam",mypars->Indel,checked);
     }
     else if(strcasecmp("-rng",*argv)==0 || strcasecmp("--rand",*argv)==0){
-      mypars->rng_type = atoi(*(++argv));
+      mypars->rng_type = parse_rng(*(++argv));
     }
     else if(strcasecmp("-qs",*argv)==0 || strcasecmp("--qualityscore",*argv)==0){
       mypars->fixqual = atoi(*(++argv));

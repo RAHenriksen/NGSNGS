@@ -252,7 +252,7 @@ arg_struct *getpars(int argc,char ** argv){
       mypars->indiv_name = strdup(*(++argv));;
     }
     else if(strcasecmp("-rng",*argv)==0 || strcasecmp("--rand",*argv)==0){
-      mypars->rng_type = atoi(*(++argv));
+      mypars->rng_type = parse_rng(*(++argv));
     }
     else if(strcasecmp("-indel",*argv)==0){
       mypars->indel = strdup(*(++argv));

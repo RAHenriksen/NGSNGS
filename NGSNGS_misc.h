@@ -52,6 +52,8 @@ void file_name(char *out,size_t size,const char *prefix,const char *suffix);
 int64_t draw_seed();
 // the value of -s; an error if it is not an integer in [-NGSNGS_SEED_MAX,NGSNGS_SEED_MAX]
 int64_t parse_seed(const char *val);
+// the value of -rng: an integer from 0 to 5, or -1 (the default, 5) with a warning if it is anything else
+int parse_rng(const char *val);
 
 // print "Error: <message>" and exit(1); printf-style
 [[noreturn]] void die(const char *fmt,...) __attribute__((format(printf,1,2)));

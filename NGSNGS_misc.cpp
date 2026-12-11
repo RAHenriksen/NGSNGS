@@ -42,6 +42,17 @@ int64_t parse_seed(const char *val){
   return (int64_t) s;
 }
 
+int parse_rng(const char *val){
+  char *endp = NULL;
+  errno = 0;
+  long r = strtol(val,&endp,10);
+  if(endp == val || *endp != '\0' || errno == ERANGE || r < 0 || r > 5){
+    fprintf(stderr,"\t-> Warning: the random number generator (-rng) must be an integer from 0 to 5, not '%s'; using the default, 5 (xoshiro256+)\n",val);
+    return -1;
+  }
+  return (int) r;
+}
+
 #define INITIAL_BED_CAPACITY 100
 
 /*
