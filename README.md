@@ -104,6 +104,10 @@ The following features has been added since its publication in January 2023. See
 * Simulate mismatches from a provided mismatch matrix (-m3 || --mismatchmatrix) created from a metagenomic datasets from metaDMG https://github.com/metaDMG-dev/metaDMG-cpp
 * Store (-Dumpm3) the converted mismatch matrix (provided with -m3) into a NGSNGS format which can be used for mismatch files -mf 
 * Added an amplicon simulation mode: simulate sequencing errors, mutations or deamination on your empirical data, while allowing for file conversion, see [NGSNGS - amplicon alteration](#AMPLICON)
+* ngsngs and amplicon share the code of their alterations (-indel, -mf/-m3, -m, qualities and sequencing errors), so the same option does the same in both. amplicon's -m Illumina is now the model of ngsngs (it used the Roche454 model).
+* The indels (-indel) are in the CIGAR of sam, bam and cram output, so the reads line up with the reference.
+* With -m, ngsngs and amplicon print the deamination at the ends of the molecules, e.g. `-> Deamination at the first base (5'): C>T 22.43% of 57959 C; at the last base (3'): G>A 22.02% of 57856 G`.
+* amplicon with sam or bam input keeps the tags of the records (NM and MD only of the reads it does not change), and the reads of a pair keep their name, with what was changed in the tag mo.
 ## GENERAL
 Next Generation Simulator for Next Generator Sequencing Data version 0.9.2.1 
 
@@ -397,13 +401,13 @@ _length:<Fragmentlength>_<modVal1Val2Val3Val4>_F<FragmentNumber> R<PairNumber>
 e.g.
 @T0_RID49_S0_NZ_CP029543.1:2236795-2236942_length:148_mod1000_F0 R1
 
-RID49 is the 50th fragment simulated by thread T0 (RID counts from 0 in each thread), so T<ThreadNumber>_RID<FragmentID> is unique for each fragment; the PCR duplicates of a fragment (-dup) share it and differ in F<FragmentNumber>, so the name before the space is unique for each read (pair). S0 is the forward strand and S1 is the reverse strand, mod1000 equals read with deamination, F0 signifies the first fragment out of 4 possible PCR duplicates, R1 indicate the sequence is read 1 (See supplementary material for detailed description). In sam, bam and cram output the QNAME is the name without " R1"/" R2", as the SAM format allows no spaces in it and both reads of a pair must have the same QNAME; the FLAG says which is read 1 and read 2.
+RID49 is the 50th fragment simulated by thread T0 (RID counts from 0 in each thread), so T<ThreadNumber>_RID<FragmentID> is unique for each fragment; the PCR duplicates of a fragment (-dup) share it and differ in F<FragmentNumber>, so the name before the space is unique for each read (pair). S0 is the forward strand and S1 is the reverse strand, mod1000 equals read with deamination, F0 to F3 are the four products of a molecule with -m Illumina (its two strands and their copies; -dup sets how many of them are read, see the help page), R1 indicate the sequence is read 1 (See supplementary material for detailed description). In sam, bam and cram output the QNAME is the name without " R1"/" R2", as the SAM format allows no spaces in it and both reads of a pair must have the same QNAME; the FLAG says which is read 1 and read 2.
 
 ### Modification vector modVal1Val2Val3Val4
 * Val1 signifies deamination of the simulated fragment, 0 = no deamination, 1 = deamination.
 * Val2 signifies mismatches from file (-mf) of the simulated fragment, 0 = no mismatch, 1 = 5' mismatch, 2 = 3' mismatch, 3 = mismatch in both ends.
 * Val3 signifies stochastic structural variations in the sequenced reads, 0 = no variation, 1 = insertions, 2 = deletions, 3 = insertions and deletions. 
-* Val4 signifies sequencing error (dependent on -q1,-q2 or -qs) in the sequenced reads, 0 = no sequencing error, 1 = sequencing error.
+* Val4 signifies sequencing error (dependent on -q1,-q2 or -qs) in the sequenced reads, 0 = no sequencing error, 1 = sequencing error (in either read of a pair).
 
 ## Example data
 The folder `data/` holds the example input files used in this README, in the help pages and by the tests. All files are compressed with bgzip; NGSNGS reads them directly, and `gzip -dc <file> | less` shows their content (on Linux also `zcat`; the macOS `zcat` does not read .gz files).
