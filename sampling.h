@@ -33,7 +33,7 @@ struct Parsarg_for_Sampling_thread{
   double *NtErr_r1;
   double *NtErr_r2;
 
-  int threadseed;
+  int64_t threadseed;
   size_t reads;
   size_t BufferLength;
   

@@ -139,7 +139,7 @@ static void add_variants_from_vcf(fasta_sampler *reffasta,const char *vcf_file,i
   number (-v). Positions that are N are skipped. -DumpVar writes them to <prefix>.txt.
 */
 static void add_stochastic_variants(fasta_sampler *reffasta,double mutationrate,size_t referencevariations,int generations,
-                                    int seed,int rng_type,const char *variant_dump){
+                                    int64_t seed,int rng_type,const char *variant_dump){
   time_t t_mutation = time(NULL);
   const char *bases = "ACGTN";
 

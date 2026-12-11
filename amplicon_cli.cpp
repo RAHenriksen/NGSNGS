@@ -14,7 +14,9 @@ argStruct *amplicongetpars(int argc,char ** argv){
   mypars->Amplicon_out_pars = NULL;
   mypars->BriggsBiotin = NULL;
   mypars->Threads = 1;
-  mypars->Seed = (int) time(NULL);
+  mypars->SeedArg = draw_seed();
+  mypars->Seed = mypars->SeedArg*1000;
+  mypars->SeedGiven = 0;
   mypars->rng_type = -1;
   // 3) misincorporation matrix
   mypars->SubProfile = NULL;
@@ -85,7 +87,9 @@ argStruct *amplicongetpars(int argc,char ** argv){
       mypars->Threads = atoi(*(++argv));
     }
     else if(strcasecmp("-s",*argv)==0 || strcasecmp("--seed",*argv)==0){
-      mypars->Seed = atol(*(++argv))*1000;
+      mypars->SeedArg = parse_seed(*(++argv));
+      mypars->Seed = mypars->SeedArg*1000;
+      mypars->SeedGiven = 1;
     }
     else if(strcasecmp("-mf",*argv)==0 || strcasecmp("--mismatch",*argv)==0){
       mypars->SubProfile = strdup(*(++argv));
@@ -96,7 +100,7 @@ argStruct *amplicongetpars(int argc,char ** argv){
       parse_four_numbers("-indel","InsProb,DelProb,InsParam,DelParam",mypars->Indel,checked);
     }
     else if(strcasecmp("-rng",*argv)==0 || strcasecmp("--rand",*argv)==0){
-      mypars->rng_type = atoi(*(++argv));
+      mypars->rng_type = parse_rng(*(++argv));
     }
     else if(strcasecmp("-qs",*argv)==0 || strcasecmp("--qualityscore",*argv)==0){
       mypars->fixqual = atoi(*(++argv));
@@ -137,13 +141,15 @@ int amplicon_help_page(FILE *fp){
   fprintf(fp,"\t Nucleotide sequence w. different compression levels. \n\t\t <fa||fasta> \n\t\t <fa.gz||fasta.gz>\t\n"); 
   fprintf(fp,"\t Nucleotide sequence with corresponding quality score w. different compression levels. \n\t\t <fq||fastq> \n\t\t <fq.gz||fastq.gz>\t\n"); 
   fprintf(fp,"\t Sequence Alignment Map w. different compression levels. \n\t\t <sam||bam>\n"); 
-  fprintf(fp,"-s   | --seed: \t\t Random seed, default = current calendar time (s).\n");
-  fprintf(fp,"-rng | --rand: \t\t Pseudo-random number generator, OS specific\n");
-  fprintf(fp,"\t <0,1,2,3> \n"); 
+  fprintf(fp,"-s   | --seed: \t\t Random seed, default = drawn from the time and the process ID; it is printed and put in the @PG line of sam/bam output.\n");
+  fprintf(fp,"-rng | --rand: \t\t Pseudo-random number generator, default = 5 (xoshiro256+).\n");
+  fprintf(fp,"\t <0,1,2,3,4,5> \n"); 
   fprintf(fp,"\t 0 :  \t drand48_r, default for linux or unix, not available for MacOS.\n"); 
-  fprintf(fp,"\t 1 :  \t std::uniform_int_distribution\n"); 
+  fprintf(fp,"\t 1 :  \t std::default_random_engine, depends on the C++ library.\n"); 
   fprintf(fp,"\t 2 :  \t rand_r\n"); 
   fprintf(fp,"\t 3 :  \t erand48, default for MacOS.\n"); 
+  fprintf(fp,"\t 4 :  \t Ran from Numerical Recipes.\n"); 
+  fprintf(fp,"\t 5 :  \t xoshiro256+, the fastest, and the same on every platform.\n"); 
   fprintf(fp,"\nSequencing errors: \n\n");
   fprintf(fp,"\t-q  | --quality: \t\t Read Quality profile to simulate nucleotide quality scores for fasta input file to generate fastq output.\n");
   fprintf(fp,"\t-qs | --qualityscore: \t\t Simulate a fixed nucleotide quality score for fasta input file to generate fastq output.\n");

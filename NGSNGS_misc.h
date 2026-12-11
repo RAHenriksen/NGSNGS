@@ -6,6 +6,7 @@
 #include <htslib/sam.h>
 #include <htslib/vcf.h>
 #include <htslib/bgzf.h>
+#include <cstdint>
 
 void ReversComplement(char* seq);
 
@@ -44,6 +45,15 @@ void check_briggs_params(const float p[4]);
 
 // out = prefix + suffix, e.g. the output name "Sim" + ".fq"; an error if it does not fit in size
 void file_name(char *out,size_t size,const char *prefix,const char *suffix);
+
+// largest |value| of -s: the seed is stored times 1000 in 64 bits
+#define NGSNGS_SEED_MAX 9223372036854775LL
+// the seed used when -s is not given, drawn from the time and the process ID, in [0,NGSNGS_SEED_MAX]
+int64_t draw_seed();
+// the value of -s; an error if it is not an integer in [-NGSNGS_SEED_MAX,NGSNGS_SEED_MAX]
+int64_t parse_seed(const char *val);
+// the value of -rng: an integer from 0 to 5, or -1 (the default, 5) with a warning if it is anything else
+int parse_rng(const char *val);
 
 // print "Error: <message>" and exit(1); printf-style
 [[noreturn]] void die(const char *fmt,...) __attribute__((format(printf,1,2)));

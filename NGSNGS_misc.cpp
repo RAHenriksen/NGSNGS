@@ -14,6 +14,44 @@
 #include <htslib/vcf.h>
 #include <htslib/bgzf.h>
 #include "fasta_sampler.h"
+#include <cerrno>
+#include <unistd.h>
+
+/*
+  draw_seed - The seed used when -s is not given: the time in nanoseconds and the PID, mixed with
+  splitmix64 so that runs started in the same second (e.g. the jobs of an array) get different seeds.
+  It is printed and put in the @PG line, so the run can be repeated with -s.
+*/
+int64_t draw_seed(){
+  struct timespec ts;
+  clock_gettime(CLOCK_REALTIME,&ts);
+  uint64_t x = ((uint64_t) ts.tv_sec * 1000000000ULL + (uint64_t) ts.tv_nsec) ^ ((uint64_t) getpid() << 40);
+  x += 0x9e3779b97f4a7c15ULL;
+  x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
+  x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
+  x ^= x >> 31;
+  return (int64_t) (x % (uint64_t) (NGSNGS_SEED_MAX + 1));
+}
+
+int64_t parse_seed(const char *val){
+  char *endp = NULL;
+  errno = 0;
+  long long s = strtoll(val,&endp,10);
+  if(endp == val || *endp != '\0' || errno == ERANGE || s > NGSNGS_SEED_MAX || s < -NGSNGS_SEED_MAX)
+    die("The seed (-s) must be an integer between -%lld and %lld, not '%s'",(long long) NGSNGS_SEED_MAX,(long long) NGSNGS_SEED_MAX,val);
+  return (int64_t) s;
+}
+
+int parse_rng(const char *val){
+  char *endp = NULL;
+  errno = 0;
+  long r = strtol(val,&endp,10);
+  if(endp == val || *endp != '\0' || errno == ERANGE || r < 0 || r > 5){
+    fprintf(stderr,"\t-> Warning: the random number generator (-rng) must be an integer from 0 to 5, not '%s'; using the default, 5 (xoshiro256+)\n",val);
+    return -1;
+  }
+  return (int) r;
+}
 
 #define INITIAL_BED_CAPACITY 100
 

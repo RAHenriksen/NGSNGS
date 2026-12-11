@@ -37,7 +37,8 @@ arg_struct *getpars(int argc,char ** argv){
   mypars->chromosomes = NULL;
   mypars->reference = NULL;
   mypars->seq_type = unknownTT;
-  mypars->seed = (int) time(NULL);
+  mypars->seed_arg = draw_seed();
+  mypars->seed = mypars->seed_arg*1000;
   mypars->seed_given = 0;
   mypars->rng_type = -1;
   mypars->bed_file = NULL;
@@ -143,7 +144,8 @@ arg_struct *getpars(int argc,char ** argv){
       mypars->out_name = strdup(*(++argv));
     }
     else if(strcasecmp("-s",*argv)==0 || strcasecmp("--seed",*argv)==0){
-      mypars->seed = atoi(*(++argv))*1000;
+      mypars->seed_arg = parse_seed(*(++argv));
+      mypars->seed = mypars->seed_arg*1000;
       mypars->seed_given = 1;
     }
     else if(strcasecmp("-seq",*argv)==0 || strcasecmp("--sequencing",*argv)==0){
@@ -250,7 +252,7 @@ arg_struct *getpars(int argc,char ** argv){
       mypars->indiv_name = strdup(*(++argv));;
     }
     else if(strcasecmp("-rng",*argv)==0 || strcasecmp("--rand",*argv)==0){
-      mypars->rng_type = atoi(*(++argv));
+      mypars->rng_type = parse_rng(*(++argv));
     }
     else if(strcasecmp("-indel",*argv)==0){
       mypars->indel = strdup(*(++argv));
@@ -490,12 +492,14 @@ int help_page(FILE *fp){
   fprintf(fp,"\nSimulation Specific: \n\n");
   fprintf(fp,"\t-t   | --threads: \t\t Number of sampling threads, default = 1.\n");
   fprintf(fp,"\t-t2  | --threads2: \t\t Number of compression threads, default = 0.\n");
-  fprintf(fp,"\t-s   | --seed: \t\t\t Random seed, default = current calendar time (s).\n");
-  fprintf(fp,"\t-rng | --rand: \t\t\t Pseudo-random number generator, OS specific\n");
-  fprintf(fp,"\t\t <0,1,2,3> \n"); 
+  fprintf(fp,"\t-s   | --seed: \t\t\t Random seed, default = drawn from the time and the process ID; it is printed and put in the @PG line.\n");
+  fprintf(fp,"\t-rng | --rand: \t\t\t Pseudo-random number generator, default = 5 (xoshiro256+).\n");
+  fprintf(fp,"\t\t <0,1,2,3,4,5> \n"); 
   fprintf(fp,"\t\t 0 :  \t\t\t drand48_r, default for linux or unix, not available for MacOS.\n"); 
-  fprintf(fp,"\t\t 1 :  \t\t\t std::uniform_int_distribution\n"); 
+  fprintf(fp,"\t\t 1 :  \t\t\t std::default_random_engine, depends on the C++ library.\n"); 
   fprintf(fp,"\t\t 2 :  \t\t\t rand_r\n"); 
   fprintf(fp,"\t\t 3 :  \t\t\t erand48, default for MacOS.\n"); 
+  fprintf(fp,"\t\t 4 :  \t\t\t Ran from Numerical Recipes.\n"); 
+  fprintf(fp,"\t\t 5 :  \t\t\t xoshiro256+, the fastest, and the same on every platform.\n"); 
   return 0;
 }
