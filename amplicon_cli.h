@@ -12,7 +12,8 @@ enum ampliconformat_e {unknownT, faT, fagzT, fqT, fqgzT, samT, bamT};
 typedef struct{
   const char* Amplicon_in_pars;
   const char* Amplicon_out_pars;
-  char *BriggsBiotin;  //the four briggs parameters in relation to Biotin
+  char *BriggsBiotin;  //the four briggs parameters of -m
+  int BriggsIllumina;  //1 for -m Illumina (SimBriggsModel2), 0 for -m Roche454 (briggs_biotin)
   char *Indel;         //the four indel parameters in relation to random indels
   int Threads;
   int64_t Seed;               //the seed of -s (SeedArg) times 1000

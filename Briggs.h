@@ -1,18 +1,15 @@
 /*
   part of NGSNGS
-  program models briggs errors found in aDNA. Method assumes that seqlen>30 and that seq is 5->3
+  the Briggs et al. 2007 damage model for Roche 454 libraries, -m Roche454, where the strands are
+  separated with biotin and only one strand of each molecule is sequenced; the model for -m Illumina,
+  where both strands and their copies are sequenced, is SimBriggsModel2 in Briggs2.h
 */
 
 #ifndef BRIGGS_H
 #define BRIGGS_H
 #include "mrand.h"
-#include <htslib/kstring.h>
 
-int Biotin_ds_454Roche(char seq[], int L, double nv, double lambda, double delta_s, double delta,mrand_t *mr,int strand,int& C_to_T_counter,int& G_to_A_counter,int& C_to_T_counter_rev,int& G_to_A_counter_rev);
+// Deaminates seq (5' to 3', length L) in place; returns 1 if any base was deaminated, else 0.
+int briggs_biotin(char *seq,int L,double nv,double lambda,double delta_s,double delta_d,mrand_t *mr);
 
-int Biotin_ds_454Roche_kstring(kstring_t* seq, double nv, double lambda, double delta_s, double delta, mrand_t* mr, int strand, int& C_to_T_counter, int& G_to_A_counter, int& C_to_T_counter_rev, int& G_to_A_counter_rev);
-// the kstring equivalent is as of 27-08-2024 not incorporated into the actual NGSNGS functionality but is meant to be for long-read sequence simulation
-
-int PMD_Amplicon(kstring_t* seq, double nv, double lambda, double delta_s, double delta, mrand_t* mr);
-
-#endif /* NGSNGSFUNC_H */
+#endif /* BRIGGS_H */

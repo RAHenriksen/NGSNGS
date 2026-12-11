@@ -13,6 +13,7 @@ argStruct *amplicongetpars(int argc,char ** argv){
   mypars->Amplicon_in_pars = NULL;
   mypars->Amplicon_out_pars = NULL;
   mypars->BriggsBiotin = NULL;
+  mypars->BriggsIllumina = 0;
   mypars->Threads = 1;
   mypars->SeedArg = draw_seed();
   mypars->Seed = mypars->SeedArg*1000;
@@ -70,11 +71,14 @@ argStruct *amplicongetpars(int argc,char ** argv){
       char* Params = strtok(NULL,"");
       if(BriggsModel == NULL || Params == NULL)
         die("-m/--model expects <model>,nv,Lambda,Delta_s,Delta_d, e.g. -m Illumina,0.024,0.36,0.68,0.0097; got: %s",tok);
-      // amplicon has one deamination model; it takes the model names of ngsngs
-      if(strcasecmp("Illumina",BriggsModel)!=0 && strcasecmp("nonbiotin",BriggsModel)!=0 &&
-         strcasecmp("Roche454",BriggsModel)!=0 && strcasecmp("biotin",BriggsModel)!=0 &&
-         strcasecmp("b",BriggsModel)!=0 && strcasecmp("briggs",BriggsModel)!=0 &&
-         strcasecmp("b7",BriggsModel)!=0 && strcasecmp("briggs07",BriggsModel)!=0)
+      // the model names of ngsngs; b/briggs and b7/briggs07 are those used up to v0.9.2.2
+      if(strcasecmp("Illumina",BriggsModel)==0 || strcasecmp("nonbiotin",BriggsModel)==0 ||
+         strcasecmp("b",BriggsModel)==0 || strcasecmp("briggs",BriggsModel)==0)
+        mypars->BriggsIllumina = 1;
+      else if(strcasecmp("Roche454",BriggsModel)==0 || strcasecmp("biotin",BriggsModel)==0 ||
+              strcasecmp("b7",BriggsModel)==0 || strcasecmp("briggs07",BriggsModel)==0)
+        mypars->BriggsIllumina = 0;
+      else
         die("Unknown model for -m/--model: %s (use Illumina/nonbiotin or Roche454/biotin)",BriggsModel);
       float checked[4];
       parse_four_numbers("-m/--model","nv,Lambda,Delta_s,Delta_d after the model name",Params,checked);
@@ -158,6 +162,7 @@ int amplicon_help_page(FILE *fp){
   fprintf(fp,"-m   | --model: \t Deamination model.\n");
   fprintf(fp,"\t <Illumina,nv,Lambda,Delta_s,Delta_d> || <Roche454,nv,Lambda,Delta_s,Delta_d> \t Parameters for the damage patterns using the Briggs model.\n");
   fprintf(fp,"\t The names nonbiotin, biotin, b|briggs and b7|briggs07 are also accepted.\n");
+  fprintf(fp,"\t The models are those of ngsngs; each read is taken to be a whole molecule.\n");
   fprintf(fp,"\t nv: Nick rate per site. \n \t Lambda: Geometric distribution parameter for overhang length.\n \t Delta_s: PMD rate in single-strand regions.\n \t Delta_d: PMD rate in double-strand regions.\n");
   fprintf(fp,"\t e.g -m Illumina,0.024,0.36,0.68,0.0097\n\n");  
   fprintf(fp,"\nStochastic Variations: \n\n");

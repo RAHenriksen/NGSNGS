@@ -4,6 +4,7 @@
 #include <cstdio>//for stderr
 #include <cassert>//for assert
 #include "Briggs.h"
+#include "Briggs2.h"
 #include "mrand.h"
 #include "fasta_sampler.h"
 #include "NtSubModels.h"
@@ -21,6 +22,7 @@ struct struct_for_amplicon_threads{
   int filetype;
   int threadid;
   char* Briggs;
+  int BriggsIllumina; // -m Illumina (SimBriggsModel2) rather than -m Roche454 (briggs_biotin)
   char* Indel;
   int rng_type;
   int64_t Seed;
@@ -48,6 +50,6 @@ void* ProcessFAFQ(void* args);
 
 void* ProcessBAM(void* args);
 
-void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_in_fp,int filetype,const char* Amplicon_out_fp,const char* Subprofile,int threads,char *Briggs,char *Indel,int64_t seed,int rng_type,const char *command,int fixqual,int DoSeqErr,const char* QualProfile,int DoSeqErrDist,size_t moduloread,size_t totalLines,size_t linesPerThread);
+void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_in_fp,int filetype,const char* Amplicon_out_fp,const char* Subprofile,int threads,char *Briggs,int BriggsIllumina,char *Indel,int64_t seed,int rng_type,const char *command,int fixqual,int DoSeqErr,const char* QualProfile,int DoSeqErrDist,size_t moduloread,size_t totalLines,size_t linesPerThread);
 
 #endif

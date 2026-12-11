@@ -61,7 +61,7 @@ static void amplicon_progress(size_t readno,size_t moduloread){
 void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_in_fp,
   int filetype,const char* Amplicon_out_fp,
   const char* Subprofile,int threads,
-  char *Briggs,char *Indel,
+  char *Briggs,int BriggsIllumina,char *Indel,
   int64_t seed,int rng_type,const char *command,
   int fixqual,int DoSeqErr,const char* QualProfile,int DoSeqErrDist,
   size_t moduloread,size_t totalLines,size_t linesPerThread) {
@@ -251,6 +251,7 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
    
     // PMD for amplicon mode
     amp_thread_struct[i].Briggs = Briggs;
+    amp_thread_struct[i].BriggsIllumina = BriggsIllumina;
     
     // Quality scores
     amp_thread_struct[i].fixqual = fixqual;
@@ -326,6 +327,24 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
 }
 
 
+// Deamination of one read (-m) with the model of ngsngs. The read is taken to be the whole molecule,
+// 5' to 3'. -m Illumina gives the strand of the molecule itself, which is how ngsngs' first product
+// (F0) looks; buf holds the four products of SimBriggsModel2. Returns 1 if a base was deaminated.
+static int amplicon_damage(char *seq,int len,int illumina,const float *Param,mrand_t *mr,std::vector<char> &buf){
+  if(!illumina)
+    return briggs_biotin(seq,len,Param[0],Param[1],Param[2],Param[3],mr);
+  if(len < 2)
+    return 0;
+  buf.assign(4*((size_t)len+1),'\0'); // each product holds len bases and the terminator after them
+  char *res[4];
+  for(int i=0;i<4;i++)
+    res[i] = buf.data()+i*((size_t)len+1);
+  int C_to_T = 0,G_to_A = 0,C_total = 0,G_total = 0;
+  int deam = SimBriggsModel2(seq,len,Param[0],Param[1],Param[2],Param[3],mr,res,0,C_to_T,G_to_A,C_total,G_total);
+  memcpy(seq,res[0],len);
+  return deam;
+}
+
 void* ProcessFAFQ(void* args){
   /*
   ProcessFAFQ - Processes input sequence data from a FASTA/FASTQ file, applies various nucleotide alteration mdoels and store the altered sequenced reads to desired output format
@@ -370,6 +389,7 @@ void* ProcessFAFQ(void* args){
 
   size_t moduloread = amp_thread_struct->moduloread;
   mrand_t *mr = NULL;
+  std::vector<char> briggs_buf; // the products of -m Illumina
 
   int ErrProbTypeOffset=33; //quality score offset, 33 only for fastq it should be 0 for bam
 
@@ -408,7 +428,7 @@ void* ProcessFAFQ(void* args){
     // deamination
     if (amp_thread_struct->Briggs != NULL){
       mrand_pop(mr); // a strand used to be drawn here; kept so the random stream is unchanged
-      ReadDeam = PMD_Amplicon(&rec.seq,Param[0],Param[1],Param[2],Param[3], mr);
+      ReadDeam = amplicon_damage(rec.seq.s,rec.seq.l,amp_thread_struct->BriggsIllumina,Param,mr,briggs_buf);
     }
 
     // Mismatch matrix input file
@@ -540,6 +560,7 @@ void* ProcessBAM(void* args){
 
   size_t moduloread = amp_thread_struct->moduloread;
   mrand_t *mr = NULL;
+  std::vector<char> briggs_buf; // the products of -m Illumina
 
   int ErrProbTypeOffset = 0;
   if (amp_thread_struct->OutFormat==fqT || amp_thread_struct->OutFormat==fqgzT){
@@ -617,7 +638,7 @@ void* ProcessBAM(void* args){
     // deamination
     if (amp_thread_struct->Briggs != NULL){
       mrand_pop(mr); // a strand used to be drawn here; kept so the random stream is unchanged
-      ReadDeam = PMD_Amplicon(&Sequence,Param[0],Param[1],Param[2],Param[3], mr);
+      ReadDeam = amplicon_damage(Sequence.s,Sequence.l,amp_thread_struct->BriggsIllumina,Param,mr,briggs_buf);
     }
 
     // Mismatch matrix input file
@@ -891,7 +912,7 @@ int main(int argc,char **argv){
       fprintf(stderr,"\t-> Total number of reads in input file %zu\n",no_reads);  
       //fprintf(stderr,"filetype < 2 fix qual %d\n",mypars->fixqual);
       AmpliconThreadInitialize(mypars->OutFormat,mypars->Amplicon_in_pars,filetype,mypars->Amplicon_out_pars,mypars->SubProfile,
-        mypars->Threads,mypars->BriggsBiotin,mypars->Indel,mypars->Seed,mypars->rng_type,mypars->CommandRun,
+        mypars->Threads,mypars->BriggsBiotin,mypars->BriggsIllumina,mypars->Indel,mypars->Seed,mypars->rng_type,mypars->CommandRun,
         mypars->fixqual,mypars->DoSeqErr,mypars->QualProfile,DoSeqErrDist,
         moduloread,totalLines,linesPerThread);
     }
@@ -923,7 +944,7 @@ int main(int argc,char **argv){
 
       //insert thread initialization for bam with different read in function
       AmpliconThreadInitialize(mypars->OutFormat,mypars->Amplicon_in_pars,filetype,mypars->Amplicon_out_pars,mypars->SubProfile,
-        mypars->Threads,mypars->BriggsBiotin,mypars->Indel,mypars->Seed,mypars->rng_type,mypars->CommandRun,
+        mypars->Threads,mypars->BriggsBiotin,mypars->BriggsIllumina,mypars->Indel,mypars->Seed,mypars->rng_type,mypars->CommandRun,
         mypars->fixqual,mypars->DoSeqErr,mypars->QualProfile,DoSeqErrDist,
         moduloread,totalLines,linesPerThread);
       /*ProcessBAM(mypars->Amplicon_in_pars);

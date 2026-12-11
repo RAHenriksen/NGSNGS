@@ -393,12 +393,8 @@ void* Sampling_threads(void *arg) {
       // use deamination with the 454 roche sequencing platform
       FragTotal = 1;
       FragRes[0] = FragmentSequence;
-      ReadDeam=0;
-      ReadDeam = Biotin_ds_454Roche(FragRes[0],fragmentLength,struct_obj->BriggsParam[0],
-		    struct_obj->BriggsParam[1],
-		    struct_obj->BriggsParam[2], 
-		    struct_obj->BriggsParam[3],rand_alloc,
-        strandR1,C_to_T_counter,G_to_A_counter,C_total,G_total);
+      ReadDeam = briggs_biotin(FragRes[0],fragmentLength,struct_obj->BriggsParam[0],struct_obj->BriggsParam[1],
+                               struct_obj->BriggsParam[2],struct_obj->BriggsParam[3],rand_alloc);
     }
     else{
       // This is for the none-deaminated data if we want PCR duplicates. Consider extending this to be probability of duplicate - check it works
