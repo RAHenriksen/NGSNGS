@@ -1,3 +1,4 @@
+#include <cctype>
 #include <algorithm>
 #include <cstring>
 #include <cstdio>
@@ -98,6 +99,31 @@ void Complement(char* seq) {
   for (; *seq; ++seq) {
     *seq = NtComp[refToInt[(unsigned char)*seq]];
   }
+}
+
+void count_end_damage(end_damage_t *d,char first,char last,const char *seq,size_t len){
+  if(len == 0)
+    return;
+  if(toupper((unsigned char)first) == 'C'){
+    d->c5++;
+    d->ct5 += toupper((unsigned char)seq[0]) == 'T';
+  }
+  if(toupper((unsigned char)last) == 'G'){
+    d->g3++;
+    d->ga3 += toupper((unsigned char)seq[len-1]) == 'A';
+  }
+}
+
+void add_end_damage(end_damage_t *sum,const end_damage_t *d){
+  sum->c5 += d->c5;
+  sum->ct5 += d->ct5;
+  sum->g3 += d->g3;
+  sum->ga3 += d->ga3;
+}
+
+void print_end_damage(const end_damage_t *d){
+  fprintf(stderr,"\t-> Deamination at the first base (5'): C>T %.2f%% of %zu C; at the last base (3'): G>A %.2f%% of %zu G\n",
+          d->c5 ? 100.0*d->ct5/d->c5 : 0.0,d->c5,d->g3 ? 100.0*d->ga3/d->g3 : 0.0,d->g3);
 }
 
 void reverseChar(char* str,int length) {

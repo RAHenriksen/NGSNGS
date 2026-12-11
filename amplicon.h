@@ -10,6 +10,7 @@
 #include "NtSubModels.h"
 #include "add_indels.h"
 #include "amplicon_cli.h"
+#include "NGSNGS_misc.h"
 #include <htslib/kstring.h>
 #include <htslib/sam.h>
 
@@ -44,6 +45,8 @@ struct struct_for_amplicon_threads{
   size_t linesPerThread;
 
   ampliconformat_e OutFormat;
+
+  end_damage_t EndDamage; // the deamination at the ends of the reads this thread altered (-m)
 };
 
 void* ProcessFAFQ(void* args);

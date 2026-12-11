@@ -252,6 +252,7 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
     // PMD for amplicon mode
     amp_thread_struct[i].Briggs = Briggs;
     amp_thread_struct[i].BriggsIllumina = BriggsIllumina;
+    amp_thread_struct[i].EndDamage = end_damage_t();
     
     // Quality scores
     amp_thread_struct[i].fixqual = fixqual;
@@ -285,6 +286,14 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
   for (int i = 0; i < threads; ++i) {
     pthread_join(mythreads[i], NULL);
     //fprintf(stderr, "Thread %d finished\n", i+1);
+  }
+
+  // the deamination at the ends of the reads, from all threads
+  if(Briggs != NULL){
+    end_damage_t sum = end_damage_t();
+    for (int i = 0; i < threads; ++i)
+      add_end_damage(&sum,&amp_thread_struct[i].EndDamage);
+    print_end_damage(&sum);
   }
 
   if(amplicon_kseq != NULL){
@@ -327,10 +336,8 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
 }
 
 
-// Deamination of one read (-m) with the model of ngsngs. The read is taken to be the whole molecule,
-// 5' to 3'. -m Illumina gives the strand of the molecule itself, which is how ngsngs' first product
-// (F0) looks; buf holds the four products of briggs_illumina. Returns 1 if a base was deaminated.
-static int amplicon_damage(char *seq,int len,int illumina,const float *Param,mrand_t *mr,std::vector<char> &buf){
+// the damage model of -m on one read
+static int amplicon_damage_model(char *seq,int len,int illumina,const float *Param,mrand_t *mr,std::vector<char> &buf){
   if(!illumina)
     return briggs_roche(seq,len,Param[0],Param[1],Param[2],Param[3],mr);
   if(len < 2)
@@ -341,6 +348,20 @@ static int amplicon_damage(char *seq,int len,int illumina,const float *Param,mra
     res[i] = buf.data()+i*((size_t)len+1);
   int deam = briggs_illumina(seq,len,Param[0],Param[1],Param[2],Param[3],mr,res,0);
   memcpy(seq,res[0],len);
+  return deam;
+}
+
+// Deamination of one read (-m) with the model of ngsngs. The read is taken to be the whole molecule,
+// 5' to 3'. -m Illumina gives the strand of the molecule itself, which is how ngsngs' first product
+// (F0) looks; buf holds the four products of briggs_illumina. The ends of the read before and after
+// are counted in end_damage. Returns 1 if a base was deaminated.
+static int amplicon_damage(char *seq,int len,int illumina,const float *Param,mrand_t *mr,std::vector<char> &buf,
+                           end_damage_t *end_damage){
+  if(len < 1)
+    return 0;
+  char first = seq[0], last = seq[len-1];
+  int deam = amplicon_damage_model(seq,len,illumina,Param,mr,buf);
+  count_end_damage(end_damage,first,last,seq,len);
   return deam;
 }
 
@@ -427,7 +448,7 @@ void* ProcessFAFQ(void* args){
     // deamination
     if (amp_thread_struct->Briggs != NULL){
       mrand_pop(mr); // a strand used to be drawn here; kept so the random stream is unchanged
-      ReadDeam = amplicon_damage(rec.seq.s,rec.seq.l,amp_thread_struct->BriggsIllumina,Param,mr,briggs_buf);
+      ReadDeam = amplicon_damage(rec.seq.s,rec.seq.l,amp_thread_struct->BriggsIllumina,Param,mr,briggs_buf,&amp_thread_struct->EndDamage);
     }
 
     // Mismatch matrix input file
@@ -637,7 +658,7 @@ void* ProcessBAM(void* args){
     // deamination
     if (amp_thread_struct->Briggs != NULL){
       mrand_pop(mr); // a strand used to be drawn here; kept so the random stream is unchanged
-      ReadDeam = amplicon_damage(Sequence.s,Sequence.l,amp_thread_struct->BriggsIllumina,Param,mr,briggs_buf);
+      ReadDeam = amplicon_damage(Sequence.s,Sequence.l,amp_thread_struct->BriggsIllumina,Param,mr,briggs_buf,&amp_thread_struct->EndDamage);
     }
 
     // Mismatch matrix input file

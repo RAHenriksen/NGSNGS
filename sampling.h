@@ -5,6 +5,7 @@
 #define MIN_READ_LENGTH 20
 #include "NGSNGS_cli.h"
 #include "fasta_sampler.h"
+#include "NGSNGS_misc.h"
 
 struct Parsarg_for_Sampling_thread{
   fasta_sampler *reffasta;
@@ -74,6 +75,8 @@ struct Parsarg_for_Sampling_thread{
   const char* IndelDumpFile;
 
   int bedfilesample;
+
+  end_damage_t EndDamage; // the deamination at the ends of the molecules this thread made (-m)
 };
 
 void* Sampling_threads(void *arg);

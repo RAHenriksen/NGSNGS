@@ -82,6 +82,14 @@ static size_t grow_all_zeroed(char **bufs[],int n,size_t cap,size_t need){
   return newcap;
 }
 
+static char complement_base(char b){
+  switch(b){
+  case 'A': return 'T'; case 'C': return 'G'; case 'G': return 'C'; case 'T': return 'A';
+  case 'a': return 't'; case 'c': return 'g'; case 'g': return 'c'; case 't': return 'a';
+  default: return 'N';
+  }
+}
+
 void* Sampling_threads(void *arg) {
   /*
   Sampling_threads - create sampling threads
@@ -89,6 +97,7 @@ void* Sampling_threads(void *arg) {
 
   //casting my struct as arguments for the thread creation
   Parsarg_for_Sampling_thread *struct_obj = (Parsarg_for_Sampling_thread*) arg;
+  struct_obj->EndDamage = end_damage_t();
 
   // local thread seeed ensuring each thread have a local seed 
   int64_t loc_seed = struct_obj->threadseed+struct_obj->threadno;
@@ -352,6 +361,7 @@ void* Sampling_threads(void *arg) {
 
     //Simulate PMD nucleotide alteration method
     int ReadDeam = 0;
+    char undamaged_first[4], undamaged_last[4]; // the ends of each product before the damage
     int Groupshift = 0;
     int FragTotal = 4;
     int iter = 1; //iterating through all fragments
@@ -371,6 +381,13 @@ void* Sampling_threads(void *arg) {
         struct_obj->BriggsParam[1],
         struct_obj->BriggsParam[2],
         struct_obj->BriggsParam[3],rand_alloc,FragRes,strandR1);
+      // the ends of the four products before the damage: F0 and F2 are the molecule as FragmentSequence
+      // is now, F1 and F3 its reverse complement
+      char first = FragmentSequence[0], last = FragmentSequence[fragmentLength-1];
+      undamaged_first[0] = undamaged_first[2] = first;
+      undamaged_last[0] = undamaged_last[2] = last;
+      undamaged_first[1] = undamaged_first[3] = complement_base(last);
+      undamaged_last[1] = undamaged_last[3] = complement_base(first);
       
       if (struct_obj->Duplicates == 1){
         //keep one fragment out of the 4 possible
@@ -387,6 +404,8 @@ void* Sampling_threads(void *arg) {
       // use deamination with the 454 roche sequencing platform
       FragTotal = 1;
       FragRes[0] = FragmentSequence;
+      undamaged_first[0] = FragmentSequence[0];
+      undamaged_last[0] = FragmentSequence[fragmentLength-1];
       ReadDeam = briggs_roche(FragRes[0],fragmentLength,struct_obj->BriggsParam[0],struct_obj->BriggsParam[1],
                                struct_obj->BriggsParam[2],struct_obj->BriggsParam[3],rand_alloc);
     }
@@ -427,6 +446,10 @@ void* Sampling_threads(void *arg) {
       // discard reads below low limit
       if(strlen(seq_r1) < MIN_READ_LENGTH)
         continue;
+
+      // the deamination at the ends of the molecules that are written out
+      if(struct_obj->DoNonBiotin || struct_obj->DoBiotin)
+        count_end_damage(&struct_obj->EndDamage,undamaged_first[FragNo],undamaged_last[FragNo],FragRes[FragNo],fragmentLength);
       
       //generating sam output information
       int SamFlags[2] = {-1,-1}; //flag[0] is for read1, flag[1] is for read2
