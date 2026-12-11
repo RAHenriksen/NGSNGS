@@ -565,15 +565,17 @@ void* Sampling_threads(void *arg) {
       } 
       else{
         //Fastq and Sam needs quality scores
+        // has_seqerr is 1 if either read of a pair got a sequencing error (it used to be read 2's alone);
+        // the reads are never longer than the cycles of the profile, which is checked at the start
         if(struct_obj->FixedQual_r1r2 > 0){
-          has_seqerr = sample_qscores_fix(seq_r1,qual_r1,struct_obj->FixedQual_r1r2,strlen(seq_r1),rand_alloc,struct_obj->DoSeqErr,ErrProbTypeOffset);
+          has_seqerr = sample_fixed_quality(seq_r1,qual_r1,struct_obj->FixedQual_r1r2,strlen(seq_r1),rand_alloc,struct_obj->DoSeqErr,ErrProbTypeOffset);
           if (PE==struct_obj->SeqType)
-            has_seqerr = sample_qscores_fix(seq_r2,qual_r2,struct_obj->FixedQual_r1r2,strlen(seq_r2),rand_alloc,struct_obj->DoSeqErr,ErrProbTypeOffset);
+            has_seqerr |= sample_fixed_quality(seq_r2,qual_r2,struct_obj->FixedQual_r1r2,strlen(seq_r2),rand_alloc,struct_obj->DoSeqErr,ErrProbTypeOffset);
         }
         else{
-          has_seqerr = sample_qscores(seq_r1,qual_r1,strlen(seq_r1),struct_obj->QualDist_r1,struct_obj->NtQual_r1,rand_alloc,struct_obj->DoSeqErr,ErrProbTypeOffset);
+          has_seqerr = sample_qualities(seq_r1,qual_r1,strlen(seq_r1),struct_obj->QualDist_r1,struct_obj->maxreadlength,struct_obj->NtQual_r1,rand_alloc,struct_obj->DoSeqErr,ErrProbTypeOffset);
           if (PE==struct_obj->SeqType)
-            has_seqerr = sample_qscores(seq_r2,qual_r2,strlen(seq_r2),struct_obj->QualDist_r2,struct_obj->NtQual_r2,rand_alloc,struct_obj->DoSeqErr,ErrProbTypeOffset);
+            has_seqerr |= sample_qualities(seq_r2,qual_r2,strlen(seq_r2),struct_obj->QualDist_r2,struct_obj->maxreadlength,struct_obj->NtQual_r2,rand_alloc,struct_obj->DoSeqErr,ErrProbTypeOffset);
         }
         // the sequencing error flag and the duplicate number, in the name so PCR duplicates (-dup) differ
         snprintf(READ_ID+strlen(READ_ID),512-strlen(READ_ID),"%d_F%d",has_seqerr,FragNo);

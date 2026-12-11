@@ -129,184 +129,62 @@ ransampl_ws ***ReadQuality(char *ntqual, double *ErrProb, int ntcharoffset,const
   return dists;
 }
 
-int sample_qscores(char *bases, char *qscores,int len,ransampl_ws ***ws,char *NtQuals,mrand_t *mr,int simError, int ntcharoffset){
+// a sequencing error: the base becomes one of the other three (any of the four for N), with the
+// random numbers drawn as they always were
+static void sequencing_error(char *base,int inbase,mrand_t *mr){
+  int outbase;
+  while ((outbase=(int)floor(4*mrand_pop(mr))) == inbase){}
+  *base = intToRef[outbase];
+}
+
+int sample_qualities(char *bases,char *quals,int len,ransampl_ws ***ws,int ncycles,const char *nt_quals,
+                     mrand_t *mr,int sim_error,int offset){
   /*
-  sample_qscores -  Samples quality scores for a given sequence of bases using a precomputed alias structure and generate sequencing error (by replacing nucleotide) based on quality scores
+  sample_qualities - draws a quality score for each base from a quality profile (-q, -q1, -q2), by base
+  and position, and with sim_error turns a base into a sequencing error with the error probability of
+  its quality.
 
-  @param bases         Character array representing the sequence of bases within original DNA molecule.
-  @param qscores       Character array where sampled quality scores will be stored.
-  @param len           Length of the sequence (`bases` and `qscores` arrays).
-  @param ws            3D array of alias sampling workspaces for each base and position.
-  @param NtQuals       Array mapping index to nucleotide quality scores.
-  @param mr            Pointer to the random number generator state (type `mrand_t`).
-  @param simError      Boolean flag indicating whether sequencing errors should be simulated.
-  @param ntcharoffset  Offset used to adjust quality scores to Phred scale.
-  @return              Returns 1 if an error was simulated in the sequence, otherwise 0.
- */
-
+  @param bases     the read, changed in place by sequencing errors
+  @param quals     where the qualities are written (len characters, with offset added)
+  @param ws        the samplers of the profile, ws[base][position], from ReadQuality
+  @param ncycles   the number of positions of the profile; a longer read is an error
+  @param nt_quals  the quality of each column of the profile, with offset added
+  @return          1 if a sequencing error was made, else 0
+  */
+  if(len > ncycles)
+    die("A read of %d bases is longer than the %d cycles of the quality profile",len,ncycles);
   int seq_err = 0;
-
-  // Iterate over each base in the input sequence
-  for(int i = 0;i<len;i++){
-    // Generate two random numbers for sampling
+  for(int i=0;i<len;i++){
     double dtemp1 = mrand_pop(mr);
     double dtemp2 = mrand_pop(mr);
-
-    // Convert the input base to its integer representation
     int inbase = refToInt[(unsigned char)bases[i]];
-
-    // Draw a quality score index for the current base at position `i`
-    int qscore_idx =  ransampl_draw2(ws[inbase][i],dtemp1,dtemp2);
-
-    // Assign the corresponding quality score from NtQuals
-    qscores[i] = NtQuals[qscore_idx];
-
-    // If simulating sequencing errors, determine if an error should be introduced
-    if (simError){
-      double tmprand = mrand_pop(mr);
-      // Check if the generated random number is less than the probability of error
-      if ( tmprand < phred2Prob[(unsigned char)qscores[i]-ntcharoffset]){
-        // Calculate a random output base, ensuring it differs from the input base and set the error flag
-        int outbase;
-        while (((outbase=((int)floor(4*mrand_pop(mr))))) == inbase){}
-        bases[i] = intToRef[outbase];
-        seq_err = 1;
-      }
-    }
-  }
-
-  return seq_err;
-}
-
-int sample_qscores_amplicon(kstring_t* seq,kstring_t* qual,ransampl_ws ***ws,char *NtQuals,mrand_t *mr,int simError, int ntcharoffset){
-  /*
-  sample_qscores_amplicon -  Samples quality scores for an amplicon sequence and optionally simulates sequencing errors
-
-  @param seq           Pointer to the kstring_t sequence representing the empirical sequencing reads.
-  @param qual          Pointer to the kstring_t sequence representing the empirical quality strings reads.
-  @param ws            3D array of alias sampling workspaces for each base and position.
-  @param NtQuals       Array mapping index to nucleotide quality scores.
-  @param mr            Pointer to the random number generator state (type `mrand_t`).
-  @param simError      Boolean flag indicating whether sequencing errors should be simulated.
-  @param ntcharoffset  Offset used to adjust quality scores to Phred scale.
-  @return              Returns 1 if an error was simulated in the sequence, otherwise 0.
-  */
-
-  int seq_err = 0;
-
-  // Iterate over each base in the empirical sequence read
-  for(size_t i = 0;i<seq->l;i++){
-    // Generate two random numbers for sampling
-    double dtemp1 = mrand_pop(mr);
-    double dtemp2 = mrand_pop(mr);
-
-    // Convert the input base to its integer representation
-    int inbase = refToInt[(unsigned char)seq->s[i]];
-    
-    // Draw a quality score index for the current base at position `i`
-    int qscore_idx =  ransampl_draw2(ws[inbase][i],dtemp1,dtemp2);
-
-    // Assign the corresponding quality score from NtQuals
-    qual->s[i] = NtQuals[qscore_idx];
-
-    // If simulating sequencing errors, determine if an error should be introduced
-    if (simError){
-      double tmprand = mrand_pop(mr);
-      // Check if the generated random number is less than the probability of error
-      if ( tmprand < phred2Prob[(unsigned char)qual->s[i]-ntcharoffset]){
-        // Calculate a random output base, ensuring it differs from the input base and set the error flag
-        int outbase;
-        while (((outbase=((int)floor(4*mrand_pop(mr))))) == inbase);
-        seq->s[i] = intToRef[outbase];
-        seq_err = 1;
-      }
-    }  
-  }
-
-  return seq_err;
-}
-
-int sample_qscores_fix(char *bases, char *qscores, int qscoresval,int len,mrand_t *mr,int simError, int ntcharoffset){
-  /*
-  sample_qscores_fix -  Samples quality scores for sequence and optionally simulates sequencing errors using a fixed quality score.
-
-  @param bases         Pointer to the array of sequence bases.
-  @param qscores       Pointer to the array where quality scores will be stored.
-  @param qscoresval    The fixed integer quality score value to be applied to all bases.
-  @param len           The length of the sequence.
-  @param mr            Pointer to the random number generator state (type `mrand_t`).
-  @param simError      Boolean flag indicating whether sequencing errors should be simulated.
-  @param ntcharoffset  Offset used to adjust quality scores to Phred scale.
-  @return              Returns 1 if an error was simulated in the sequence, otherwise 0.
-
-  */
-  int seq_err = 0;
-
-  // Convert fized integer score into the corresponding character considering the offset (different from fq or bam)
-  char fixedscore = (char)(qscoresval + ntcharoffset);
-  
-  for(int i = 0;i<len;i++){
-    qscores[i] = fixedscore;
-    int inbase = refToInt[(unsigned char)bases[i]];
-
-    if (simError){
-      double tmprand = mrand_pop(mr);
-      // Check if the generated random number is less than the probability of error
-      if ( tmprand < phred2Prob[fixedscore-ntcharoffset]){
-        // Calculate a random output base, ensuring it differs from the input base and set the error flag
-        int outbase;
-        while (((outbase=((int)floor(4*mrand_pop(mr))))) == inbase){}
-        bases[i] = intToRef[outbase];
-        seq_err = 1;
-      }
-    }
-  }
-  return seq_err;
-}
-
-//void add_indel_amplicon_fa(mrand_t *mr,kstring_t* seq,double *pars,int* ops){
-//add_indel_amplicon_fqbam(mr,&FQseq->seq,&FQseq->qual,pars,ops,ErrProbTypeOffset);
-
-int sample_qscores_fix_amplicon(mrand_t *mr,kstring_t* seq,int qscoresval,int ntcharoffset){
-  /*
-  sample_qscores_fix_amplicon - Simulates sequencing errors for a given sequence based on a fixed quality score for empirical sequencing data (so with fasta input and fastq output).
-
-  @param mr            Pointer to the random number generator state (type `mrand_t`).
-  @param seq           Pointer to the sequence object (`kstring_t`) to be updated with simulated errors.
-  @param qscoresval    The fixed integer quality score value used to determine error probabilities.
-  @param ntcharoffset  Offset used to adjust quality scores to the Phred scale.
-  @return              Returns 1 if an error was simulated in the sequence, otherwise 0.
-
-  */
-  int seq_err = 0;
-  
-  // temporary sequences
-  kstring_t seq_intermediate;
-  seq_intermediate.l = seq->l;
-  seq_intermediate.m = seq->l;
-  seq_intermediate.s = (char *)malloc((seq->l + 1) * sizeof(char)); // Allocate memory
-  strcpy(seq_intermediate.s, seq->s); // Copy seq->s to seq_intermediate.s
-
-  for(size_t i = 0;i<seq->l;i++){
-    int inbase = refToInt[(unsigned char)seq->s[i]];
-    double tmprand = mrand_pop(mr);
-    // Check if the generated random number is less than the probability of error
-    if ( tmprand < phred2Prob[qscoresval-ntcharoffset]){
-      // Calculate a random output base, ensuring it differs from the input base and set the error flag
-      int outbase;
-      while (((outbase=((int)floor(4*mrand_pop(mr))))) == inbase){}
-      seq_intermediate.s[i] = intToRef[outbase];
-      seq->s[i] = seq_intermediate.s[i];
+    quals[i] = nt_quals[ransampl_draw2(ws[inbase][i],dtemp1,dtemp2)];
+    if(sim_error && mrand_pop(mr) < phred2Prob[(unsigned char)quals[i]-offset]){
+      sequencing_error(&bases[i],inbase,mr);
       seq_err = 1;
     }
   }
+  return seq_err;
+}
 
-  seq->s[seq->l] = '\0';
+int sample_fixed_quality(char *bases,char *quals,int qual,int len,mrand_t *mr,int sim_error,int offset){
+  /*
+  sample_fixed_quality - gives every base the quality qual (-qs), and with sim_error turns a base into a
+  sequencing error with the error probability of that quality.
 
-  free(seq_intermediate.s);
-  seq_intermediate.s = NULL;
-  seq_intermediate.l = seq_intermediate.m = 0;
-
+  @param quals  where the qualities are written (qual+offset), or NULL
+  @return       1 if a sequencing error was made, else 0
+  */
+  int seq_err = 0;
+  double perr = phred2Prob[qual];
+  for(int i=0;i<len;i++){
+    if(quals)
+      quals[i] = (char)(qual+offset);
+    if(sim_error && mrand_pop(mr) < perr){
+      sequencing_error(&bases[i],refToInt[(unsigned char)bases[i]],mr);
+      seq_err = 1;
+    }
+  }
   return seq_err;
 }
 
@@ -330,8 +208,7 @@ int main(int argc, char **argv){
     char_array[i] = specific_char;
     std::cout << " i " << i << " bases " << bases[i] << std::endl;
   }
-  sample_qscores_fix(bases,qscores,10,30,mr,1,33);
-  //sample_qscores(bases,qscores,30,ws,ntquals,mr,0,0);
+  sample_fixed_quality(bases,qscores,10,30,mr,1,33);
   fprintf(stderr,"@readname\n%s\n+\n%s\n",bases,qscores);
   //gtggTAGAGATAAAGCACATTCTTTAGGAGTGAATATGGNNTNNCTGCNCGCANANTGNNATTGNNTTGCNNNTNNANCGNNNCNNTNNNGNTTNGCNACAGCNANGNNA
   return 0;

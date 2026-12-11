@@ -257,6 +257,7 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
     amp_thread_struct[i].DoSeqErr = DoSeqErr;
     amp_thread_struct[i].DoSeqErrDist = DoSeqErrDist;
     amp_thread_struct[i].QualDistProfile = QualDist;
+    amp_thread_struct[i].QualCycles = inferred_readcycle;
     amp_thread_struct[i].NtQual = nt_qual;
     amp_thread_struct[i].NtErr = nt_err;
       
@@ -445,16 +446,12 @@ void* ProcessFAFQ(void* args){
           
         if(amp_thread_struct->fixqual > 0 && amp_thread_struct->DoSeqErrDist == 0){
           //simulates a fixed quality score
-          char fixedscore = (char)(amp_thread_struct->fixqual + ErrProbTypeOffset);
 
-          if(amp_thread_struct->DoSeqErr){
-            seq_err = sample_qscores_fix_amplicon(mr,&rec.seq,fixedscore,ErrProbTypeOffset);
-          }
-          memset(qual.s, fixedscore, rec.seq.l);
+          seq_err = sample_fixed_quality(rec.seq.s,qual.s,amp_thread_struct->fixqual,rec.seq.l,mr,amp_thread_struct->DoSeqErr,ErrProbTypeOffset);
         }
         else if(amp_thread_struct->DoSeqErrDist > 0 && amp_thread_struct->fixqual == 0){
           //simulate quality scores from quality score distribution
-          seq_err = sample_qscores_amplicon(&rec.seq,&qual,amp_thread_struct->QualDistProfile,amp_thread_struct->NtQual,mr,amp_thread_struct->DoSeqErr,ErrProbTypeOffset);
+          seq_err = sample_qualities(rec.seq.s,qual.s,rec.seq.l,amp_thread_struct->QualDistProfile,amp_thread_struct->QualCycles,amp_thread_struct->NtQual,mr,amp_thread_struct->DoSeqErr,ErrProbTypeOffset);
         }
         else{
           fprintf(stderr,"\t-> Conflicting parameters with both a quality profile (-q) and fixed quality score (-qs)\n");

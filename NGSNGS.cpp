@@ -290,6 +290,9 @@ int main(int argc,char **argv){
     int add_adapter = mypars->adapter1 != NULL;
     if (!add_adapter && mypars->poly != NULL)
       die("Poly tail error: Missing adapter sequence, provide adapter sequence (-a1,-a2) as well");
+    // read 2 of a pair gets -a2: without it ngsngs used to crash
+    if (mypars->seq_type == PE && (mypars->adapter1 == NULL) != (mypars->adapter2 == NULL))
+      die("Paired-end reads need both adapters, -a1 for read 1 and -a2 for read 2, or neither");
     
     // quality scores from a profile (-q1/-q2) or a fixed score (-qs)
     int has_quality = mypars->qual_profile1 != NULL || mypars->fixed_qual != 0;

@@ -29,6 +29,7 @@ struct struct_for_amplicon_threads{
   int DoSeqErr;
   int DoSeqErrDist;
   ransampl_ws ***QualDistProfile;
+  int QualCycles; // the number of positions of the quality profile
   char *NtQual;
   double *NtErr;
 
