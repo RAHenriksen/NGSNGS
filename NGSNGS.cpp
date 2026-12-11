@@ -344,8 +344,13 @@ int main(int argc,char **argv){
       die("Conflicting deamination parameters, provide only one of Briggs parameters (-m), a mismatch file (-mf) or a mismatch matrix (-m3).");
 
 
+    // -dup picks among the four products of -m Illumina; without it there is nothing to pick from
+    if(mypars->duplicates != 0 && !do_illumina)
+      die("-dup/--duplicates is for -m Illumina, whose molecules have four products to take reads from");
+    if(mypars->duplicates == 0)
+      mypars->duplicates = 1;
     if(do_illumina)
-      fprintf(stderr,"\t-> Number of PCR duplicates for the Illumina deamination model (-m Illumina) is %d\n",mypars->duplicates);
+      fprintf(stderr,"\t-> Reads per molecule for the Illumina deamination model (-m Illumina, -dup): %d\n",mypars->duplicates);
 
     // the values derived above, used by simulate_reads
     mypars->read_cycle = readcycle;

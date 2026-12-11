@@ -56,7 +56,7 @@ arg_struct *getpars(int argc,char ** argv){
   mypars->pmd_illumina = NULL;
   mypars->pmd_roche454 = NULL;
   for(int i=0;i<4;i++){ mypars->pmd_param[i] = 0; mypars->indel_param[i] = 0; }
-  mypars->duplicates = 1;
+  mypars->duplicates = 0; // not given; 1 with -m Illumina
   
   // 3) misincorporation matrix
   mypars->sub_profile = NULL;
@@ -214,7 +214,11 @@ arg_struct *getpars(int argc,char ** argv){
       free(model_string);
     }
     else if(strcasecmp("-dup",*argv)==0 || strcasecmp("--duplicates",*argv)==0){
-      mypars->duplicates = atoi(*(++argv));
+      const char *val = *(++argv);
+      if(strcmp(val,"1")==0 || strcmp(val,"2")==0 || strcmp(val,"4")==0)
+        mypars->duplicates = atoi(val);
+      else
+        die("-dup/--duplicates must be 1, 2 or 4 (reads per molecule with -m Illumina), not '%s'",val);
     }
     else if(strcasecmp("-cl",*argv)==0 || strcasecmp("--cycle",*argv)==0){
       mypars->cycle_length = atoi(*(++argv));
@@ -473,8 +477,8 @@ int help_page(FILE *fp){
   fprintf(fp,"\t\t The names b|briggs and b7|briggs07 of earlier versions are still accepted.\n");
   fprintf(fp,"\t\t nv: Nick rate per site. \n \t\t Lambda: Geometric distribution parameter for overhang length.\n \t\t Delta_s: PMD rate in single-strand regions.\n \t\t Delta_d: PMD rate in double-strand regions.\n");
   fprintf(fp,"\t\t e.g -m Illumina,0.024,0.36,0.68,0.0097\n\n");
-  fprintf(fp,"\t-dup | --duplicates: \t\t Number of PCR duplicates, used in conjunction with the modern library prep -m <Illumina,nv,Lambda,Delta_s,Delta_d>\n");
-  fprintf(fp,"\t\t <1,2,4> \t\t Default = 1\n"); 
+  fprintf(fp,"\t-dup | --duplicates: \t\t Reads per molecule with -m Illumina, from its four products (F0-F3):\n");
+  fprintf(fp,"\t\t <1,2,4> \t\t 1 (default) one of them, 2 the two of one strand, 4 all four.\n");
   fprintf(fp,"\nNucleotide Alterations: \n\n");
   fprintf(fp,"\t-mf  | --mismatch: \t\t Nucleotide substitution frequency file.\n");
   fprintf(fp,"\t-ne  | --noerror: \t\t Disabling the sequencing error substitutions based on nucleotide qualities from the provided quality profiles -q1 and -q2.\n");

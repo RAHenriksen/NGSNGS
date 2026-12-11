@@ -220,8 +220,8 @@ Postmortem damage (PMD) - Deamination:
 	 Delta_s: PMD rate in single-strand regions.
 	 Delta_d: PMD rate in double-strand regions.
 	 e.g -m Illumina,0.024,0.36,0.68,0.0097
--dup | --duplicates:	 	 Number of PCR duplicates, used in conjunction with the modern library prep -m <Illumina,nv,Lambda,Delta_s,Delta_d>
-	 <1,2,4>, Default = 1.
+-dup | --duplicates:	 	 Reads per molecule with -m Illumina, from its four products (F0-F3):
+	 <1,2,4>, 1 (default) one of them, 2 the two of one strand, 4 all four.
 
 Nucleotide Alterations:
 

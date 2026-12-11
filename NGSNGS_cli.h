@@ -38,7 +38,7 @@ typedef struct{
   char *pmd_illumina;         //parameters of -m Illumina (nv,Lambda,Delta_s,Delta_d)
   char *pmd_roche454;         //parameters of -m Roche454 (nv,Lambda,Delta_s,Delta_d)
   float pmd_param[4];         //-m parsed: nv,Lambda,Delta_s,Delta_d
-  int duplicates;             //PCR duplicates with -m Illumina, each with its own deamination (-dup)
+  int duplicates;             //-dup: reads per molecule with -m Illumina, 1, 2 or 4 of its four products; 0 if not given
   int cycle_length;           //read cycle length (-cl), 0 if not given
   int lower_limit;            //shortest fragment length (-ll), default 30
   int frag_length;            //fixed fragment length (-l)
