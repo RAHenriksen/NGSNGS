@@ -706,8 +706,25 @@ void* ProcessBAM(void* args){
       }
 
       // create a BAM record storing our altered sequence read, while keeping some of the information from the original input file
-      bam_set1(aln_out,qnamelen,formatted_qname,flag,tid,out_pos,mapQ,n_cigar,cigar,mtid,mpos,isize,Sequence.l,Sequence.s,Quality.s,l_aux);
+      // (bam_set1 only makes room for the tags; they are copied after it)
+      if(bam_set1(aln_out,qnamelen,formatted_qname,flag,tid,out_pos,mapQ,n_cigar,cigar,mtid,mpos,isize,Sequence.l,Sequence.s,Quality.s,l_aux) < 0)
+        die("Could not make the output record of read %s",qname);
       free(formatted_qname);
+
+      // the tags of the input record. NM and MD describe the read against the reference as it was, so
+      // they go if the read was changed (samtools calmd makes them again); MC, the CIGAR of the mate,
+      // goes with -indel, as the indels may have changed it
+      memcpy(aln_out->data+aln_out->l_data,bam_get_aux(aln),l_aux);
+      aln_out->l_data += l_aux;
+      if(ReadDeam || FragMisMatch || has_indels || seq_err){
+        uint8_t *tag;
+        if((tag = bam_aux_get(aln_out,"NM")) != NULL) bam_aux_del(aln_out,tag);
+        if((tag = bam_aux_get(aln_out,"MD")) != NULL) bam_aux_del(aln_out,tag);
+      }
+      if(amp_thread_struct->Indel != NULL){
+        uint8_t *tag = bam_aux_get(aln_out,"MC");
+        if(tag != NULL) bam_aux_del(aln_out,tag);
+      }
 
       pthread_mutex_lock(&amplicon_write_mutex);
       write_sam_or_die(amplicon_out_sam, hdr, aln_out);
