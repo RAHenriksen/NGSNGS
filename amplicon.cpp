@@ -3,6 +3,7 @@
 #include "fasta_sampler.h"
 #include "NtSubModels.h"
 #include "add_indels.h"
+#include <vector>
 #include "amplicon_cli.h"
 #include "amplicon.h"
 #include "NGSNGS_misc.h"
@@ -417,63 +418,14 @@ void* ProcessFAFQ(void* args){
 
     // Stochastic structural variation model    
     if(amp_thread_struct->Indel != NULL){
+      // the rates are per base, as in ngsngs, and every read is kept: the read used to be dropped
+      // when a first draw for the whole read failed with only one of the two rates above 0
       double pars[4] = {IndelFuncParam[0],IndelFuncParam[1],IndelFuncParam[2],IndelFuncParam[3]};
-      //fprintf(stderr,"adding stochastic indels with parameters %f \t %f \t %f \t %f\n",pars[0],pars[1],pars[2],pars[3]);
-
       int ops[2] ={0,0};
-
-      if(pars[1] == 0){
-        //only potential insertions
-        if(mrand_pop(mr)<pars[0]){
-          if (amp_thread_struct->OutFormat==faT || amp_thread_struct->OutFormat==fagzT){
-            add_indel_amplicon_fa(mr,&rec.seq,pars,ops);
-          }
-          else if (amp_thread_struct->OutFormat==fqT || amp_thread_struct->OutFormat==fqgzT){
-            add_indel_amplicon_fqbam(mr,&rec.seq,&rec.qual,pars,ops,ErrProbTypeOffset);
-          }
-        }
-        else{
-          continue;
-        }
-      }
-      else if(pars[0] == 0){
-        //only potential deletions
-        if(mrand_pop(mr)<pars[1]){
-          if (amp_thread_struct->OutFormat==faT || amp_thread_struct->OutFormat==fagzT){
-            add_indel_amplicon_fa(mr,&rec.seq,pars,ops);
-          }
-          else if (amp_thread_struct->OutFormat==fqT || amp_thread_struct->OutFormat==fqgzT){
-            add_indel_amplicon_fqbam(mr,&rec.seq,&rec.qual,pars,ops,ErrProbTypeOffset);
-          }
-        }
-        else{
-          continue;
-        }
-      }
-      else if(mrand_pop(mr)<pars[0] && mrand_pop(mr)<pars[1]){
-        // both insertions and deletions
-        if (amp_thread_struct->OutFormat==faT || amp_thread_struct->OutFormat==fagzT){
-          add_indel_amplicon_fa(mr,&rec.seq,pars,ops);
-        }
-        else if (amp_thread_struct->OutFormat==fqT || amp_thread_struct->OutFormat==fqgzT){
-          add_indel_amplicon_fqbam(mr,&rec.seq,&rec.qual,pars,ops,ErrProbTypeOffset);
-        }
-      }
-
-      //fprintf(stderr,"done adding insertions sequence for read \n\t%s\n\t%s\n\t%s\t\n with sizes seq %d \t qual %d\n",rec.name.s,rec.seq.s,rec.qual.s,rec.seq.l,rec.qual.l);
-      
-      // update appropriate sequenc read indel flag
-      if (ops[0] > 0 && ops[1] == 0){
-        has_indels = 1;
-      }
-      else if (ops[0] == 0 && ops[1] > 0){
-        has_indels = 2;
-      }
-      else if (ops[0] > 0 && ops[1] > 0){
-        has_indels = 3;
-      }
-
-      //fprintf(stderr,"indel value %d\n",has_indels);
+      // fasta input has no qualities yet: they are made after this
+      kstring_t *qual = rec.qual.l == rec.seq.l ? &rec.qual : NULL;
+      apply_indels(mr,&rec.seq,qual,ErrProbTypeOffset,pars,0,NULL,NULL,ops);
+      has_indels = (ops[0] > 0) + 2*(ops[1] > 0); // 1 insertions, 2 deletions, 3 both
     }
 
     //kseq_read(seq);
@@ -613,6 +565,8 @@ void* ProcessBAM(void* args){
   kstring_t Quality;
   Quality.s=NULL;
   Quality.l=Quality.m=0; // Initialize a kstring_t structure
+  kstring_t IndelCols = {0,0,NULL}; // the indels of the read, for its CIGAR
+  std::vector<uint32_t> NewCigar;
 
   // read each alignment and store information provided in the input bam file
   while (1) {
@@ -651,8 +605,9 @@ void* ProcessBAM(void* args){
       //fprintf(stderr,"qname is %s\tflag is %d\n",qname,flag);
       //fprintf(stderr,"sequence before \t %s \n",Sequence.s);
       ReversComplement_k(&Sequence);
-      //fprintf(stderr,"sequence after \t %s \n",Sequence.s);
+      reverseChar(Quality.s,Quality.l); // the qualities go with their bases
     }
+    IndelCols.l = 0;
 
     amplicon_progress(readno,moduloread);
 
@@ -677,58 +632,11 @@ void* ProcessBAM(void* args){
 
     // Stochastic structural variation model    
     if(amp_thread_struct->Indel != NULL){
+      // the rates are per base, as in ngsngs, and every read is kept (see ProcessFq)
       double pars[4] = {IndelFuncParam[0],IndelFuncParam[1],IndelFuncParam[2],IndelFuncParam[3]};
-      //fprintf(stderr,"adding stochastic indels with parameters %f \t %f \t %f \t %f\n",pars[0],pars[1],pars[2],pars[3]);
-
       int ops[2] ={0,0};
-
-      if(pars[1] == 0){
-        //only potential insertions
-        if(mrand_pop(mr)<pars[0]){
-          if (amp_thread_struct->OutFormat==faT || amp_thread_struct->OutFormat==fagzT){
-            add_indel_amplicon_fa(mr,&Sequence,pars,ops);
-          }
-          else{
-            add_indel_amplicon_fqbam(mr,&Sequence,&Quality,pars,ops,ErrProbTypeOffset);
-          }
-        }
-        else{
-          continue;
-        }
-      }
-      else if(pars[0] == 0){
-        //only potential deletions
-        if(mrand_pop(mr)<pars[1]){
-          if (amp_thread_struct->OutFormat==faT || amp_thread_struct->OutFormat==fagzT){
-            add_indel_amplicon_fa(mr,&Sequence,pars,ops);
-          }
-          else{
-            add_indel_amplicon_fqbam(mr,&Sequence,&Quality,pars,ops,ErrProbTypeOffset);
-          }
-        }
-        else{
-          continue;
-        }
-      }
-      else if(mrand_pop(mr)<pars[0] && mrand_pop(mr)<pars[1]){
-        if (amp_thread_struct->OutFormat==faT || amp_thread_struct->OutFormat==fagzT){
-          add_indel_amplicon_fa(mr,&Sequence,pars,ops);
-        }
-        else {
-          add_indel_amplicon_fqbam(mr,&Sequence,&Quality,pars,ops,ErrProbTypeOffset);
-        }
-      }
-
-      //fprintf(stderr,"done adding insertions sequence for read \n\t%s\n\t%s\n\t%s\t\n with sizes seq %d \t qual %d\n",FQseq->name.s,FQseq->seq.s,FQseq->qual.s,FQseq->seq.l,FQseq->qual.l);
-      if (ops[0] > 0 && ops[1] == 0){
-        has_indels = 1;
-      }
-      else if (ops[0] == 0 && ops[1] > 0){
-        has_indels = 2;
-      }
-      else if (ops[0] > 0 && ops[1] > 0){
-        has_indels = 3;
-      }
+      apply_indels(mr,&Sequence,&Quality,ErrProbTypeOffset,pars,0,&IndelCols,NULL,ops);
+      has_indels = (ops[0] > 0) + 2*(ops[1] > 0); // 1 insertions, 2 deletions, 3 both
     }
 
 
@@ -737,17 +645,30 @@ void* ProcessBAM(void* args){
       bam1_t *aln_out = bam_init1();
 
       //sequence read id      
-      size_t qnamelen = snprintf(NULL, 0, ">%s_mod%d%d%d%d", qname, ReadDeam, FragMisMatch, has_indels,seq_err);
+      size_t qnamelen = snprintf(NULL, 0, "%s_mod%d%d%d%d", qname, ReadDeam, FragMisMatch, has_indels,seq_err);
       char* formatted_qname = (char*)malloc(qnamelen + 1);
-      snprintf(formatted_qname, qnamelen + 1, ">%s_mod%d%d%d%d", qname, ReadDeam, FragMisMatch, has_indels,seq_err);
+      snprintf(formatted_qname, qnamelen + 1, "%s_mod%d%d%d%d", qname, ReadDeam, FragMisMatch, has_indels,seq_err);
 
       //Reads aligning to reverse strand is in the orientation of the reference genome, before modifications they were reverse complemented, so now with bam output we change the orienation back to the reference genome
       if((aln->core.flag&BAM_FREVERSE) != 0){
         ReversComplement_k(&Sequence);
+        reverseChar(Quality.s,Quality.l);
+      }
+
+      // the CIGAR and the position with the indels, for a read with a CIGAR
+      hts_pos_t out_pos = pos;
+      if(IndelCols.l > 0 && n_cigar > 0){
+        if((aln->core.flag&BAM_FREVERSE) != 0)
+          reverseChar(IndelCols.s,IndelCols.l); // the columns in the orientation of the reference
+        hts_pos_t ref_offset = 0;
+        merge_indels_into_cigar(cigar,n_cigar,IndelCols.s,IndelCols.l,NewCigar,&ref_offset);
+        out_pos = pos+ref_offset;
+        cigar = NewCigar.data();
+        n_cigar = NewCigar.size();
       }
 
       // create a BAM record storing our altered sequence read, while keeping some of the information from the original input file
-      bam_set1(aln_out,qnamelen,formatted_qname,flag,tid,pos,mapQ,n_cigar,cigar,mtid,mpos,isize,Sequence.l,Sequence.s,Quality.s,l_aux);
+      bam_set1(aln_out,qnamelen,formatted_qname,flag,tid,out_pos,mapQ,n_cigar,cigar,mtid,mpos,isize,Sequence.l,Sequence.s,Quality.s,l_aux);
       free(formatted_qname);
 
       pthread_mutex_lock(&amplicon_write_mutex);
@@ -792,6 +713,7 @@ void* ProcessBAM(void* args){
   // Free allocated memory outside the loop
   free(Sequence.s);
   free(Quality.s);
+  free(IndelCols.s);
 
   // Clean up
   bam_destroy1(aln);

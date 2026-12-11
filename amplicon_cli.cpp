@@ -163,6 +163,7 @@ int amplicon_help_page(FILE *fp){
   fprintf(fp,"\nStochastic Variations: \n\n");
   fprintf(fp,"-indel: \t\t Input probabilities and lambda values for a geometric distribution randomly generating insertions and deletions of a random length.\n");
   fprintf(fp,"\t <InsProb,DelProb,InsParam,DelParam> \t \n");
+  fprintf(fp,"\t InsProb and DelProb are rates per base; the lengths are geometric with InsParam and DelParam. sam/bam output has the indels in the CIGAR.\n");
   fprintf(fp,"\t Indels \t-indel 0.05,0.1,0.1,0.2 \n");
   fprintf(fp,"\t Insertions \t-indel 0.05,0.0,0.1,0.0 \n");
   fprintf(fp,"\t Deletions \t-indel 0.0,0.5,0.0,0.9 \n");

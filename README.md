@@ -202,6 +202,7 @@ Stochastic Variations:
 
 -indel:				 Input probabilities and lambda values for a geometric distribution randomly generating insertions and deletions of a random length.
 	 <InsProb,DelProb,InsParam,DelParam>
+	 InsProb and DelProb are rates per base; the lengths are geometric with InsParam and DelParam. sam/bam output has the indels in the CIGAR.
 	 Insertions and deletions -indel 0.05,0.1,0.1,0.2
 	 Only Insertions          -indel 0.05,0.0,0.1,0.0
 	 Only Deletions           -indel 0.0,0.5,0.0,0.9 
@@ -309,6 +310,7 @@ Stochastic Variations:
 
 -indel: 		 Input probabilities and lambda values for a geometric distribution randomly generating insertions and deletions of a random length.
 	 <InsProb,DelProb,InsParam,DelParam> 	 
+	 InsProb and DelProb are rates per base; the lengths are geometric with InsParam and DelParam. sam/bam output has the indels in the CIGAR.
 	 Indels 	-indel 0.05,0.1,0.1,0.2 
 	 Insertions 	-indel 0.05,0.0,0.1,0.0 
 	 Deletions 	-indel 0.0,0.5,0.0,0.9 

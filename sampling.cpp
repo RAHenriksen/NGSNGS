@@ -29,6 +29,7 @@
 #include "sample_qscores.h"
 #include "fasta_sampler.h"
 #include "add_indels.h"
+#include <vector>
 #include "NGSNGS_misc.h"
 
 #define MAXBINS 100
@@ -142,6 +143,9 @@ void* Sampling_threads(void *arg) {
   
   //Generating kstring for potential records of the stochastic indels
   indel_dump_t IndelDump = {}; // the -DumpIndel record of the current fragment
+  // the alignment of the fragment after the indels against the reference ('M', 'I', 'D' per column),
+  // for the CIGAR of sam/bam/cram output; empty when the fragment has no indels
+  kstring_t IndelCols = {0,0,NULL};
   kstring_t *indel;
   
   indel =(kstring_t*) calloc(1,sizeof(kstring_t));
@@ -301,13 +305,20 @@ void* Sampling_threads(void *arg) {
     int has_seqerr = 0;    
     int has_indels = 0;
 
+    IndelCols.l = 0;
     // Stochastic structural variation model    
     if(struct_obj->DoIndel){
       double pars[4] = {struct_obj->IndelFuncParam[0],struct_obj->IndelFuncParam[1],struct_obj->IndelFuncParam[2],struct_obj->IndelFuncParam[3]};
 
       int ops[2] ={0,0};
-      // insertions can make the fragment longer; add_indel grows the buffer as needed
-      add_indel(rand_alloc,&FragmentSequence,&FragCap,struct_obj->maxreadlength,pars,&IndelDump,ops);
+      // insertions can make the fragment longer; apply_indels grows the buffer as needed
+      kstring_t frag = {strlen(FragmentSequence),FragCap,FragmentSequence};
+      apply_indels(rand_alloc,&frag,NULL,0,pars,struct_obj->maxreadlength,
+                   struct_obj->SAMout ? &IndelCols : NULL,&IndelDump,ops);
+      FragmentSequence = frag.s;
+      FragCap = frag.m;
+      if(ops[0] == 0 && ops[1] == 0)
+        IndelCols.l = 0;
       
       //create the flag illustrating the indels
       if (ops[0] > 0 && ops[1] == 0){
@@ -577,43 +588,40 @@ void* Sampling_threads(void *arg) {
         //If Sequence Alignment/Map format is desired all sequencing reads needs to be reverted back to reference orientation (+ strand)
         if(struct_obj->SAMout){
           // generate CIGAR string with different operations
-          uint32_t AlignCigar[2][10];
-          size_t n_cigar[2] = {1,1};
+          // CIGAR of each read: the aligned bases, then the adapter and poly-G bases as a soft clip at
+          // the 3' end of the read (the start of the record for a read on the reverse strand). With
+          // indels the aligned part comes from the columns of the fragment: a forward read has the
+          // first bases of the fragment (in reference orientation), a reverse read the last.
+          std::vector<uint32_t> AlignCigar[2];
+          hts_pos_t ref_offset[2] = {0,0}; // reference bases before the first aligned base, from the fragment start
 
           if (struct_obj->Align){
-            AlignCigar[0][0] = bam_cigar_gen(naligned[0], BAM_CMATCH);
-            if(nsofts[0]>0){
-              AlignCigar[0][1] = bam_cigar_gen(nsofts[0], BAM_CSOFT_CLIP);
-              n_cigar[0] = 2;
+            for(int r=0;r<(PE==struct_obj->SeqType ? 2 : 1);r++){
+              int reverse = (SamFlags[r] & BAM_FREVERSE) != 0;
+              if(IndelCols.l > 0)
+                cigar_from_columns(IndelCols.s,IndelCols.l,reverse ? fragmentLength-naligned[r] : 0,naligned[r],AlignCigar[r],&ref_offset[r]);
+              else
+                AlignCigar[r].push_back(bam_cigar_gen(naligned[r],BAM_CMATCH));
+              if(nsofts[r] > 0){
+                uint32_t clip = bam_cigar_gen(nsofts[r],BAM_CSOFT_CLIP);
+                if(reverse && bam_cigar_op(AlignCigar[r].front()) == BAM_CSOFT_CLIP)
+                  AlignCigar[r].front() = bam_cigar_gen(bam_cigar_oplen(AlignCigar[r].front())+nsofts[r],BAM_CSOFT_CLIP);
+                else if(!reverse && bam_cigar_op(AlignCigar[r].back()) == BAM_CSOFT_CLIP)
+                  AlignCigar[r].back() = bam_cigar_gen(bam_cigar_oplen(AlignCigar[r].back())+nsofts[r],BAM_CSOFT_CLIP);
+                else if(reverse)
+                  AlignCigar[r].insert(AlignCigar[r].begin(),clip);
+                else
+                  AlignCigar[r].push_back(clip);
+              }
             }
             if(SamFlags[0] & BAM_FREVERSE){
-              // change reads orientation and change alignment flag
+              // change reads orientation
               ReversComplement(seq_r1);
-              reverseChar(qual_r1,strlen(seq_r1));           
-              if(n_cigar[0]>1){
-                //swap softclip and match
-                uint32_t tmp= AlignCigar[0][0];
-                AlignCigar[0][0] = AlignCigar[0][1];
-                AlignCigar[0][1] = tmp;
-              }
+              reverseChar(qual_r1,strlen(seq_r1));
             }
-            if (PE==struct_obj->SeqType){
-              // create operations for second read within a pair
-              AlignCigar[1][0] = bam_cigar_gen(naligned[1], BAM_CMATCH);
-              if(nsofts[1]>0){
-                AlignCigar[1][1] = bam_cigar_gen(nsofts[1], BAM_CSOFT_CLIP);
-                n_cigar[1] = 2;
-              }
-              if(SamFlags[1] & BAM_FREVERSE){
-                ReversComplement(seq_r2);
-                reverseChar(qual_r2,strlen(seq_r2));
-                if(n_cigar[1]>1){
-                  //swap softclip and match
-                  uint32_t tmp= AlignCigar[1][0];
-                  AlignCigar[1][0] = AlignCigar[1][1];
-                  AlignCigar[1][1] = tmp;
-                } 
-              }
+            if (PE==struct_obj->SeqType && (SamFlags[1] & BAM_FREVERSE)){
+              ReversComplement(seq_r2);
+              reverseChar(qual_r2,strlen(seq_r2));
             }
           }
           //now reads, cigards and quals are correct 
@@ -667,15 +675,24 @@ void* Sampling_threads(void *arg) {
             // starts where it starts. naligned leaves out the adapter and poly-G bases (soft clipped)
             hts_pos_t pos[2];
             for(int r=0;r<2;r++){
-              pos[r] = (SamFlags[r] & BAM_FREVERSE) ? max_end-naligned[r] : min_beg;
-              if(pos[r] < 0) pos[r] = 0; // insertions can make a read longer than the reference it covers
+              if(IndelCols.l > 0)
+                pos[r] = min_beg+ref_offset[r]; // the CIGAR has the indels, so the read starts at its first aligned base
+              else
+                pos[r] = (SamFlags[r] & BAM_FREVERSE) ? max_end-naligned[r] : min_beg;
+              if(pos[r] < 0) pos[r] = 0;
+            }
+            if(IndelCols.l > 0 && PE==struct_obj->SeqType){
+              // the template runs from the leftmost aligned base to the rightmost one of the pair
+              hts_pos_t end0 = pos[0]+bam_cigar2rlen(AlignCigar[0].size(),AlignCigar[0].data());
+              hts_pos_t end1 = pos[1]+bam_cigar2rlen(AlignCigar[1].size(),AlignCigar[1].data());
+              insert_mate = std::max(end0,end1)-std::min(pos[0],pos[1]);
             }
             if (SE==struct_obj->SeqType){
               mpos = -1;
               bam_set1(struct_obj->list_of_reads[struct_obj->LengthData++],
                 strlen(READ_ID),READ_ID,
                 SamFlags[0],chr_idx,pos[0],mapq,
-                n_cigar[0],AlignCigar[0],
+                AlignCigar[0].size(),AlignCigar[0].data(),
                 chr_idx_read,mpos,insert_mate,
                 strlen(seq_r1),seq_r1,qual_r1,
                 l_aux);
@@ -686,14 +703,14 @@ void* Sampling_threads(void *arg) {
               bam_set1(struct_obj->list_of_reads[struct_obj->LengthData++],
                 strlen(READ_ID),READ_ID,
                 SamFlags[0],chr_idx,pos[0],mapq,
-                n_cigar[0],AlignCigar[0],
+                AlignCigar[0].size(),AlignCigar[0].data(),
                 chr_idx_read,pos[1],tlen1,
                 strlen(seq_r1),seq_r1,qual_r1,
                 l_aux);
               bam_set1(struct_obj->list_of_reads[struct_obj->LengthData++],
                 strlen(READ_ID),READ_ID,
                 SamFlags[1],chr_idx,pos[1],mapq,
-                n_cigar[1],AlignCigar[1],
+                AlignCigar[1].size(),AlignCigar[1].data(),
                 chr_idx_read,pos[0],-tlen1,
                 strlen(seq_r2),seq_r2,qual_r2,l_aux);
             }
@@ -803,6 +820,7 @@ void* Sampling_threads(void *arg) {
   free(indel->s);
   free(indel);
   indel_dump_free(&IndelDump);
+  free(IndelCols.s);
 
   mrand_destroy(rand_alloc);
   
