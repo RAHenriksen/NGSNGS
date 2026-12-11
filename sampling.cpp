@@ -344,7 +344,7 @@ void* Sampling_threads(void *arg) {
     // Mismatch matrix input file (-mf, -m3): its 5' and 3' rows are for the ends of the molecule,
     // so they are applied after the fragment is turned into the molecule of its strand
     if(struct_obj->doMisMatchErr){
-      FragMisMatch = MisMatchFile(FragmentSequence,rand_alloc,struct_obj->MisMatch,struct_obj->MisLength);
+      FragMisMatch = apply_mismatch_profile(FragmentSequence,strlen(FragmentSequence),rand_alloc,struct_obj->MisMatch,struct_obj->MisLength);
     }
 
     // make room for the reads; the read buffers are all zero between reads, so nothing is lost

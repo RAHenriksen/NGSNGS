@@ -10,9 +10,9 @@ void ErrorSub(double randval,char seqchar[], int pos);
 
 void MisMatchFileArray(double* freqval,const char* filename,int &mismatchcyclelength,int &elements);
 
-int MisMatchFile(char seq[],mrand_t *mr,double* freqval,int LEN);
-
-int MisMatchFile_kstring(kstring_t* seq,mrand_t *mr,double* freqval,int LEN);
+// Substitutes the bases at the ends of seq with the frequencies of a -mf/-m3 file (see NtSubModels.cpp).
+// Returns 0 no substitution, 1 at the 5' end, 2 at the 3' end, 3 at both.
+int apply_mismatch_profile(char *seq,int seqlen,mrand_t *mr,const double *freqval,int LEN);
 
 typedef struct{
   int nreads;//this is nalignements

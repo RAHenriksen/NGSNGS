@@ -412,7 +412,7 @@ void* ProcessFAFQ(void* args){
 
     // Mismatch matrix input file
     if(amp_thread_struct->doMisMatchErr > 0){
-      FragMisMatch = MisMatchFile_kstring(&rec.seq,mr,amp_thread_struct->MisMatch,amp_thread_struct->MisLength);
+      FragMisMatch = apply_mismatch_profile(rec.seq.s,rec.seq.l,mr,amp_thread_struct->MisMatch,amp_thread_struct->MisLength);
       //fprintf(stderr,"FragMisMatch val %d \n",FragMisMatch);
     }
 
@@ -626,7 +626,7 @@ void* ProcessBAM(void* args){
     // Mismatch matrix input file
     if(amp_thread_struct->doMisMatchErr > 0){
       //fprintf(stderr,"INSIDE mf\n");    
-      FragMisMatch = MisMatchFile_kstring(&Sequence,mr,amp_thread_struct->MisMatch,amp_thread_struct->MisLength);
+      FragMisMatch = apply_mismatch_profile(Sequence.s,Sequence.l,mr,amp_thread_struct->MisMatch,amp_thread_struct->MisLength);
       //fprintf(stderr,"FragMisMatch val %d \n",FragMisMatch);
     }
 
