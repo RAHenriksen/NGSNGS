@@ -101,6 +101,12 @@ void Complement(char* seq) {
   }
 }
 
+char *option_value(char **&argv){
+  if(argv[1] == NULL)
+    die("%s needs a value; see the help page (-h)",argv[0]);
+  return *(++argv);
+}
+
 void count_end_damage(end_damage_t *d,char first,char last,const char *seq,size_t len){
   if(len == 0)
     return;

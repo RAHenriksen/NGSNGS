@@ -70,6 +70,10 @@ int parse_rng(const char *val);
 // print "Error: <message>" and exit(1); printf-style
 [[noreturn]] void die(const char *fmt,...) __attribute__((format(printf,1,2)));
 
+// The value of the command line option *argv: steps argv on to it, or stops with an error if the
+// command line ends at the option
+char *option_value(char **&argv);
+
 // print "Warning: <message>" and continue; printf-style
 void warn(const char *fmt,...) __attribute__((format(printf,1,2)));
 

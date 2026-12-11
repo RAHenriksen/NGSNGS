@@ -39,8 +39,7 @@ argStruct *amplicongetpars(int argc,char ** argv){
   ++argv;
   while(*argv){
     if(strcasecmp("-f",*argv)==0 || strcasecmp("--format",*argv)==0){
-      ++argv;
-      char *tok = *argv;
+      char *tok = option_value(argv);
       if(strcasecmp("fa",tok)==0 || strcasecmp("fasta",tok)==0)
 	      mypars->OutFormat = faT;
       if(strcasecmp("fa.gz",tok)==0 || strcasecmp("fasta.gz",tok)==0)
@@ -58,14 +57,13 @@ argStruct *amplicongetpars(int argc,char ** argv){
       }
     }
     else if(strcasecmp("-a",*argv)==0 || strcasecmp("--amplicon",*argv)==0){
-      mypars->Amplicon_in_pars = strdup(*(++argv));
+      mypars->Amplicon_in_pars = strdup(option_value(argv));
     }
     else if(strcasecmp("-o",*argv)==0 || strcasecmp("--output",*argv)==0){
-      mypars->Amplicon_out_pars = strdup(*(++argv));
+      mypars->Amplicon_out_pars = strdup(option_value(argv));
     }
     else if(strcasecmp("-m",*argv)==0 || strcasecmp("--model",*argv)==0){
-      ++argv;
-      char *tok = *argv;
+      char *tok = option_value(argv);
       char* ModelString = strdup(tok);
       char* BriggsModel = strtok(ModelString,",");
       char* Params = strtok(NULL,"");
@@ -88,32 +86,32 @@ argStruct *amplicongetpars(int argc,char ** argv){
       free(ModelString);
     }
     else if(strcasecmp("-t",*argv)==0 || strcasecmp("--threads",*argv)==0){
-      mypars->Threads = atoi(*(++argv));
+      mypars->Threads = atoi(option_value(argv));
     }
     else if(strcasecmp("-s",*argv)==0 || strcasecmp("--seed",*argv)==0){
-      mypars->SeedArg = parse_seed(*(++argv));
+      mypars->SeedArg = parse_seed(option_value(argv));
       mypars->Seed = mypars->SeedArg*1000;
       mypars->SeedGiven = 1;
     }
     else if(strcasecmp("-mf",*argv)==0 || strcasecmp("--mismatch",*argv)==0){
-      mypars->SubProfile = strdup(*(++argv));
+      mypars->SubProfile = strdup(option_value(argv));
     }
     else if(strcasecmp("-indel",*argv)==0){
-      mypars->Indel = strdup(*(++argv));
+      mypars->Indel = strdup(option_value(argv));
       float checked[4];
       parse_four_numbers("-indel","InsProb,DelProb,InsParam,DelParam",mypars->Indel,checked);
     }
     else if(strcasecmp("-rng",*argv)==0 || strcasecmp("--rand",*argv)==0){
-      mypars->rng_type = parse_rng(*(++argv));
+      mypars->rng_type = parse_rng(option_value(argv));
     }
     else if(strcasecmp("-qs",*argv)==0 || strcasecmp("--qualityscore",*argv)==0){
-      mypars->fixqual = atoi(*(++argv));
+      mypars->fixqual = atoi(option_value(argv));
     }
     else if(strcasecmp("-ne",*argv)==0 || strcasecmp("--noerror",*argv)==0){
       mypars->DoSeqErr = 0;//"F";
     }
     else if(strcasecmp("-q",*argv)==0 || strcasecmp("--quality",*argv)==0){
-      mypars->QualProfile = strdup(*(++argv));
+      mypars->QualProfile = strdup(option_value(argv));
     }
     else{
       fprintf(stderr,"unrecognized input option %s, see help page\n\n",*(argv));

@@ -156,6 +156,17 @@ for d in 1 2 4; do
     fi
 done
 
+# an option at the end of the command line without its value used to crash both programs
+for cmd in "${PRG} -i ${IN} -seq SE -r" "${PRG} -i ${IN} -seq SE -r 10 -o" "${AMP:-../../amplicon} -a ../../data/amplicon/amplicon_in.fq.gz -f"; do
+    ${cmd} > /dev/null 2> ${OUT}.log.txt
+    e=$?
+    if [ $e -eq 0 ] || [ $e -ge 128 ] || ! grep -qF "needs a value" ${OUT}.log.txt; then
+        echo "FAILED  option without a value ($cmd): exit $e"; fails=$((fails+1))
+    else
+        echo "OK      option without a value: ${cmd##* }"
+    fi
+done
+
 # amplicon takes the same -m and -indel as ngsngs
 AMP=${AMP:-../../amplicon}
 AIN=../../data/amplicon/amplicon_in.fq.gz
