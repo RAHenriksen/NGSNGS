@@ -429,14 +429,15 @@ char *sample(fasta_sampler *fs,mrand_t *mr,char **chromoname,int &chr_idx,int &p
   // Set the chromosome name, its length and the regional positions
   *chromoname = fs->seqs_names[chr_idx];
   chr_end = fs->seqs_l[chr_idx];
-  posB = mrand_pop(mr)*fs->seqs_l[chr_idx]; //abs(mrand_pop_long(mr)) % fs->seqs_l[chr_idx];
-  posE = posB +fraglength;
-  
-  // linear simulations, move the end point to ensure no crossing of the breakpoint.
-  if(posE>=fs->seqs_l[chr_idx] && simmode == 0){
-    posE=fs->seqs_l[chr_idx];
-    posB=posE-fraglength;
-  }
+  // Linear fragments must fit entirely inside the region. Circular fragments
+  // can start anywhere and wrap around the end.
+  const int contig_length = fs->seqs_l[chr_idx];
+  const int start_count = (simmode == 0) ? contig_length - fraglength + 1 : contig_length;
+  posB = mrand_pop(mr) * start_count;
+  // The RNG can round up to 1.0, which would give a start outside the interval.
+  if(posB == start_count)
+    --posB;
+  posE = posB + fraglength;
   
   // extract and return the sequence of the selected chromosome
   char *ret =fs->seqs[chr_idx]; 

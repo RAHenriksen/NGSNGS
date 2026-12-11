@@ -117,7 +117,7 @@ cleantest:
 
 test:
 	echo "All subprograms is being tested"
-	cd test && ./testFiles.sh && ./testVariants.sh && ./testSub.sh && ./testErrors.sh && ./testVcf.sh && ./testCoverage.sh && ./testMisConvert.sh && ./testQualProfile.sh && ./testLongReads.sh
+	cd test && ./testFiles.sh && ./testVariants.sh && ./testSub.sh && ./testErrors.sh && ./testVcf.sh && ./testCoverage.sh && bash testLinearSampling.sh && bash testCircularSampling.sh && ./testMisConvert.sh && ./testQualProfile.sh && ./testLongReads.sh
 
 testfiles:
 	echo "Subprograms simulating file structure is being tested"
