@@ -3,8 +3,8 @@
 #include <cstring>//for strcmp
 #include <cstdio>//for stderr
 #include <cassert>//for assert
-#include "Briggs.h"
-#include "Briggs2.h"
+#include "briggs_roche.h"
+#include "briggs_illumina.h"
 #include "mrand.h"
 #include "fasta_sampler.h"
 #include "NtSubModels.h"
@@ -22,7 +22,7 @@ struct struct_for_amplicon_threads{
   int filetype;
   int threadid;
   char* Briggs;
-  int BriggsIllumina; // -m Illumina (SimBriggsModel2) rather than -m Roche454 (briggs_biotin)
+  int BriggsIllumina; // -m Illumina (briggs_illumina) rather than -m Roche454 (briggs_roche)
   char* Indel;
   int rng_type;
   int64_t Seed;

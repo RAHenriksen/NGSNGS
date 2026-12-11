@@ -1,4 +1,4 @@
-#include "Briggs2.h"
+#include "briggs_illumina.h"
 #include "mrand.h"
 #include "fasta_sampler.h"
 #include "NGSNGS_misc.h"
@@ -18,7 +18,7 @@ extern int refToInt[256];
 extern char NtComp[5];
 extern const char *bass;
 
-int SimBriggsModel2(char *ori, int L, double nv, double lambda, double delta_s, double delta, mrand_t *mr,char **res,int strandR1,
+int briggs_illumina(char *ori, int L, double nv, double lambda, double delta_s, double delta, mrand_t *mr,char **res,int strandR1,
                     int& C_to_T_counter,int& G_to_A_counter,
                     int& C_total,int& /*G_total*/){
   int IsDeam = 0;
@@ -249,7 +249,7 @@ int SimBriggsModel2(char *ori, int L, double nv, double lambda, double delta_s, 
 }
 
 #ifdef __WITH_MAIN__
-//g++ Briggs2.cpp -D__WITH_MAIN__ mrand.o
+//g++ briggs_illumina.cpp -D__WITH_MAIN__ mrand.o
 int main(){
   int C_total = 0;int C_to_T_counter = 0;int C_to_T_counter_rev = 0;int C_total_rev=0;
   int G_total = 0;int G_to_A_counter = 0;int G_to_A_counter_rev = 0;int G_total_rev=0;
@@ -285,7 +285,7 @@ int main(){
 
     int strand = mrand_pop(mr)>0.5?0:1;
     //0.024,0.36,0.68,0.0097
-    SimBriggsModel2(original,flen,0.024,0.36,0.68,0.0097,mr,results,strand,C_to_T_counter,G_to_A_counter,C_total,G_total); 
+    briggs_illumina(original,flen,0.024,0.36,0.68,0.0097,mr,results,strand,C_to_T_counter,G_to_A_counter,C_total,G_total); 
   }
   double C_Deam = (double)C_to_T_counter/(double)C_total;
   double G_Deam = (double)G_to_A_counter/(double)C_total;
@@ -298,4 +298,4 @@ int main(){
 }
 
 #endif
-//g++ Briggs2.cpp NGSNGS_misc.cpp -D__WITH_MAIN__ mrand.o fasta_sampler.o RandSampling.o ../htslib/libhts.a -std=c++11 -lz -lm -lbz2 -llzma -lpthread -lcurl -lcrypto -ggdb
+//g++ briggs_illumina.cpp NGSNGS_misc.cpp -D__WITH_MAIN__ mrand.o fasta_sampler.o RandSampling.o ../htslib/libhts.a -std=c++11 -lz -lm -lbz2 -llzma -lpthread -lcurl -lcrypto -ggdb

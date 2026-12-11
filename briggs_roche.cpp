@@ -1,9 +1,9 @@
-#include "Briggs.h"
+#include "briggs_roche.h"
 #include "mrand.h"
 
-int briggs_biotin(char *seq,int L,double nv,double lambda,double delta_s,double delta_d,mrand_t *mr){
+int briggs_roche(char *seq,int L,double nv,double lambda,double delta_s,double delta_d,mrand_t *mr){
   /*
-  briggs_biotin - the Briggs et al. 2007 damage model for Roche 454 libraries, -m Roche454, where the
+  briggs_roche - the Briggs et al. 2007 damage model for Roche 454 libraries, -m Roche454, where the
   strands are separated with biotin and only one strand of each molecule is sequenced: deaminates seq
   in place and returns 1 if any base was deaminated, else 0.
 

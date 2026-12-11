@@ -20,8 +20,8 @@
 #include <pthread.h>
 
 #include "mrand.h"
-#include "Briggs.h"
-#include "Briggs2.h"
+#include "briggs_roche.h"
+#include "briggs_illumina.h"
 #include "NtSubModels.h"
 #include "RandSampling.h"
 #include "fraglen.h"
@@ -363,14 +363,14 @@ void* Sampling_threads(void *arg) {
       //For the none-biotin briggs model we need to store 4 fragments with slightly different deaminations patterns
       if((size_t)fragmentLength+1 > BriggsCap)
         BriggsCap = grow_all_zeroed(BriggsBufs,4,BriggsCap,(size_t)fragmentLength+1);
-      // SimBriggsModel2 copies fragmentLength bases into each and relies on the terminator after them
+      // briggs_illumina copies fragmentLength bases into each and relies on the terminator after them
       for(int i=0;i<FragTotal;i++){
         FragRes[i] = BriggsBuf[i];
         memset(FragRes[i],'\0',fragmentLength+1);
       }
 
       // simulate PMD to the original fragment and return the boolean value 
-      ReadDeam=SimBriggsModel2(FragmentSequence, fragmentLength, 
+      ReadDeam=briggs_illumina(FragmentSequence, fragmentLength, 
         struct_obj->BriggsParam[0],
         struct_obj->BriggsParam[1],
         struct_obj->BriggsParam[2],
@@ -393,7 +393,7 @@ void* Sampling_threads(void *arg) {
       // use deamination with the 454 roche sequencing platform
       FragTotal = 1;
       FragRes[0] = FragmentSequence;
-      ReadDeam = briggs_biotin(FragRes[0],fragmentLength,struct_obj->BriggsParam[0],struct_obj->BriggsParam[1],
+      ReadDeam = briggs_roche(FragRes[0],fragmentLength,struct_obj->BriggsParam[0],struct_obj->BriggsParam[1],
                                struct_obj->BriggsParam[2],struct_obj->BriggsParam[3],rand_alloc);
     }
     else{

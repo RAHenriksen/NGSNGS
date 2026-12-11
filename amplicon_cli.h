@@ -13,7 +13,7 @@ typedef struct{
   const char* Amplicon_in_pars;
   const char* Amplicon_out_pars;
   char *BriggsBiotin;  //the four briggs parameters of -m
-  int BriggsIllumina;  //1 for -m Illumina (SimBriggsModel2), 0 for -m Roche454 (briggs_biotin)
+  int BriggsIllumina;  //1 for -m Illumina (briggs_illumina), 0 for -m Roche454 (briggs_roche)
   char *Indel;         //the four indel parameters in relation to random indels
   int Threads;
   int64_t Seed;               //the seed of -s (SeedArg) times 1000

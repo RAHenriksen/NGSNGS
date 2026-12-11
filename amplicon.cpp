@@ -1,4 +1,4 @@
-#include "Briggs.h"
+#include "briggs_roche.h"
 #include "mrand.h"
 #include "fasta_sampler.h"
 #include "NtSubModels.h"
@@ -329,10 +329,10 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
 
 // Deamination of one read (-m) with the model of ngsngs. The read is taken to be the whole molecule,
 // 5' to 3'. -m Illumina gives the strand of the molecule itself, which is how ngsngs' first product
-// (F0) looks; buf holds the four products of SimBriggsModel2. Returns 1 if a base was deaminated.
+// (F0) looks; buf holds the four products of briggs_illumina. Returns 1 if a base was deaminated.
 static int amplicon_damage(char *seq,int len,int illumina,const float *Param,mrand_t *mr,std::vector<char> &buf){
   if(!illumina)
-    return briggs_biotin(seq,len,Param[0],Param[1],Param[2],Param[3],mr);
+    return briggs_roche(seq,len,Param[0],Param[1],Param[2],Param[3],mr);
   if(len < 2)
     return 0;
   buf.assign(4*((size_t)len+1),'\0'); // each product holds len bases and the terminator after them
@@ -340,7 +340,7 @@ static int amplicon_damage(char *seq,int len,int illumina,const float *Param,mra
   for(int i=0;i<4;i++)
     res[i] = buf.data()+i*((size_t)len+1);
   int C_to_T = 0,G_to_A = 0,C_total = 0,G_total = 0;
-  int deam = SimBriggsModel2(seq,len,Param[0],Param[1],Param[2],Param[3],mr,res,0,C_to_T,G_to_A,C_total,G_total);
+  int deam = briggs_illumina(seq,len,Param[0],Param[1],Param[2],Param[3],mr,res,0,C_to_T,G_to_A,C_total,G_total);
   memcpy(seq,res[0],len);
   return deam;
 }
@@ -961,7 +961,7 @@ int main(int argc,char **argv){
 #endif
 
 /*
-g++ Amplicon.cpp -lz -lm -lbz2 -llzma -lpthread -lcurl -lcrypto ../mrand.o ../Briggs.o ../NtSubModels.o ../add_indels.o ../../htslib/libhts.a -D __WITH_MAIN__ -o Amplicon
+g++ Amplicon.cpp -lz -lm -lbz2 -llzma -lpthread -lcurl -lcrypto ../mrand.o ../briggs_roche.o ../NtSubModels.o ../add_indels.o ../../htslib/libhts.a -D __WITH_MAIN__ -o Amplicon
 
 ./Amplicon --amplicon Amplicon_in.fq -m b,0.024,0.36,0.68,0.0097 -mf ../data/damage/misincorporation.txt.gz --output Amplicon_out.fq
 

@@ -19,7 +19,7 @@
 
 #include "sampling.h"
 #include "mrand.h"
-#include "Briggs.h"
+#include "briggs_roche.h"
 #include "NtSubModels.h"
 #include "version.h"
 #include "thread_generation.h"
