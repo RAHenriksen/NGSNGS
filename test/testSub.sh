@@ -37,6 +37,15 @@ ${PRG} -i ${IN} -r 1000 -t 1 -s 1 -l 100 -seq SE -qs 40 -ne -m Roche454,0.024,0.
 #md5sum RochePMD.fq
 handle_error
 
+# amplicon has the same two models; one thread, so the reads come out in the order of the input
+AMP=${AMP:-../../amplicon}
+${AMP} -a ../../data/amplicon/amplicon_in.fq.gz -m Illumina,0.024,0.36,0.68,0.0097 -f fq -s 1 -t 1 -o AmpliconIlluminaPMD
+handle_error
+${AMP} -a ../../data/amplicon/amplicon_in.fq.gz -m Roche454,0.024,0.36,0.68,0.0097 -f fq -s 1 -t 1 -o AmpliconRochePMD
+handle_error
+${AMP} -a ../../data/amplicon/amplicon_in.bam -m Illumina,0.024,0.36,0.68,0.0097 -f fq -s 1 -t 1 -o AmpliconBamIlluminaPMD
+handle_error
+
 #${PRG} -i ${IN} -r 1000 -t 1 -s 1 -l 100 -seq SE -qs 40 -ne -m Illumina,0.024,0.36,0.68,0.0097 -f fq -o L1000PEDeamin
 #handle_error
 
