@@ -682,10 +682,18 @@ void* ProcessBAM(void* args){
       // Initialize sequence alignment map format for output files
       bam1_t *aln_out = bam_init1();
 
-      //sequence read id      
-      size_t qnamelen = snprintf(NULL, 0, "%s_mod%d%d%d%d", qname, ReadDeam, FragMisMatch, has_indels,seq_err);
+      // the name: _mod and the four flags of what was changed. The two reads of a pair must keep the
+      // same name, and each read is changed on its own (its mate may be in another thread), so a read
+      // of a pair keeps its name and has the flags in the tag mo instead (mo:Z:1000)
+      char mod_flags[5];
+      snprintf(mod_flags,sizeof mod_flags,"%d%d%d%d",ReadDeam,FragMisMatch,has_indels,seq_err);
+      int paired = (aln->core.flag & BAM_FPAIRED) != 0;
+      size_t qnamelen = paired ? strlen(qname) : snprintf(NULL, 0, "%s_mod%s", qname, mod_flags);
       char* formatted_qname = (char*)malloc(qnamelen + 1);
-      snprintf(formatted_qname, qnamelen + 1, "%s_mod%d%d%d%d", qname, ReadDeam, FragMisMatch, has_indels,seq_err);
+      if(paired)
+        memcpy(formatted_qname,qname,qnamelen+1);
+      else
+        snprintf(formatted_qname, qnamelen + 1, "%s_mod%s", qname, mod_flags);
 
       //Reads aligning to reverse strand is in the orientation of the reference genome, before modifications they were reverse complemented, so now with bam output we change the orienation back to the reference genome
       if((aln->core.flag&BAM_FREVERSE) != 0){
@@ -724,6 +732,12 @@ void* ProcessBAM(void* args){
       if(amp_thread_struct->Indel != NULL){
         uint8_t *tag = bam_aux_get(aln_out,"MC");
         if(tag != NULL) bam_aux_del(aln_out,tag);
+      }
+      if(paired){
+        uint8_t *tag = bam_aux_get(aln_out,"mo"); // from an earlier run of amplicon
+        if(tag != NULL) bam_aux_del(aln_out,tag);
+        if(bam_aux_append(aln_out,"mo",'Z',(int)sizeof mod_flags,(const uint8_t*)mod_flags) < 0)
+          die("Could not add the tag mo to read %s",qname);
       }
 
       pthread_mutex_lock(&amplicon_write_mutex);

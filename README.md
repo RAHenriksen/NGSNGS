@@ -266,7 +266,7 @@ Usage
 -h | --help: 	 Print help page.
 
 Required: 
--a | --amplicon: 	 Input sequence file in .fq format.
+-a | --amplicon: 	 Input file of reads: fasta or fastq (also gzipped), sam or bam.
 -o | --output: 		 Prefix for the output sequence file with nucleotide alterations.
 
 Optional: 
@@ -325,8 +325,12 @@ Example
 ./amplicon --amplicon data/amplicon/amplicon_in.fq.gz -indel 0.05,0.1,0.1,0.2 --output Amplicon_indel
 ./amplicon --amplicon data/amplicon/amplicon_in.fa.gz --format fq -q data/quality/acc_freq_l150_r1.txt.gz --output Amplicon_seqerr
 ./amplicon --amplicon data/amplicon/amplicon_in.bam -mf data/damage/misincorporation.txt.gz --format fa.gz --output Amplicon_deamination
-
 ~~~~
+
+amplicon adds _mod and four flags to the name of each read for what it changed: deamination (-m),
+the mismatch file (-mf), indels (-indel: 1 insertions, 2 deletions, 3 both) and sequencing errors,
+e.g. _mod1000 for a deaminated read. In sam and bam output the two reads of a pair keep the name
+they had, as they must share it, and have the flags in the tag mo instead (mo:Z:1000).
 
 ## QUICK TUTORIAL
 Examples of which parameters to include depending on the desired simulations

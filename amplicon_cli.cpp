@@ -136,7 +136,7 @@ int amplicon_help_page(FILE *fp){
   fprintf(fp,"Usage\n./Amplicon [options] --amplicon <InputSequenceFile> --output <AmpliconOutput>\n");
   fprintf(fp,"-h | --help: \t Print help page.\n");
   fprintf(fp,"\nRequired: \n");
-  fprintf(fp,"-a | --amplicon: \t Input sequence file in .fq format.\n");
+  fprintf(fp,"-a | --amplicon: \t Input file of reads: fasta or fastq (also gzipped), sam or bam.\n");
   fprintf(fp,"-o | --output: \t\t Prefix for the output sequence file with nucleotide alterations.\n");
   fprintf(fp,"\nOptional: \n");
   fprintf(fp,"-f   | --format: \t File format of the simulated amplicon file which can be used for file conversion\n");
