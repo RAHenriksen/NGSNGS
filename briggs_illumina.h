@@ -1,26 +1,17 @@
 /*
   part of NGSNGS
-  program models briggs errors found in aDNA. Method assumes that seqlen>30 and that seq is 5->3
+  the Briggs et al. 2007 damage model for libraries where both strands of the molecule are sequenced,
+  -m Illumina; the model for -m Roche454 is briggs_roche in briggs_roche.h
 */
 
 #ifndef BRIGGS_ILLUMINA_H
 #define BRIGGS_ILLUMINA_H
 #include "mrand.h"
-#include "briggs_illumina.h"
-#include <htslib/kstring.h>
 
-/*
-  orginal is a contiguous subsequence of our reference genome which we will call forward or + strand.
-  We also assume that original is 5 to 3 prime.
-  We also assume that original is 5' to 5' (oppositite strand).
-  
-  In words this means that our original char* is the single strand representaiton of the double stranded fragment such that our original represents the 5 to 5.
-  
-  The output of the algorithm will be put in the results ** which is a char*[4] type. Each of these are assumed to be preallocated. The code in this function call does not allocate new memory and the caller are resposiable for cleaning up original and resutls.
+// Damages the double-stranded molecule ori (L bases, 5' to 3' on the + strand, reverse complemented in
+// place if strandR1 is 1) and writes its four products to res[0..3]: the strand of ori, the other strand,
+// and their reverse complements. Each res[i] must hold L+1 bytes, zero from position L on.
+// Returns 1 if any base was deaminated, else 0.
+int briggs_illumina(char *ori,int L,double nv,double lambda,double delta_s,double delta,mrand_t *mr,char **res,int strandR1);
 
- */
-
-
-int briggs_illumina(char *original, int L, double nv, double lambda, double delta_s, double delta,mrand_t *mr,char **results, int strandR1,int& C_to_T_counter,int& G_to_A_counter,int& C_total,int& G_total);
-
-#endif /* NGSNGSFUNC_H */
+#endif /* BRIGGS_ILLUMINA_H */

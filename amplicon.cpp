@@ -339,8 +339,7 @@ static int amplicon_damage(char *seq,int len,int illumina,const float *Param,mra
   char *res[4];
   for(int i=0;i<4;i++)
     res[i] = buf.data()+i*((size_t)len+1);
-  int C_to_T = 0,G_to_A = 0,C_total = 0,G_total = 0;
-  int deam = briggs_illumina(seq,len,Param[0],Param[1],Param[2],Param[3],mr,res,0,C_to_T,G_to_A,C_total,G_total);
+  int deam = briggs_illumina(seq,len,Param[0],Param[1],Param[2],Param[3],mr,res,0);
   memcpy(seq,res[0],len);
   return deam;
 }

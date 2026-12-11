@@ -179,10 +179,6 @@ void* Sampling_threads(void *arg) {
   double lenpar1 = struct_obj->LengthType==0 ? struct_obj->FixedSize : struct_obj->distparam1;
   fraglen_t *sf = fraglen_alloc(struct_obj->LengthType,lenpar1,struct_obj->distparam2,struct_obj->No_Len_Val,struct_obj->FragFreq,struct_obj->FragLen,struct_obj->rng_type,loc_seed);
   
-  // PMD specific substitution counts 
-  int C_to_T_counter = 0;int C_total = 0;
-  int G_to_A_counter = 0;int G_total = 0;
-  int refCp1 = 0;int refCTp1 = 0;int refCp2 = 0;int refCTp2 = 0;
 
   int sampled_skipped = 0;
   int whileiter=0;
@@ -374,9 +370,7 @@ void* Sampling_threads(void *arg) {
         struct_obj->BriggsParam[0],
         struct_obj->BriggsParam[1],
         struct_obj->BriggsParam[2],
-        struct_obj->BriggsParam[3],rand_alloc,FragRes,strandR1,
-        C_to_T_counter,G_to_A_counter,C_total,G_total);
-        //fprintf(stderr,"C>T freq %f and G>A freq %f\n",(double)C_to_T_counter/C_total,(double)G_to_A_counter/C_total);
+        struct_obj->BriggsParam[3],rand_alloc,FragRes,strandR1);
       
       if (struct_obj->Duplicates == 1){
         //keep one fragment out of the 4 possible
@@ -790,12 +784,6 @@ void* Sampling_threads(void *arg) {
       pthread_mutex_unlock(&write_mutex);
 	    indel->l = 0;
     } 
-  }
-
-  if(struct_obj->DoNonBiotin){
-    double Pair1 = (double) refCTp1/(double)refCp1;
-    double Pair2 = (double) refCTp2/(double)refCp2;
-    fprintf(stderr,"\t-> Global deamination frequency of C>T and G>A deamination at posiiton 1 is %f and %f\n",Pair1,Pair2);
   }
 
   fprintf(stderr,"\t-> Fragments or reads skipped due to 'N' %d \n",sampled_skipped);
