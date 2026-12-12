@@ -109,11 +109,11 @@ The following features has been added since its publication in January 2023. See
 * With -m, ngsngs and amplicon print the deamination at the ends of the molecules, e.g. `-> Deamination at the first base (5'): C>T 22.43% of 57959 C; at the last base (3'): G>A 22.02% of 57856 G`.
 * amplicon with sam or bam input keeps the tags of the records (NM and MD only of the reads it does not change), and the reads of a pair keep their name, with what was changed in the tag mo.
 ## GENERAL
-Next Generation Simulator for Next Generator Sequencing Data version 0.9.2.1 
+Next Generation Simulator for Next Generation Sequencing Data version v0.9.3
 
 ### NGSNGS
 ~~~~bash
-Next Generation Simulator for Next Generator Sequencing Data version 0.9.2.1
+Next Generation Simulator for Next Generation Sequencing Data version v0.9.3
 
 Usage
 ./ngsngs [options] -i <input_reference.fa> -r/-c <Number of reads or depth of coverage> -l/-lf/-ld <fixed length, length file or length distribution> -seq <SE/PE> -f <output format> -o <output name prefix>
@@ -125,141 +125,149 @@ Example
 
 ./ngsngs -i data/reference/mycobacterium_leprae.fa.gz -r 100000 -t 1 -s 1 -ld Pois,78 -seq SE -mf data/damage/misincorporation.txt.gz -f fa -o MycoBactFaSEOut
 
-./ngsngs -i data/reference/hg19_mt_sub.fa.gz -r 1000 -t 1 -s 100 -l 150 -seq SE -ne -vcf data/variants/mt_deletion_diploid.vcf.gz -id 0 -q1 data/quality/acc_freq_l150_r1.txt.gz -chr MT -DumpVCF DeletionInfo -f fq -o MtDeletionOut 
+./ngsngs -i data/reference/mycobacterium_leprae.fa.gz -r 100000 -t 1 -s 1 -lf data/length/size_dist.txt.gz -ll 50 -seq SE -qs 40 -f fq -o MycoBactFqQsLlSEOut
 
-./ngsngs -i data/reference/hg19_mt_sub.fa.gz -r 100 -t 1 -s 1 -l 100 -seq SE -qs 40 -f fq -o CircularSimulation --circular
+./ngsngs -i data/reference/hg19_mt_sub.fa.gz -r 1000 -t 1 -s 100 -l 150 -seq SE -ne -vcf data/variants/mt_deletion_diploid.vcf.gz -id 0 -q1 data/quality/acc_freq_l150_r1.txt.gz -chr MT -DumpVCF DeletionInfo -f fq -o MtDeletionOut 
 
 -h   | --help: 			 Print help page.
 
------ Required -----
+-v   | --version: 			 Print NGSNGS version, git commit and htslib library.
 
--i   | --input: 		 Reference file in fasta format (.fa,.fasta) to sample reads.
+----- Required ----- 
+
+	-i   | --input: 		 Reference file in fasta format (.fa,.fasta) to sample reads.
 
 Sequence reads: 
--r   | --reads: 		 Number of reads to simulate, conflicts with -c option.
--c   | --coverage: 		 Depth of Coverage to simulate, conflicts with -r option.
 
-Fragment Length:
--l   | --length: 		 Fixed length of simulated fragments, conflicts with -lf & -ld option.
--lf  | --lengthfile: 		 CDF of a length distribution, conflicts with -l & -ld option.
--ld  | --lengthdist: 		 Discrete or continuous probability distributions, given their Probability density function, conflicts with -l & -lf option.
-	 <Uni,Min,Max> 		 Uniform distribution from a closed interval given a minimum and maximum positive integer, e.g. Uni,40,180.
-	 <Norm,Mean,SD> 		 Normal distribution, given a mean and standard deviation, e.g. Norm,80,30.
-	 <LogNorm,LogMean,LogSD> Log-normal distribution, given the mean and standard deviation of the log of the length, e.g. LogNorm,4,1.
-	 <Pois,Rate> 		 Poisson distribution, given a rate, e.g. Pois,165.
-	 <Exp,Rate> 		 Exponential distribution, given a rate, e.g. Exp,0.025.
-	 <Gam,Shape,Scale> 	 Gamma distribution, given a shape and scale, e.g. Gam,20,2.
+	-r   | --reads: 		 Number of reads to simulate, conflicts with -c option.
+	-c   | --coverage: 		 Depth of Coverage to simulate, conflicts with -r option.
 
-	note: Depending on parameters, if the sampled length is below the lower limit (-ll) resampling is performed.
+Fragment Length: 
 
-Output characteristics:
--seq | --sequencing: 		 Simulate single-end or paired-end reads.
-	 <SE||se||single||single-end>	 single-end. 
- 	 <PE||pe||paired||paired-end>	 paired-end.
--f   | --format: 		 File format of the simulated output reads.
-	Nucleotide sequence w. different compression levels. 
-	 <fa||fasta> 
-	 <fa.gz||fasta.gz>
-  	Nucleotide sequence with corresponding quality score w. different compression levels.
-	 <fq||fastq>
-	 <fq.gz||fastq.gz>
-  	Sequence Alignment Map w. different compression levels.
-	 <sam||bam||cram> 
+	-l   | --length: 		 Fixed length of simulated fragments, conflicts with -lf & -ld option.
+	-lf  | --lengthfile: 		 CDF of a length distribution, conflicts with -l & -ld option.
+	-ld  | --lengthdist: 		 Discrete or continuous probability distributions, given their Probability density function, conflicts with -l & -lf option.
+		<Uni,Min,Max> 		 Uniform distribution from a closed interval given a minimum and maximum positive integer, e.g. Uni,40,180.
+		<Norm,Mean,SD> 		 Normal distribution, given a mean and standard deviation, e.g. Norm,80,30.
+		<LogNorm,LogMean,LogSD>  Log-normal distribution, given the mean and standard deviation of the log of the length, e.g. LogNorm,4,1.
+		<Pois,Rate> 		 Poisson distribution, given a rate, e.g. Pois,165.
+		<Exp,Rate> 		 Exponential distribution, given a rate, e.g. Exp,0.025.
+		<Gam,Shape,Scale> 	 Gamma distribution, given a shape and scale, e.g. Gam,20,2.
 
--o   | --output: 		 Prefix of output file name.
+Output characteristics: 
 
-Format specific:
--q1  | --quality1:		 Read Quality profile for single-end reads (SE) or first read pair (PE) for fastq or sequence alignment map formats.
--q2  | --quality2:		 Read Quality profile for for second read pair (PE) for fastq or sequence alignment map formats.
--qs  | --qualityscore:	 	Fixed quality score, for both read pairs in fastq or sequence alignment map formats. It overwrites the quality profiles.
+	-seq | --sequencing: 		 Simulate single-end or paired-end reads.
+		 <SE||single||single-end>	 single-end.
+ 		 <PE||paired||paired-end>	 paired-end.
+	-f   | --format: 		 File format of the simulated output reads.
+		 Nucleotide sequence w. different compression levels. 
+		 <fa||fasta> 
+		 <fa.gz||fasta.gz>	
+		 Nucleotide sequence with corresponding quality score w. different compression levels. 
+		 <fq||fastq> 
+		 <fq.gz||fastq.gz>	
+		 Sequence Alignment Map w. different compression levels. 
+		 <sam||bam||cram>
+	-o   | --output: 		 Prefix of output file name.
 
------ Optional -----
+Format specific: 
 
-Simulation mode:
--circ | --circular:		 Circular simulations - Creating breakpoint reads crossing end coordinate of the reference genome for bacterial or mitochondrial simulation. 
--chr | --chromosomes: 		 Specific chromosomes from input reference file.
--bed | --bed: 			 Simulate sequencing reads solely from the regions in the input bed file.
--bed-complement | --bed-complement: Simulate sequencing reads from everything except the regions in the input bed file.
+	-q1  | --quality1: 		 Read Quality profile for single-end reads (SE) or first read pair (PE) for fastq or sequence alignment map formats.
+	-q2  | --quality2: 		 Read Quality profile for for second read pair (PE) for fastq or sequence alignment map formats.
+	-qs  | --qualityscore: 		 Fixed quality score, for both read pairs in fastq or sequence alignment map formats. It overwrites the quality profiles.
+
+----- Optional ----- 
+
+Simulation mode: 
+
+	-circ  | --circular: 		 Circular simulations - Creating breakpoint reads crossing end coordinate of the reference genome for bacterial or mitochondrial simulation.
+	-chr | --chromosomes: 		 Specific chromosomes from input reference file to simulate from.
+
+	-bed | --bed: 			 Simulate sequencing reads solely from the regions in the input bed file.
+
+	-bed-complement | --bed-complement: Simulate sequencing reads from everything except the regions in the input bed file.
 					 The bed regions are used as they are; to add flanks, widen them first (e.g. bedtools slop).
 
-Reference Variations:
 
--mr | --mutationrate:			Adding stochastic variations to the reference genome (-i) from a fixed mutation rate, conflicts with number of variations (-v), default = 0.0
--g | --generations:			Adding stochastic variations to the reference genome (-i) according to the fixed mutation rate (-mr) across numerous generations, default = 1
--v | --variations:			Adding a fixed number of stochastic variations to the reference genome (-i), conflicts with mutation rate (-mr), default = 0
--DumpVar:			The prefix of an internally generated txt file (<prefix>.txt), containing the stochastic variations added to the reference genome with -mr or -v.
+Reference Variations: 
 
-Genetic Variations:
+	-mr | --mutationrate: 			 Adding stochastic variations to the reference genome (-i) from a fixed mutation rate, conflicts with number of variations (-v), default = 0.0
+	-g | --generations: 			 Adding stochastic variations to the reference genome (-i) according to the fixed mutation rate (-mr) across numerous generations, default = 1
+	-v | --variations: 			 Adding a fixed number of stochastic variations to the reference genome (-i), conflicts with mutation rate (-mr), default = 0
+	-DumpVar: 			 The prefix of an internally generated txt file (<prefix>.txt), containing the stochastic variations added to the reference genome with -mr or -v.
 
--bcf | -vcf: 			 Variant Calling Format (.vcf) or binary format (.bcf)
--id  | --indiv: 		 Integer value (0 - index) for the number of a specific individual defined in bcf header from -vcf/-bcf input file; -vcf needs either -id or -name.
-	 e.g -id 0	 	First individual in the provided vcf file. 
--name | --headername: 	The name of an individual defined in bcf header from -vcf/-bcf input file, conflicts with -id.
+Genetic Variations: 
 
--DumpVCF:			 The prefix of an internally generated fasta file, containing the sequences representing the haplotypes with the variations from the provided
-				 vcf file, one copy of each chromosome per allele of the individual's genotype (e.g. two for a diploid individual).
--flanking | --flanking:		 Simulate sequencing reads solely from the regions this many nucleotides on each side of the sample's variants (-vcf);
-				 regions that overlap are merged, so nearby variants stay on the same read in phase. Read names use the coordinates
-				 of each allele, as in the -DumpVCF file. Default = -1, the whole genome.
+	-bcf | -vcf: 			 Variant Calling Format (.vcf) or binary format (.bcf)
+	-id  | --indiv: 		 Integer value (0 - index) for the number of a specific individual defined in bcf header from -vcf/-bcf input file; -vcf needs either -id or -name.
+		 e.g -id 0		 First individual in the provided vcf file.
+	-name  | --headername: 		 The name of an individual defined in bcf header from -vcf/-bcf input file, conflicts with -id.
+		 e.g -name HG00096		 Individual from the provided vcf file as defined in the header.
+	-DumpVCF:			 The prefix of an internally generated fasta file, containing the sequences representing the haplotypes with the variations from the provided vcf file (-vcf|-bcf), one copy of each chromosome per allele of the individual's genotype (e.g. two for a diploid individual).
+	-flanking | --flanking: 	 Simulate sequencing reads solely from the regions this many nucleotides on each side of the sample's variants (-vcf);
+					 regions that overlap are merged, so nearby variants stay on the same read in phase. Read names use the coordinates
+					 of each allele, as in the -DumpVCF file. Default = -1, the whole genome.
 
-Stochastic Variations:
+Stochastic Variations: 
 
--indel:				 Input probabilities and lambda values for a geometric distribution randomly generating insertions and deletions of a random length.
-	 <InsProb,DelProb,InsParam,DelParam>
-	 InsProb and DelProb are rates per base; the lengths are geometric with InsParam and DelParam. sam/bam output has the indels in the CIGAR.
-	 Insertions and deletions -indel 0.05,0.1,0.1,0.2
-	 Only Insertions          -indel 0.05,0.0,0.1,0.0
-	 Only Deletions           -indel 0.0,0.5,0.0,0.9 
--DumpIndel:			 The prefix of an internally generated text file, containing the read id, number of indels, the number of indel operations saving the position
-				 before and after and length of the indel, simulated read length before and after, see supplementary material for detailed example and description.
+	-indel: 			 Input probabilities and lambda values for a geometric distribution randomly generating insertions and deletions of a random length.
+		 <InsProb,DelProb,InsParam,DelParam> 	 
+		 InsProb and DelProb are rates per base; the lengths are geometric with InsParam and DelParam. sam/bam output has the indels in the CIGAR.
+		 Insertions and deletions 	-indel 0.05,0.1,0.1,0.2 
+		 Only Insertions 		-indel 0.05,0.0,0.1,0.0 
+		 Only Deletions 		-indel 0.0,0.5,0.0,0.9 
+	-DumpIndel: 		 The prefix of an internally generated txt file, containing the read id, number of indels, the number of indel operations saving the position before and after and length of the indel, simulated read length before and after, see supplementary material for detailed example and description.
 
-Postmortem damage (PMD) - Deamination:
+Postmortem damage (PMD) - Deamination: 
 
--m | --model:			 Choice of deamination model.
-	 <Illumina,nv,Lambda,Delta_s,Delta_d> 	Parameters for the damage patterns using the Briggs model altered to suit modern day library preparation.
-	 <Roche454,nv,Lambda,Delta_s,Delta_d>   Parameters for the damage patterns using the Briggs model 2007.
-	 The names nonbiotin|b|briggs and biotin|b7|briggs07 are also accepted.
-	 nv: Nick rate pr site.
-	 Lambda: Geometric distribution parameter for overhang length.
-	 Delta_s: PMD rate in single-strand regions.
-	 Delta_d: PMD rate in double-strand regions.
-	 e.g -m Illumina,0.024,0.36,0.68,0.0097
--dup | --duplicates:	 	 Reads per molecule with -m Illumina, from its four products (F0-F3):
-	 <1,2,4>, 1 (default) one of them, 2 the two of one strand, 4 all four.
+	-m   | --model: 		 Choice of deamination model.
+		 <Illumina,nv,Lambda,Delta_s,Delta_d> || <nonbiotin,nv,Lambda,Delta_s,Delta_d> 	 Parameters for the damage patterns using the Briggs model altered to suit modern day library preparation.
+		 <Roche454,nv,Lambda,Delta_s,Delta_d> || <biotin,nv,Lambda,Delta_s,Delta_d> 	 Parameters for the damage patterns using the Briggs model 2007.
+		 The names b|briggs and b7|briggs07 of earlier versions are still accepted.
+		 nv: Nick rate per site. 
+ 		 Lambda: Geometric distribution parameter for overhang length.
+ 		 Delta_s: PMD rate in single-strand regions.
+ 		 Delta_d: PMD rate in double-strand regions.
+		 e.g -m Illumina,0.024,0.36,0.68,0.0097
 
-Nucleotide Alterations:
+	-dup | --duplicates: 		 Reads per molecule with -m Illumina, from its four products (F0-F3):
+		 <1,2,4> 		 1 (default) one of them, 2 the two of one strand, 4 all four.
 
--mf  | --mismatch: 		 Nucleotide substitution frequency file.
--ne  | --noerror: 		 Disabling the nucleotide substitutions based on nucleotide qualities.
--m3  | --mismatchmatrix: Nucleotide mismatch matrix from metagenomic datasets.
--Dumpm3: 		 		 The prefix of an internally converted mismatch matrix from -m3 into a NGSNGS format which can be used for -mf input.
+Nucleotide Alterations: 
 
-Read Specific:
--na  | --noalign: 		 Using the SAM output as a sequence containing without alignment information.
--cl  | --cycle:			 Read cycle length, the maximum length of sequence reads, if not provided the cycle length will be inferred from quality profiles (q1,q2).
--ll  | --lowerlimit:	 	fragment length limit, default = 30. The minimum fragment length for deamination is 30, so simulated fragments below will be fixed at 30. 
--bl  | --bufferlength:		 Buffer length for generated sequence reads stored in the output files, default = 30000000.
--a1  | --adapter1: 		 Adapter sequence to add for simulated reads (SE) or first read pair (PE).
-	 e.g. Illumina TruSeq Adapter 1: AGATCGGAAGAGCACACGTCTGAACTCCAGTCACCGATTCGATCTCGTATGCCGTCTTCTGCTTG 
+	-mf  | --mismatch: 		 Nucleotide substitution frequency file.
+	-ne  | --noerror: 		 Disabling the sequencing error substitutions based on nucleotide qualities from the provided quality profiles -q1 and -q2.
+	-m3  | --mismatchmatrix: 		 Nucleotide mismatch matrix from metagenomic datasets.
+	-Dumpm3: 		 The prefix of an internally converted mismatch matrix from -m3 into a NGSNGS format which can be used for -mf input
 
--a2  | --adapter2: 		 Adapter sequence to add for second read pair (PE). 
-	 e.g. Illumina TruSeq Adapter 2: AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGTAGATCTCGGTGGTCGCCGTATCATTT 
+Read Specific: 
 
--p   | --poly: 			 Create Poly(X) tails for reads, containing adapters with lengths below the inferred readcycle length. 
- 	 e.g -p G or -p A 
+	-na  | --noalign: 		 Using the SAM output as a sequence container without alignment information.
+	-cl  | --cycle: 		 Read cycle length, the maximum length of sequence reads, if not provided the cycle length will be inferred from quality profiles (q1,q2).
+	-ll  | --lowerlimit: 		 Lower fragment length limit, default = 30. The minimum fragment length for deamination is 30. A shorter fragment is drawn again with -ld, and set to the limit with -l or -lf.
+	-bl  | --bufferlength: 		 Buffer length for generated sequence reads stored in the output files, default = 30000000.
+	-a1  | --adapter1: 		 Adapter sequence to add for simulated reads (SE) or first read pair (PE).
+		 e.g. Illumina TruSeq Adapter 1: AGATCGGAAGAGCACACGTCTGAACTCCAGTCACCGATTCGATCTCGTATGCCGTCTTCTGCTTG 
+
+	-a2  | --adapter2: 		 Adapter sequence to add for second read pair (PE). 
+		 e.g. Illumina TruSeq Adapter 2: AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGTAGATCTCGGTGGTCGCCGTATCATTT 
+
+	-p   | --poly: 			 Create Poly(X) tails for reads, containing adapters with lengths below the inferred readcycle length. 
+ 		 e.g -p G or -p A 
 
 Simulation Specific: 
--t   | --threads: 		 Number of sampling threads, default = 1.
--t2  | --threads2: 		 Number of compression threads, default = 0.
--s   | --seed: 			 Random seed, default = drawn from the time and the process ID; it is printed and put in the @PG line.
--rng | --rand: 			 Pseudo-random number generator, default = 5 (xoshiro256+).
-	 <0,1,2,3,4,5> 
-	 0 :  			 drand48_r, default for linux or unix, not available for MacOS.
-	 1 :  			 std::default_random_engine, depends on the C++ library.
-	 2 :  			 rand_r
-	 3 :  			 erand48, default for MacOS.
-	 4 :  			 Ran from Numerical Recipes.
-	 5 :  			 xoshiro256+, the fastest, and the same on every platform.
+
+	-t   | --threads: 		 Number of sampling threads, default = 1.
+	-t2  | --threads2: 		 Number of compression threads, default = 0.
+	-s   | --seed: 			 Random seed, default = drawn from the time and the process ID; it is printed and put in the @PG line.
+	-rng | --rand: 			 Pseudo-random number generator, default = 5 (xoshiro256+).
+		 <0,1,2,3,4,5> 
+		 0 :  			 drand48_r, default for linux or unix, not available for MacOS.
+		 1 :  			 std::default_random_engine, depends on the C++ library.
+		 2 :  			 rand_r
+		 3 :  			 erand48, default for MacOS.
+		 4 :  			 Ran from Numerical Recipes.
+		 5 :  			 xoshiro256+, the fastest, and the same on every platform.
 ~~~~
 ### AMPLICON
 ~~~~bash
@@ -293,15 +301,16 @@ Optional:
 	 4 :  	 Ran from Numerical Recipes.
 	 5 :  	 xoshiro256+, the fastest, and the same on every platform.
 
-Sequencing errors:
--q  | --quality: 	Read Quality profile to simulate nucleotide quality scores for fasta input file to generate fastq output.
--qs | --qualityscore:	Simulate a fixed nucleotide quality score for fasta input file to generate fastq output.
--ne  | --noerror: 	Disabling the sequencing error substitutions based on nucleotide qualities from the provided quality profile -q or fixed score -qs.
+Sequencing errors: 
+
+	-q  | --quality: 		 Read Quality profile to simulate nucleotide quality scores for fasta input file to generate fastq output.
+	-qs | --qualityscore: 		 Simulate a fixed nucleotide quality score for fasta input file to generate fastq output.
+	-ne  | --noerror: 		 Disabling the sequencing error substitutions based on nucleotide qualities from the provided quality profile -q or fixed score -qs.
 
 Postmortem damage (PMD) - Deamination: 
 
 -m   | --model: 	 Deamination model.
-	 <Illumina,nv,Lambda,Delta_s,Delta_d>  || <Roche454,nv,Lambda,Delta_s,Delta_d> 	 Parameters for the damage patterns using the Briggs model.
+	 <Illumina,nv,Lambda,Delta_s,Delta_d> || <Roche454,nv,Lambda,Delta_s,Delta_d> 	 Parameters for the damage patterns using the Briggs model.
 	 The names nonbiotin, biotin, b|briggs and b7|briggs07 are also accepted.
 	 The models are those of ngsngs; each read is taken to be a whole molecule.
 	 nv: Nick rate per site. 
