@@ -56,7 +56,7 @@ arg_struct *getpars(int argc,char ** argv){
   mypars->pmd_illumina = NULL;
   mypars->pmd_roche454 = NULL;
   for(int i=0;i<4;i++){ mypars->pmd_param[i] = 0; mypars->indel_param[i] = 0; }
-  mypars->duplicates = 1;
+  mypars->duplicates = 0; // not given; 1 with -m Illumina
   
   // 3) misincorporation matrix
   mypars->sub_profile = NULL;
@@ -94,8 +94,7 @@ arg_struct *getpars(int argc,char ** argv){
   ++argv;
   while(*argv){
     if(strcasecmp("-f",*argv)==0 || strcasecmp("--format",*argv)==0){
-      ++argv;
-      char *tok = *argv;
+      char *tok = option_value(argv);
       if(strcasecmp("fa",tok)==0 || strcasecmp("fasta",tok)==0)
 	      mypars->out_format = faT;
       if(strcasecmp("fa.gz",tok)==0 || strcasecmp("fasta.gz",tok)==0)
@@ -115,41 +114,41 @@ arg_struct *getpars(int argc,char ** argv){
       }
     }
     else if(strcasecmp("-i",*argv)==0 || strcasecmp("--input",*argv)==0){
-      mypars->reference = strdup(*(++argv));
+      mypars->reference = strdup(option_value(argv));
     }
     else if(strcasecmp("-vcf",*argv)==0 || strcasecmp("-bcf",*argv)==0){
-      mypars->vcf_file = strdup(*(++argv));
+      mypars->vcf_file = strdup(option_value(argv));
     }
     else if(strcasecmp("-t",*argv)==0 || strcasecmp("--threads",*argv)==0){
-      mypars->threads = atoi(*(++argv));
+      mypars->threads = atoi(option_value(argv));
       if (mypars->threads < 1){die("Unable to utilize the provided number of threads, use integers above 0.");}
     }
     else if(strcasecmp("-t2",*argv)==0 || strcasecmp("--threads2",*argv)==0){
       compress_t_y_n = 1; //yes the compression are using the threads
-      mypars->compress_threads = atoi(*(++argv));
+      mypars->compress_threads = atoi(option_value(argv));
       if (mypars->compress_threads < 0){die("Unable to utilize the provided number of threads, use integers above 0.");}
     }
     else if(strcasecmp("-r",*argv)==0 || strcasecmp("--reads",*argv)==0){
-      mypars->nreads = atol(*(++argv));
+      mypars->nreads = atol(option_value(argv));
       if (mypars->nreads <= 0){die("Unable to utilize the desired number of reads to simulate (-r), use integers above 0.");}
     }
     else if(strcasecmp("-bl",*argv)==0 || strcasecmp("--bufferlength",*argv)==0){
-      mypars->buffer_length = atol(*(++argv));
+      mypars->buffer_length = atol(option_value(argv));
     }
     else if(strcasecmp("-c",*argv)==0 || strcasecmp("--coverage",*argv)==0){
-      mypars->coverage = atof(*(++argv));
+      mypars->coverage = atof(option_value(argv));
       if (mypars->coverage <= 0.0){die("Unable to utilize the desired number for depth of coverage (-c), use values above 0.");}
     }
     else if(strcasecmp("-o",*argv)==0 || strcasecmp("--output",*argv)==0){
-      mypars->out_name = strdup(*(++argv));
+      mypars->out_name = strdup(option_value(argv));
     }
     else if(strcasecmp("-s",*argv)==0 || strcasecmp("--seed",*argv)==0){
-      mypars->seed_arg = parse_seed(*(++argv));
+      mypars->seed_arg = parse_seed(option_value(argv));
       mypars->seed = mypars->seed_arg*1000;
       mypars->seed_given = 1;
     }
     else if(strcasecmp("-seq",*argv)==0 || strcasecmp("--sequencing",*argv)==0){
-      char * tok = *(++argv);
+      char * tok = option_value(argv);
       
       if(strcasecmp("SE",tok)==0 || strcasecmp("se",tok)==0 || strcasecmp("single",tok)==0 || strcasecmp("single-end",tok)==0)
 	      mypars->seq_type = SE;
@@ -159,28 +158,28 @@ arg_struct *getpars(int argc,char ** argv){
 	      die("Sequence type not recognized. provide either SE (single-end) or PE (paired-end).");
     }
     else if(strcasecmp("-a1",*argv)==0 || strcasecmp("--adapter1",*argv)==0){
-      mypars->adapter1 = strdup(*(++argv));
+      mypars->adapter1 = strdup(option_value(argv));
     }
     else if(strcasecmp("-a2",*argv)==0 || strcasecmp("--adapter2",*argv)==0){
-      mypars->adapter2 = strdup(*(++argv));
+      mypars->adapter2 = strdup(option_value(argv));
     }
     else if(strcasecmp("-q1",*argv)==0 || strcasecmp("--quality1",*argv)==0){
-      mypars->qual_profile1 = strdup(*(++argv));
+      mypars->qual_profile1 = strdup(option_value(argv));
     }
     else if(strcasecmp("-q2",*argv)==0 || strcasecmp("--quality2",*argv)==0){
-      mypars->qual_profile2 = strdup(*(++argv));
+      mypars->qual_profile2 = strdup(option_value(argv));
     }
     else if(strcasecmp("-qs",*argv)==0 || strcasecmp("--qualityscore",*argv)==0){
-      mypars->fixed_qual = atoi(*(++argv));
+      mypars->fixed_qual = atoi(option_value(argv));
     }
     else if(strcasecmp("-mf",*argv)==0 || strcasecmp("--mismatch",*argv)==0){
-      mypars->sub_profile = strdup(*(++argv));
+      mypars->sub_profile = strdup(option_value(argv));
     }
     else if(strcasecmp("-m3",*argv)==0 || strcasecmp("--mismatchmatrix",*argv)==0){
-      mypars->mismatch_matrix = strdup(*(++argv));
+      mypars->mismatch_matrix = strdup(option_value(argv));
     }
     else if(strcasecmp("-Dumpm3",*argv)==0){
-      mypars->m3_dump = strdup(*(++argv));
+      mypars->m3_dump = strdup(option_value(argv));
     }
     else if(strcasecmp("-ne",*argv)==0 || strcasecmp("--noerror",*argv)==0){
       mypars->do_seq_err = 0;//"F";
@@ -189,8 +188,7 @@ arg_struct *getpars(int argc,char ** argv){
       mypars->align = 0;
     }
     else if(strcasecmp("-m",*argv)==0 || strcasecmp("--model",*argv)==0){
-      ++argv;
-      char *tok = *argv;
+      char *tok = option_value(argv);
       char* model_string = strdup(tok);
       char* model = strtok(model_string,",");
       char* params = strtok(NULL, "");
@@ -214,31 +212,35 @@ arg_struct *getpars(int argc,char ** argv){
       free(model_string);
     }
     else if(strcasecmp("-dup",*argv)==0 || strcasecmp("--duplicates",*argv)==0){
-      mypars->duplicates = atoi(*(++argv));
+      const char *val = option_value(argv);
+      if(strcmp(val,"1")==0 || strcmp(val,"2")==0 || strcmp(val,"4")==0)
+        mypars->duplicates = atoi(val);
+      else
+        die("-dup/--duplicates must be 1, 2 or 4 (reads per molecule with -m Illumina), not '%s'",val);
     }
     else if(strcasecmp("-cl",*argv)==0 || strcasecmp("--cycle",*argv)==0){
-      mypars->cycle_length = atoi(*(++argv));
+      mypars->cycle_length = atoi(option_value(argv));
       if (mypars->cycle_length < 0.0){die("Unable to simulate reads of the desired cycle length (-cl), use integers above 0.");}
     }
     else if(strcasecmp("-l",*argv)==0 || strcasecmp("--length",*argv)==0){
-      mypars->frag_length = atoi(*(++argv));
+      mypars->frag_length = atoi(option_value(argv));
       if (mypars->frag_length < 0.0){die("Unable to simulate reads of the desired fixed length (-l), use integers above 0.");}
     }
     else if(strcasecmp("-lf",*argv)==0 || strcasecmp("--lengthfile",*argv)==0){
-      mypars->length_file = strdup(*(++argv));
+      mypars->length_file = strdup(option_value(argv));
     }
     else if(strcasecmp("-ld",*argv)==0 || strcasecmp("--lengthdist",*argv)==0){
-      mypars->length_dist = strdup(*(++argv));
+      mypars->length_dist = strdup(option_value(argv));
     }
     else if(strcasecmp("-ll",*argv)==0 || strcasecmp("--lowerlimit",*argv)==0){
-      mypars->lower_limit = atoi(*(++argv));
+      mypars->lower_limit = atoi(option_value(argv));
       if (mypars->lower_limit < 30.0){die("Unable to simulate reads of the desired lower limit length (-ll), use integers above 30, default = 30.");}
     }
     else if(strcasecmp("-chr",*argv)==0 || strcasecmp("--chromosomes",*argv)==0){
-      mypars->chromosomes = strdup(*(++argv));
+      mypars->chromosomes = strdup(option_value(argv));
     }
     else if(strcasecmp("-p",*argv)==0 || strcasecmp("--poly",*argv)==0){
-      mypars->poly = strdup(*(++argv));
+      mypars->poly = strdup(option_value(argv));
       if(strcasecmp("A",mypars->poly)!=0 && 
       strcasecmp("G",mypars->poly)!=0 &&
       strcasecmp("C",mypars->poly)!=0 &&
@@ -246,48 +248,48 @@ arg_struct *getpars(int argc,char ** argv){
       strcasecmp("N",mypars->poly)!=0){die("Nucleotide for poly(x) homopolymers not recognized, provide -p : <A,G,C,T,N>.");}
     }
     else if(strcasecmp("-id",*argv)==0 || strcasecmp("--indiv",*argv)==0){
-      mypars->indiv_idx = atoi(*(++argv));
+      mypars->indiv_idx = atoi(option_value(argv));
     }
     else if(strcasecmp("-name",*argv)==0 || strcasecmp("--headername",*argv)==0){
-      mypars->indiv_name = strdup(*(++argv));;
+      mypars->indiv_name = strdup(option_value(argv));;
     }
     else if(strcasecmp("-rng",*argv)==0 || strcasecmp("--rand",*argv)==0){
-      mypars->rng_type = parse_rng(*(++argv));
+      mypars->rng_type = parse_rng(option_value(argv));
     }
     else if(strcasecmp("-indel",*argv)==0){
-      mypars->indel = strdup(*(++argv));
+      mypars->indel = strdup(option_value(argv));
       parse_four_numbers("-indel","InsProb,DelProb,InsParam,DelParam",mypars->indel,mypars->indel_param);
     }
     else if(strcasecmp("-DumpVCF",*argv)==0){
-      mypars->vcf_dump = strdup(*(++argv));
+      mypars->vcf_dump = strdup(option_value(argv));
     }
     else if(strcasecmp("-DumpIndel",*argv)==0){
-      mypars->indel_dump = strdup(*(++argv));
+      mypars->indel_dump = strdup(option_value(argv));
     }
     else if(strcasecmp("-mr",*argv)==0 || strcasecmp("--mutationrate",*argv)==0){
-      mypars->mutation_rate = atof(*(++argv));
+      mypars->mutation_rate = atof(option_value(argv));
     }
     else if(strcasecmp("-g",*argv)==0 || strcasecmp("--generations",*argv)==0){
-      mypars->generations = atoi(*(++argv));
+      mypars->generations = atoi(option_value(argv));
     }
     else if(strcasecmp("-v",*argv)==0 || strcasecmp("--variations",*argv)==0){
-      mypars->ref_variations = atol(*(++argv));
+      mypars->ref_variations = atol(option_value(argv));
     }
     else if(strcasecmp("-DumpVar",*argv)==0){
-      mypars->variant_dump = strdup(*(++argv));
+      mypars->variant_dump = strdup(option_value(argv));
     }
     else if(strcasecmp("-circ",*argv)==0 || strcasecmp("--circular",*argv)==0){
       mypars->sim_mode = 1;
     }
     else if(strcasecmp("-flanking",*argv)==0 || strcasecmp("--flanking",*argv)==0){
-      mypars->flanking_region = atol(*(++argv));
+      mypars->flanking_region = atol(option_value(argv));
       flanking_given = 1;
     }
     else if(strcasecmp("-bed",*argv)==0 || strcasecmp("--bed",*argv)==0){
-      mypars->bed_file = strdup(*(++argv));
+      mypars->bed_file = strdup(option_value(argv));
     }
     else if(strcasecmp("-bed-complement",*argv)==0 || strcasecmp("--bed-complement",*argv)==0){
-      mypars->bed_file = strdup(*(++argv));
+      mypars->bed_file = strdup(option_value(argv));
       mypars->mask_bed = 1;
     }
     else{
@@ -426,7 +428,7 @@ int help_page(FILE *fp){
   fprintf(fp,"\t\t<Gam,Shape,Scale> \t Gamma distribution, given a shape and scale, e.g. Gam,20,2.\n");
   fprintf(fp,"\nOutput characteristics: \n\n");
   fprintf(fp,"\t-seq | --sequencing: \t\t Simulate single-end or paired-end reads.\n");
-  fprintf(fp,"\t\t <SE>\t single-end \n \t\t <PE>\t paired-end.\n");
+  fprintf(fp,"\t\t <SE||single||single-end>\t single-end.\n \t\t <PE||paired||paired-end>\t paired-end.\n");
   fprintf(fp,"\t-f   | --format: \t\t File format of the simulated output reads.\n");
   fprintf(fp,"\t\t Nucleotide sequence w. different compression levels. \n\t\t <fa||fasta> \n\t\t <fa.gz||fasta.gz>\t\n"); 
   fprintf(fp,"\t\t Nucleotide sequence with corresponding quality score w. different compression levels. \n\t\t <fq||fastq> \n\t\t <fq.gz||fastq.gz>\t\n"); 
@@ -461,6 +463,7 @@ int help_page(FILE *fp){
   fprintf(fp,"\nStochastic Variations: \n\n");
   fprintf(fp,"\t-indel: \t\t\t Input probabilities and lambda values for a geometric distribution randomly generating insertions and deletions of a random length.\n");
   fprintf(fp,"\t\t <InsProb,DelProb,InsParam,DelParam> \t \n");
+  fprintf(fp,"\t\t InsProb and DelProb are rates per base; the lengths are geometric with InsParam and DelParam. sam/bam output has the indels in the CIGAR.\n");
   fprintf(fp,"\t\t Insertions and deletions \t-indel 0.05,0.1,0.1,0.2 \n");
   fprintf(fp,"\t\t Only Insertions \t\t-indel 0.05,0.0,0.1,0.0 \n");
   fprintf(fp,"\t\t Only Deletions \t\t-indel 0.0,0.5,0.0,0.9 \n");
@@ -472,8 +475,8 @@ int help_page(FILE *fp){
   fprintf(fp,"\t\t The names b|briggs and b7|briggs07 of earlier versions are still accepted.\n");
   fprintf(fp,"\t\t nv: Nick rate per site. \n \t\t Lambda: Geometric distribution parameter for overhang length.\n \t\t Delta_s: PMD rate in single-strand regions.\n \t\t Delta_d: PMD rate in double-strand regions.\n");
   fprintf(fp,"\t\t e.g -m Illumina,0.024,0.36,0.68,0.0097\n\n");
-  fprintf(fp,"\t-dup | --duplicates: \t\t Number of PCR duplicates, used in conjunction with the modern library prep -m <Illumina,nv,Lambda,Delta_s,Delta_d>\n");
-  fprintf(fp,"\t\t <1,2,4> \t\t Default = 1\n"); 
+  fprintf(fp,"\t-dup | --duplicates: \t\t Reads per molecule with -m Illumina, from its four products (F0-F3):\n");
+  fprintf(fp,"\t\t <1,2,4> \t\t 1 (default) one of them, 2 the two of one strand, 4 all four.\n");
   fprintf(fp,"\nNucleotide Alterations: \n\n");
   fprintf(fp,"\t-mf  | --mismatch: \t\t Nucleotide substitution frequency file.\n");
   fprintf(fp,"\t-ne  | --noerror: \t\t Disabling the sequencing error substitutions based on nucleotide qualities from the provided quality profiles -q1 and -q2.\n");
@@ -482,7 +485,7 @@ int help_page(FILE *fp){
   fprintf(fp,"\nRead Specific: \n\n");
   fprintf(fp,"\t-na  | --noalign: \t\t Using the SAM output as a sequence container without alignment information.\n");
   fprintf(fp,"\t-cl  | --cycle: \t\t Read cycle length, the maximum length of sequence reads, if not provided the cycle length will be inferred from quality profiles (q1,q2).\n");
-  fprintf(fp,"\t-ll  | --lowerlimit: \t\t Lower fragment length limit, default = 30. The minimum fragment length for deamination is 30, so simulated fragments below will be fixed at 30.\n");
+  fprintf(fp,"\t-ll  | --lowerlimit: \t\t Lower fragment length limit, default = 30. The minimum fragment length for deamination is 30. A shorter fragment is drawn again with -ld, and set to the limit with -l or -lf.\n");
   fprintf(fp,"\t-bl  | --bufferlength: \t\t Buffer length for generated sequence reads stored in the output files, default = 30000000.\n");
   fprintf(fp,"\t-a1  | --adapter1: \t\t Adapter sequence to add for simulated reads (SE) or first read pair (PE).\n");
   fprintf(fp,"\t\t e.g. Illumina TruSeq Adapter 1: AGATCGGAAGAGCACACGTCTGAACTCCAGTCACCGATTCGATCTCGTATGCCGTCTTCTGCTTG \n\n");

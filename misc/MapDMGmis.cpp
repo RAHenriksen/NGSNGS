@@ -65,7 +65,7 @@ argStruct *getpars(int /*argc*/,char ** argv){
 
 
 /*
-  The -mf file of NGSNGS (see NtSubModels.cpp MisMatchFile and the README) has 8 blocks of N lines:
+  The -mf file of NGSNGS (see NtSubModels.cpp apply_mismatch_profile and the README) has 8 blocks of N lines:
   5' end for reference A, T, G and C (positions 1..N from the 5' end), then the 3' end for A, T, G
   and C (positions 1..N from the 3' end, so the first line of a block is the last nucleotide).
   Each line has the cumulative probabilities of the nucleotide becoming A, T, G and C.

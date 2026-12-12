@@ -97,7 +97,7 @@ $(OBJ): | version.h
 ngsngs: $(OBJ)
 	$(CXX) $(FLAGS) $(LDFLAGS) -o $@ $(OBJ) $(HTSLIB) $(LIBS)
 
-AMPLICON_OBJ = mrand.o Briggs.o NtSubModels.o add_indels.o sample_qscores.o amplicon_cli.o NGSNGS_misc.o RandSampling.o
+AMPLICON_OBJ = mrand.o briggs_roche.o briggs_illumina.o NtSubModels.o add_indels.o sample_qscores.o amplicon_cli.o NGSNGS_misc.o RandSampling.o
 
 amplicon: amplicon.cpp $(AMPLICON_OBJ)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(HTS_INCLUDE) $(LDFLAGS) -D __WITH_MAIN_AMPLICON__ $^ -o $@ $(HTSLIB) $(LIBS)
@@ -117,7 +117,7 @@ cleantest:
 
 test:
 	echo "All subprograms is being tested"
-	cd test && ./testFiles.sh && ./testVariants.sh && ./testSub.sh && ./testErrors.sh && ./testVcf.sh && ./testCoverage.sh && bash testLinearSampling.sh && bash testCircularSampling.sh && ./testMisConvert.sh && ./testQualProfile.sh && ./testLongReads.sh
+	cd test && ./testFiles.sh && ./testVariants.sh && ./testSub.sh && ./testErrors.sh && ./testVcf.sh && ./testCoverage.sh && bash testLinearSampling.sh && bash testCircularSampling.sh && ./testIndels.sh && ./testAmpliconTags.sh && ./testMisConvert.sh && ./testQualProfile.sh && ./testLongReads.sh
 
 testfiles:
 	echo "Subprograms simulating file structure is being tested"

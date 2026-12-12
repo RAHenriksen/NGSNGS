@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <vector>
 #include "add_indels.h"
 #include "fasta_sampler.h"
 #include "NGSNGS_misc.h"
@@ -16,287 +17,265 @@ void indel_dump_free(indel_dump_t *d){
   memset(d,0,sizeof(*d));
 }
 
-void add_indel(mrand_t *mr,char **fragp,size_t *cap,int readlength,double *pars,indel_dump_t *dump,int* ops){
+// make room for need bytes in s, zeroing the new bytes so that the bytes after the string stay zero
+static void grow_zeroed(kstring_t *s,size_t need){
+  if(need <= s->m)
+    return;
+  size_t newcap = s->m ? s->m : 1024;
+  while(newcap < need)
+    newcap *= 2;
+  char *tmp = (char*) realloc(s->s,newcap);
+  if(tmp == NULL)
+    die("Could not allocate %zu bytes for a sequence with insertions",newcap);
+  memset(tmp+s->m,0,newcap-s->m);
+  s->s = tmp;
+  s->m = newcap;
+}
+
+// the index in cols of the column of base number base of the sequence (the columns that are not 'D'),
+// searching from column *col_start, before which there are *bases_before bases; both are moved to the
+// column found, so a search for a later base goes on from there. Changes to cols at or after that
+// column leave them right.
+static size_t column_of_base(const kstring_t *cols,int base,size_t *col_start,int *bases_before){
+  int seen = *bases_before-1;
+  for(size_t c=*col_start;c<cols->l;c++)
+    if(cols->s[c] != 'D' && ++seen == base){
+      *col_start = c;
+      *bases_before = base;
+      return c;
+    }
+  die("Internal error: base %d is not in the indel columns",base);
+  return 0;
+}
+
+void apply_indels(mrand_t *mr,kstring_t *seq,kstring_t *qual,int qual_offset,const double *pars,int readlength,
+                  kstring_t *cols,indel_dump_t *dump,int *ops){
   /*
-  add_indel - creates random indels (insertions and deletions) into a DNA fragment representing an original molecule based on specified probabilities and lengths.
-  
-  @param mr: A pointer to an mrand_t struct, which is used for generating random numbers to determine the positions and lengths of indels.
-  @param fragp: Pointer to a malloc'ed, NUL-terminated DNA fragment that will be modified by adding insertions or deletions.
-    Insertions make it longer: it is realloc'ed when it is too small, so *fragp can change.
-  @param cap: The size of the buffer *fragp, updated when it grows. Bytes after the fragment stay zero.
-  @param readlength: An integer specifying the length of reads. Ensures that modifications do not shorten the fragment excessively such that it doesn't have a negative influence when generating sequence reads, particularly PE (both ends).
-  @param pars: A double array of parameters. Expected to be in the following order:
-      - pars[0]: Probability of an insertion occurring.
-      - pars[1]: Probability of a deletion occurring.
-      - pars[2]: Parameter for the exponential distribution governing insertion length.
-      - pars[3]: Parameter for the exponential distribution governing deletion length.
-  @param dump: dump->info is set to the information about the indels (insertions and deletions) performed on the fragment,
-    which is written to the file from the provided prefix of option -DumpIndel; dump->ins and dump->del are scratch space.
-  @param ops: An integer array with two elements. It tracks the existance of insertions (ops[0]) and deletions (ops[1]) performed on the fragment.
+  apply_indels - adds random insertions and deletions to a sequence: at each position an insertion with
+  probability pars[0], else a deletion with probability pars[1], of geometric lengths (pars[2], pars[3]).
+
+  @param seq: the sequence, changed in place; it grows as needed, and the bytes after it stay zero.
+  @param qual: its quality string (amplicon), changed along with it, or NULL; an inserted base gets a
+    random quality from 1 to 39, plus qual_offset.
+  @param readlength: with readlength > 0 (ngsngs, a fragment), only the bases that can end up in a read
+    of that length, at either end, get indels; with 0 (amplicon, a read) every base can.
+  @param cols: if not NULL, set to the alignment of the result against the input, one column per
+    character: 'M' a base of the input, 'I' an inserted base, 'D' a deleted base of the input.
+  @param dump: if not NULL, dump->info is set to the -DumpIndel record of the indels.
+  @param ops: ops[0] and ops[1] are increased by the number of insertions and deletions.
   */
-
-  char *frag = *fragp;
   int beg = 0;
-  int end = strlen(frag);
-  int fragbefore = strlen(frag);
-  
-  // the lists of insertions and deletions, "[a,b:len]," per operation
-  kstring_t *InsOps = &dump->ins;
-  kstring_t *DelOps = &dump->del;
-  InsOps->l = DelOps->l = 0;
-  kputs("",InsOps); // makes ->s a valid empty string
-  kputs("",DelOps);
+  int end = seq->l;
+  int lenbefore = seq->l;
 
-  int i=0;
+  if(cols){
+    cols->l = 0;
+    for(int i=0;i<end;i++)
+      kputc('M',cols);
+  }
+
+  // the lists of insertions and deletions for the dump, "[a,b:len]," per operation
+  indel_dump_t scratch = {};
+  indel_dump_t *d = dump ? dump : &scratch;
+  d->ins.l = d->del.l = 0;
+  kputs("",&d->ins); // makes ->s a valid empty string
+  kputs("",&d->del);
+
   int cumlen = 0;
   int offset = 0;
+  size_t col_start = 0; // where column_of_base goes on: beg never decreases
+  int bases_before = 0;
   while(beg<end-1){
-    if(end>2*readlength && beg > readlength && ((end-beg)>readlength)){
-      //ensures the molecule is longer than twice read lengths to ensure enough space for alterations in case of PE, extracting reads from both ends 
+    if(readlength > 0 && end>2*readlength && beg > readlength && ((end-beg)>readlength)){
+      // a base in the middle of a fragment longer than two reads is never read, in SE nor PE
       beg++;
       continue;
     }
     if(mrand_pop(mr)<pars[0]){
-      // pars[0] Creates insertions based on insertion rate (prob) and alters the fragment
       ops[0]++;
-      int len = Random_geometric_k(pars[2],mr)+1; //insertion length parameter pars[2]
-      ksprintf(InsOps,"[%d,%d:%d],",beg-cumlen,beg,len);
+      int len = Random_geometric_k(pars[2],mr)+1;
+      ksprintf(&d->ins,"[%d,%d:%d],",beg-cumlen,beg,len);
       cumlen = cumlen+len;
-      //alters the original DNA molecule
 
-      // make room for the inserted bases and the terminator
-      if((size_t)(end+len+1) > *cap){
-        size_t newcap = *cap ? *cap : 1024;
-        while(newcap < (size_t)(end+len+1))
-          newcap *= 2;
-        char *tmp = (char*) realloc(frag,newcap);
-        if(tmp == NULL)
-          die("Could not allocate %zu bytes for a fragment with insertions",newcap);
-        memset(tmp+*cap,0,newcap-*cap);
-        frag = *fragp = tmp;
-        *cap = newcap;
+      grow_zeroed(seq,end+len+1);
+      memmove(seq->s+beg+len,seq->s+beg,end-beg);
+      if(qual){
+        grow_zeroed(qual,end+len+1);
+        memmove(qual->s+beg+len,qual->s+beg,end-beg);
       }
-
-      // Shift the fragment to the right to make space for the insertion
-      for(int i=end-1;i>=beg;i--){
-        frag[i+len] = frag[i];
-      }
-      // Insert random bases into the fragment at the current position
       for(int i=0;i<len;i++){
-        frag[beg+i] =  ins_bases[(int)(mrand_pop(mr) * 4)];
+        seq->s[beg+i] = ins_bases[(int)(mrand_pop(mr) * 4)];
+        if(qual)
+          qual->s[beg+i] = (char)((int)(mrand_pop(mr) * 39 + 1) + qual_offset);
       }
-      beg += len; // Move the start position forward by the length of the insertion
-      end += len; // Increase the end position to account for the new bases
-      frag[end] = '\0';
+      if(cols){
+        size_t c = column_of_base(cols,beg,&col_start,&bases_before);
+        grow_zeroed(cols,cols->l+len+1);
+        memmove(cols->s+c+len,cols->s+c,cols->l-c);
+        memset(cols->s+c,'I',len);
+        cols->l += len;
+        cols->s[cols->l] = '\0';
+      }
+      beg += len;
+      end += len;
+      seq->s[end] = '\0';
+      if(qual) qual->s[end] = '\0';
       continue;
     }
     if(mrand_pop(mr)<pars[1]){
-      // pars[1] Creates deletions based on insertion rate (prob) and alters the fragment
       ops[1]++;
-      int len = Random_geometric_k(pars[3],mr)+1; //deletion length parameter pars[3]
-      // a deletion that runs past the end of the fragment deletes the bases from beg to the end,
-      // and the dump has the number of bases deleted; it never deletes the whole fragment
-      // (beg < end-1, so at least one base is deleted)
+      int len = Random_geometric_k(pars[3],mr)+1;
+      // a deletion that runs past the end deletes the bases from beg to the end; it never deletes
+      // the whole sequence (beg < end-1, so at least one base is left)
       if(len > end-beg)
         len = end-beg;
       if(len > end-1)
         len = end-1;
-      ksprintf(DelOps,"[%d,%d:%d],",beg+offset,beg-cumlen+offset,len);
+      ksprintf(&d->del,"[%d,%d:%d],",beg+offset,beg-cumlen+offset,len);
       cumlen = cumlen+len;
-      // shift the fragment to the left to remove the deleted bases
-      memmove(frag + beg, frag+(beg+len), end-(beg+len));
+      if(cols){
+        for(int i=0;i<len;i++){
+          size_t c = column_of_base(cols,beg,&col_start,&bases_before);
+          if(cols->s[c] == 'M')
+            cols->s[c] = 'D';
+          else{ // an inserted base that is deleted again is no column at all
+            memmove(cols->s+c,cols->s+c+1,cols->l-c-1);
+            cols->s[--cols->l] = '\0';
+          }
+        }
+      }
+      memmove(seq->s+beg,seq->s+beg+len,end-(beg+len));
+      if(qual) memmove(qual->s+beg,qual->s+beg+len,end-(beg+len));
       end -= len;
-      frag[end] = '\0';
-      i++;      
+      seq->s[end] = '\0';
+      if(qual) qual->s[end] = '\0';
       beg++;
       offset++;
       continue;
     }
     beg++;
   }
-  //store the information into our file
-  kstring_t *info = &dump->info;
-  info->l = 0;
-  if (ops[0] == 0){
-    ksprintf(info,"%d\tNA\t%d\t%s\t%d\t%ld",ops[0],ops[1],DelOps->s,fragbefore,strlen(frag));
+  seq->l = end;
+  if(qual) qual->l = end;
+
+  if(dump){
+    kstring_t *info = &dump->info;
+    info->l = 0;
+    // as it always was: NA for no insertions, else NA for no deletions
+    if(ops[0] == 0)
+      ksprintf(info,"%d\tNA\t%d\t%s\t%d\t%d",ops[0],ops[1],d->del.s,lenbefore,end);
+    else if(ops[1] == 0)
+      ksprintf(info,"%d\t%s\t%d\tNA\t%d\t%d",ops[0],d->ins.s,ops[1],lenbefore,end);
+    else
+      ksprintf(info,"%d\t%s\t%d\t%s\t%d\t%d",ops[0],d->ins.s,ops[1],d->del.s,lenbefore,end);
   }
-  else if (ops[1] == 0){
-    ksprintf(info,"%d\t%s\t%d\tNA\t%d\t%ld",ops[0],InsOps->s,ops[1],fragbefore,strlen(frag));
+  else{
+    free(scratch.ins.s);
+    free(scratch.del.s);
   }
+}
+
+static void push_op(std::vector<uint32_t> &cigar,int op,int len){
+  if(len <= 0)
+    return;
+  if(!cigar.empty() && bam_cigar_op(cigar.back()) == (uint32_t) op)
+    cigar.back() = bam_cigar_gen(bam_cigar_oplen(cigar.back())+len,op);
   else
-  {
-    ksprintf(info,"%d\t%s\t%d\t%s\t%d\t%ld",ops[0],InsOps->s,ops[1],DelOps->s,fragbefore,strlen(frag));
-  }
+    cigar.push_back(bam_cigar_gen(len,op));
 }
 
-void add_indel_amplicon_fa(mrand_t *mr,kstring_t* seq,double *pars,int* ops){
+void clip_cigar_ends(std::vector<uint32_t> &cigar,hts_pos_t *ref_offset){
   /*
-  adds indels in an similar approach to the function add_indel
-  however it alters already established sequences in a input fasta file in the NGSNGS amplicon mode
+  clip_cigar_ends - makes a CIGAR valid at its ends: an insertion before the first or after the last
+  aligned base becomes a soft clip, and a deletion there is left out (*ref_offset is increased by the
+  reference bases left out at the start). Hard clips stay outermost.
   */
-  int beg = 0;
-  int end = seq->l;
-  //int ops[2] ={0,0};
-  int fragbefore = seq->l;
-
-  while(beg<end-1){
-    if(end>2*fragbefore && beg > fragbefore && ((end-beg)>fragbefore)){
-      beg++;
-      continue;
+  std::vector<uint32_t> out;
+  size_t n = cigar.size();
+  size_t first = n, last = n;
+  for(size_t i=0;i<n;i++){
+    int op = bam_cigar_op(cigar[i]);
+    if(op == BAM_CMATCH || op == BAM_CEQUAL || op == BAM_CDIFF){
+      if(first == n) first = i;
+      last = i;
     }
-
-    //insertions
-    if(mrand_pop(mr)<pars[0]){
-      ops[0]++;
-      int len = Random_geometric_k(pars[2],mr)+1;
-
-      // Ensure there is enough capacity for the insertion
-      if (seq->l + len > seq->m) {
-        size_t new_capacity = seq->l + len;
-        char *new_seq = (char *)realloc(seq->s, new_capacity + 1);
-        if (!new_seq) {
-          fprintf(stderr, "Memory reallocation failed\n");
-          free(seq->s);
-          return;
-        }
-        seq->s = new_seq;
-        seq->m = new_capacity;
-      }
-      
-      // Shift the existing characters to the right
-      memmove(seq->s + beg + len, seq->s + beg, seq->l - beg + 1);
-
-      // Insert new characters
-      for (int i = 0; i < len; i++) {
-        seq->s[beg + i] = ins_bases[(int)(mrand_pop(mr) * 4)];
-      }
-
-      //memset(seq->s + beg, 'Q', len);
-      //memset(qual->s + beg, 'B', len);
-
-      // Update the lengths
-      seq->l += len;
-      beg += len;
-      end += len;
-      continue;
-    }
-
-    // Handle deletion
-    if(mrand_pop(mr)<pars[1]){
-      ops[1]++;
-      int len = Random_geometric_k(pars[3],mr)+1;
-      //two cases: 1) is that deletion is in the middle of the fragment and we should shift all data to the left
-      //2) Deletion will cover the rest of the read. 
-      if(len+beg>=end){
-        //case 2)
-        seq->s[beg] = '\0';
-        seq->l = beg;
-        end = beg+1;
-      }
-      else{
-        //case 1) we dont need to check for running of the data
-        memmove(seq->s + beg, seq->s + beg + len, seq->l - beg - len + 1);
-        end -= len;
-        seq->l -= len;
-      }
-      continue;
-    }
-    beg++;
   }
-
-  // Null-terminate the sequences
-  seq->s[seq->l] = '\0';
+  for(size_t i=0;i<n;i++){
+    int op = bam_cigar_op(cigar[i]);
+    int len = bam_cigar_oplen(cigar[i]);
+    bool outside = first == n || i < first || i > last;
+    if(outside && (op == BAM_CINS || op == BAM_CSOFT_CLIP))
+      push_op(out,BAM_CSOFT_CLIP,len);
+    else if(outside && (op == BAM_CDEL || op == BAM_CREF_SKIP)){
+      if(first == n || i < first)
+        *ref_offset += len;
+    }
+    else
+      push_op(out,op,len);
+  }
+  cigar.swap(out);
 }
 
-void add_indel_amplicon_fqbam(mrand_t *mr,kstring_t* seq,kstring_t* qual,double *pars,int* ops,int ErrProbTypeOffset){
+void cigar_from_columns(const char *cols,size_t ncols,int first,int n,std::vector<uint32_t> &cigar,hts_pos_t *ref_offset){
   /*
-  adds indels in an similar approach to the function add_indel
-  however it alters already established sequences in a input Sequence Alignment Map format (SAM/BAM) file in the NGSNGS amplicon mode
+  cigar_from_columns - the CIGAR of the bases first .. first+n-1 of a sequence with the columns cols (as
+  apply_indels sets them), against the sequence before the indels: the columns from that of base first
+  to that of base first+n-1. *ref_offset is set to the number of bases of the sequence before the indels
+  that come before the first aligned base. Inserted bases at either end become soft clips.
   */
-  int beg = 0;
-  int end = seq->l;
-  //int ops[2] ={0,0};
-  int fragbefore = seq->l;
+  cigar.clear();
+  *ref_offset = 0;
+  kstring_t k = {ncols,ncols,(char*)cols};
+  size_t col_start = 0;
+  int bases_before = 0;
+  size_t c0 = column_of_base(&k,first,&col_start,&bases_before);
+  size_t c1 = column_of_base(&k,first+n-1,&col_start,&bases_before);
+  for(size_t c=0;c<c0;c++)
+    if(cols[c] != 'I')
+      ++*ref_offset;
+  for(size_t c=c0;c<=c1;c++)
+    push_op(cigar,cols[c] == 'M' ? BAM_CMATCH : cols[c] == 'I' ? BAM_CINS : BAM_CDEL,1);
+  clip_cigar_ends(cigar,ref_offset);
+}
 
-  while(beg<end-1){
-    if(end>2*fragbefore && beg > fragbefore && ((end-beg)>fragbefore)){
-      beg++;
+void merge_indels_into_cigar(const uint32_t *cigar,size_t n_cigar,const char *cols,size_t ncols,
+                             std::vector<uint32_t> &out,hts_pos_t *ref_offset){
+  /*
+  merge_indels_into_cigar - the CIGAR of a read after apply_indels, from its CIGAR before: cols are the
+  columns from apply_indels, in the orientation of the CIGAR. An inserted base is an insertion (a soft
+  clip at either end of the read); a deleted base that was aligned is a deletion, one that was inserted
+  or soft clipped is gone. *ref_offset is set to the number of reference bases the read now starts later.
+  */
+  out.clear();
+  *ref_offset = 0;
+  size_t c = 0;
+  for(size_t i=0;i<n_cigar;i++){
+    int op = bam_cigar_op(cigar[i]);
+    int len = bam_cigar_oplen(cigar[i]);
+    if(!(bam_cigar_type(op) & 1)){ // D, N, H, P: no bases of the read
+      push_op(out,op,len);
       continue;
     }
-
-    //insertions
-    if(mrand_pop(mr)<pars[0]){
-      ops[0]++;
-      int len = Random_geometric_k(pars[2],mr)+1;
-
-      // Ensure there is enough capacity for the insertion
-      if (seq->l + len > seq->m) {
-        size_t new_capacity = seq->l + len;
-        char *new_seq = (char *)realloc(seq->s, new_capacity + 1);
-        char *new_qual = (char *)realloc(qual->s, new_capacity + 1);
-        if (!new_seq || !new_qual) {
-          fprintf(stderr, "Memory reallocation failed\n");
-          free(seq->s);
-          free(qual->s);
-          return;
-        }
-        seq->s = new_seq;
-        qual->s = new_qual;
-        seq->m = qual->m = new_capacity;
+    for(int k=0;k<len;k++){
+      while(c < ncols && cols[c] == 'I'){
+        push_op(out,BAM_CINS,1);
+        c++;
       }
-      
-      // Shift the existing characters to the right
-      memmove(seq->s + beg + len, seq->s + beg, seq->l - beg + 1);
-      memmove(qual->s + beg + len, qual->s + beg, qual->l - beg + 1);
-
-      // Insert new characters
-      for (int i = 0; i < len; i++) {
-        seq->s[beg + i] = ins_bases[(int)(mrand_pop(mr) * 4)];
-        int quality_val = (int)(mrand_pop(mr) * 39 + 1);
-        qual->s[beg + i] = (char)(quality_val + ErrProbTypeOffset);
-      }
-
-      //memset(seq->s + beg, 'Q', len);
-      //memset(qual->s + beg, 'B', len);
-
-      // Update the lengths
-      seq->l += len;
-      qual->l += len;
-      beg += len;
-      end += len;
-      continue;
+      if(c >= ncols)
+        die("Internal error: the CIGAR has more bases than the read before the indels");
+      if(cols[c++] == 'M')
+        push_op(out,op,1);
+      else if(bam_cigar_type(op) & 2) // a deleted base that was aligned (M, =, X)
+        push_op(out,BAM_CDEL,1);
     }
-
-    // Handle deletion
-    if(mrand_pop(mr)<pars[1]){
-      ops[1]++;
-      int len = Random_geometric_k(pars[3],mr)+1;
-      //two cases: 1) is that deletion is in the middle of the fragment and we should shift all data to the left
-      //2) Deletion will cover the rest of the read. 
-      if(len+beg>=end){
-        //case 2)
-        seq->s[beg] = '\0';
-        qual->s[beg] = '\0';
-        seq->l = beg;
-        qual->l = beg;
-        end = beg+1;
-      }
-      else{
-        //case 1) we dont need to check for running of the data
-        memmove(seq->s + beg, seq->s + beg + len, seq->l - beg - len + 1);
-        memmove(qual->s + beg, qual->s + beg + len, qual->l - beg - len + 1);
-        end -= len;
-        seq->l -= len;
-        qual->l -= len;
-      }
-      continue;
-    }
-    beg++;
   }
-
-  // Null-terminate the sequences
-  seq->s[seq->l] = '\0';
-  qual->s[qual->l] = '\0';
+  while(c < ncols && cols[c] == 'I'){
+    push_op(out,BAM_CINS,1);
+    c++;
+  }
+  if(c != ncols)
+    die("Internal error: the read before the indels has more bases than its CIGAR");
+  clip_cigar_ends(out,ref_offset);
 }
 
 #ifdef __WITH_MAIN__
@@ -304,18 +283,18 @@ int main(int argc,char **argv){
   indel_dump_t dump = {};
   int readlength = 100;
   mrand_t *mr = mrand_alloc(2,777);
-  size_t cap = 1024;
-  char *fragment = (char*) calloc(cap,1);
+  kstring_t fragment = {0,0,NULL};
+  kstring_t cols = {0,0,NULL};
   double pars[4] = {0.05,0.0,0.9,0.0};
   int ops[2] = {0,0};
   while(1){
-    memset(fragment,'\0',cap);
-    int flen = 100; //mrand_pop_long(mr) % 32;
+    fragment.l = 0;
+    int flen = 100;
     for(int i=0;i<flen;i++)
-      fragment[i] = bas[(int)(mrand_pop(mr) * 5)];
-    fprintf(stderr,"1) %s len: %lu\n",fragment,strlen(fragment));
-    add_indel(mr,&fragment,&cap,100,pars,&dump,ops);
-    fprintf(stderr,"2) %s len: %lu\n",fragment,strlen(fragment));
+      kputc(bas[(int)(mrand_pop(mr) * 5)],&fragment);
+    fprintf(stderr,"1) %s len: %zu\n",fragment.s,fragment.l);
+    apply_indels(mr,&fragment,NULL,0,pars,readlength,&cols,&dump,ops);
+    fprintf(stderr,"2) %s len: %zu\n   %s\n",fragment.s,fragment.l,cols.s);
     break;
   }
   return 0;

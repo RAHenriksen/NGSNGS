@@ -1,0 +1,99 @@
+#!/bin/bash
+# Indels (-indel) in ngsngs and amplicon:
+#  - sam/bam output: the CIGAR has the indels, so every read lines up with the reference: samtools calmd
+#    finds no mismatch in reads without damage and sequencing errors, and the CIGAR has as many bases as
+#    the read, with no insertion or deletion at either end
+#  - amplicon keeps every read, with either rate 0 too
+#  - amplicon keeps the qualities with their bases
+
+# everything the test writes goes to test/out
+cd "$(dirname "$0")" && mkdir -p out && cd out || exit 1
+
+PRG=${PRG:-../../ngsngs}
+AMP=${AMP:-../../amplicon}
+IN=../../data/reference/mycobacterium_leprae.fa.gz
+AIN=../../data/amplicon/amplicon_in
+A1=AGATCGGAAGAGCACACGTCTGAACTCCAGTCAC
+A2=AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGT
+REF=IndelRef.fa
+gzip -dc ${IN} > ${REF} && samtools faidx ${REF} || { echo "FAILED  could not make ${REF}"; exit 1; }
+
+fail(){ echo "FAILED  $1"; exit 1; }
+
+# check_aligned <name> <sam/bam> <expected records>: the mapped records line up with the reference
+check_aligned(){
+    samtools calmd -u "$2" ${REF} 2>/dev/null | samtools view -F 4 - | awk -F '\t' -v name="$1" -v want="$3" '
+    {
+        n++
+        c = $6; q = 0
+        while (match(c, /[0-9]+[MIS=X]/)) { q += substr(c, RSTART, RLENGTH - 1); c = substr(c, RSTART + RLENGTH) }
+        if (q != length($10)) badlen++
+        if ($6 ~ /^[0-9]+[ID]/ || $6 ~ /[ID]$/ || $6 ~ /S[0-9]+[ID]/ || $6 ~ /[ID][0-9]+S/) badend++
+        if ($6 ~ /[ID]/) withindel++
+        for (i = 12; i <= NF; i++)
+            if ($i ~ /^MD:Z:/) { md = substr($i, 6); gsub(/\^[A-Z]+/, "", md); if (gsub(/[A-Z]/, "", md) > 0) mism++ }
+    }
+    END {
+        if (n != want || badlen || badend || mism || withindel < n / 2) {
+            printf "FAILED  %s: %d of %d records; CIGAR length not the read length %d, indel at an end %d, with mismatches %d, with indels %d\n",
+                name, n, want, badlen, badend, mism, withindel
+            exit 1
+        }
+        printf "OK      %s: %d records line up with the reference (%d with indels)\n", name, n, withindel
+    }' || exit 1
+}
+
+echo "1) ngsngs: the CIGAR of sam/bam output has the indels"
+for seq in SE PE; do
+    [ ${seq} = PE ] && n=4000 || n=2000
+    for ind in 0.05,0.0,0.3,0.0 0.0,0.05,0.0,0.3 0.05,0.05,0.3,0.3; do
+        ${PRG} -i ${IN} -r 2000 -l 120 -seq ${seq} -ne -qs 40 -indel ${ind} -s 3 -t 2 -f sam -o IndelSam >/dev/null 2>&1 \
+            || fail "ngsngs -seq ${seq} -indel ${ind}"
+        check_aligned "ngsngs -seq ${seq} -indel ${ind}" IndelSam.sam ${n}
+    done
+done
+# short fragments: the adapters are soft clipped, at the start of the record for a reverse read
+${PRG} -i ${IN} -r 2000 -ld Norm,90,30 -seq PE -ne -qs 40 -cl 100 -a1 ${A1} -a2 ${A2} -indel 0.03,0.03,0.4,0.4 -s 8 -t 1 -f bam -o IndelAdapt >/dev/null 2>&1 \
+    || fail "ngsngs -indel with adapters"
+check_aligned "ngsngs -indel with adapters" IndelAdapt.bam 4000
+
+echo "2) amplicon: every read is kept, whatever the rates"
+for ind in 0.05,0.0,0.3,0.0 0.0,0.05,0.0,0.3 0.05,0.05,0.3,0.3; do
+    ${AMP} -a ${AIN}.fq.gz -indel ${ind} -f fq -s 1 -o AmpIndelFq >/dev/null 2>&1 || fail "amplicon fq -indel ${ind}"
+    n=$(( $(wc -l < AmpIndelFq.fq) / 4 ))
+    [ ${n} -eq 1000 ] || fail "amplicon fq -indel ${ind}: ${n} of 1000 reads"
+    echo "OK      amplicon fq -indel ${ind}: 1000 of 1000 reads"
+done
+
+echo "3) amplicon: the CIGAR of sam/bam output has the indels"
+for ind in 0.05,0.0,0.3,0.0 0.0,0.05,0.0,0.3 0.05,0.05,0.3,0.3; do
+    ${AMP} -a ${AIN}.bam -indel ${ind} -f bam -s 1 -o AmpIndelBam >/dev/null 2>&1 || fail "amplicon bam -indel ${ind}"
+    [ -z "$(samtools view AmpIndelBam.bam 2>&1 >/dev/null)" ] || fail "amplicon bam -indel ${ind}: samtools cannot read it"
+    # the input has reads with sequencing errors: the output must not have more mismatches than they
+    # reads with a mismatch: a base in MD, once the deleted bases (^...) are left out
+    inmm=$(samtools calmd ${AIN}.bam ${REF} 2>/dev/null | grep -v '^@' | sed 's/\^[A-Z]*//g' | grep -c 'MD:Z:[0-9ACGTN]*[ACGTN]')
+    outmm=$(samtools calmd AmpIndelBam.bam ${REF} 2>/dev/null | grep -v '^@' | sed 's/\^[A-Z]*//g' | grep -c 'MD:Z:[0-9ACGTN]*[ACGTN]')
+    n=$(samtools view -c AmpIndelBam.bam)
+    [ ${n} -eq 1000 ] && [ ${outmm} -le ${inmm} ] || fail "amplicon bam -indel ${ind}: ${n} of 1000 records, ${outmm} with mismatches (input ${inmm})"
+    echo "OK      amplicon bam -indel ${ind}: 1000 records, ${outmm} with mismatches (input ${inmm})"
+done
+# input with indels, soft clips and reverse reads, and no mismatches
+${AMP} -a IndelAdapt.bam -indel 0.05,0.05,0.3,0.3 -f bam -s 2 -o AmpIndelAdapt >/dev/null 2>&1 || fail "amplicon on ngsngs bam"
+check_aligned "amplicon -indel on reads with indels and soft clips" AmpIndelAdapt.bam 4000
+
+echo "4) amplicon: the qualities stay with their bases"
+# all bases of the input have Q40 ('I'); only the bases amplicon inserts get other qualities, so every
+# aligned (M) base must still have Q40, also for reverse reads
+samtools view AmpIndelAdapt.bam | awk -F '\t' '
+{
+    c = $6; i = 1
+    while (match(c, /[0-9]+[MIDNSHP=X]/)) {
+        len = substr(c, RSTART, RLENGTH - 1); op = substr(c, RSTART + RLENGTH - 1, 1); c = substr(c, RSTART + RLENGTH)
+        if (op == "M") { tot += len; q = substr($11, i, len); gsub(/I/, "", q); bad += length(q) }
+        if (op ~ /[MIS=X]/) i += len
+    }
+}
+END {
+    if (bad || tot == 0) { printf "FAILED  amplicon qualities: %d of %d aligned bases lost Q40\n", bad, tot; exit 1 }
+    printf "OK      amplicon qualities: all %d aligned bases kept Q40\n", tot
+}' || exit 1

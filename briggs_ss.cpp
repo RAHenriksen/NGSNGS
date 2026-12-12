@@ -1,4 +1,4 @@
-#include "Briggs3.h"
+#include "briggs_ss.h"
 #include "mrand.h"
 #include "fasta_sampler.h"
 #include "NGSNGS_misc.h"
@@ -18,7 +18,7 @@ extern int refToInt[256];
 extern char NtComp[5];
 extern const char *bass;
 
-int SimBriggsModel3(char *ori, int L, double nv, double lambda, double delta_s, double delta_d,double end3primeoverhang, mrand_t *mr,char **&res,int* &frag_type,int strandR1,
+int briggs_ss(char *ori, int L, double nv, double lambda, double delta_s, double delta_d,double end3primeoverhang, mrand_t *mr,char **&res,int* &frag_type,int strandR1,
                     int& C_to_T_counter,int& G_to_A_counter,int& C_total,int& /*G_total*/,
                     int& total_frag,int& fwd_fragment_count,int& rev_fragment_count){
   
@@ -434,20 +434,20 @@ int main(){
     int strand = 0;//mrand_pop(mr)>0.5?0:1;
     //0.024,0.36,0.68,0.0097
 
-    //fprintf(stderr,"BEFORE SimBriggsModel3 \n");
+    //fprintf(stderr,"BEFORE briggs_ss \n");
     //fprintf(stderr,"Original sequence %s \n ------------- \n",original);
 
     char** results = nullptr;  // Pointer to hold results
     int* frag_type;
     int total_fragments;
-    //fprintf(stderr,"before SimBriggsModel3\n");
-    int deamn = SimBriggsModel3(original,flen,0.024,0.36,0.68,0.0097,mr,results,frag_type,strand,
+    //fprintf(stderr,"before briggs_ss\n");
+    int deamn = briggs_ss(original,flen,0.024,0.36,0.68,0.0097,mr,results,frag_type,strand,
       C_to_T_counter,G_to_A_counter,C_total,G_total,
       total_fragments,fwdcount,revcount,0.2); 
-    //fprintf(stderr,"after SimBriggsModel3\n");
+    //fprintf(stderr,"after briggs_ss\n");
 
     //fprintf(stderr,"Fwd %d \t BWD %d \t  %d\n",fwdcount,revcount,total_fragments);
-    //fprintf(stderr,"AFTER SimBriggsModel3 \n");
+    //fprintf(stderr,"AFTER briggs_ss \n");
     //exit(1);
     for (int i = 0; i < total_fragments; i++) {
       fprintf(stderr,"Deam is %d \t Total fragments %d \t after sim %d \t %s \n",deamn,total_fragments,frag_type[i],results[i]);
@@ -471,4 +471,4 @@ int main(){
 }
 
 #endif
-//g++ Briggs3.cpp -D__WITH_MAIN__ mrand.o fasta_sampler.o RandSampling.o NGSNGS_misc.o ../htslib/libhts.a -std=c++11 -lz -lm -lbz2 -llzma -lpthread -lcurl -lcrypto -ggdb
+//g++ briggs_ss.cpp -D__WITH_MAIN__ mrand.o fasta_sampler.o RandSampling.o NGSNGS_misc.o ../htslib/libhts.a -std=c++11 -lz -lm -lbz2 -llzma -lpthread -lcurl -lcrypto -ggdb

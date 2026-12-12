@@ -19,7 +19,7 @@
 
 #include "sampling.h"
 #include "mrand.h"
-#include "Briggs.h"
+#include "briggs_roche.h"
 #include "NtSubModels.h"
 #include "version.h"
 #include "thread_generation.h"
@@ -290,6 +290,9 @@ int main(int argc,char **argv){
     int add_adapter = mypars->adapter1 != NULL;
     if (!add_adapter && mypars->poly != NULL)
       die("Poly tail error: Missing adapter sequence, provide adapter sequence (-a1,-a2) as well");
+    // read 2 of a pair gets -a2: without it ngsngs used to crash
+    if (mypars->seq_type == PE && (mypars->adapter1 == NULL) != (mypars->adapter2 == NULL))
+      die("Paired-end reads need both adapters, -a1 for read 1 and -a2 for read 2, or neither");
     
     // quality scores from a profile (-q1/-q2) or a fixed score (-qs)
     int has_quality = mypars->qual_profile1 != NULL || mypars->fixed_qual != 0;
@@ -341,8 +344,13 @@ int main(int argc,char **argv){
       die("Conflicting deamination parameters, provide only one of Briggs parameters (-m), a mismatch file (-mf) or a mismatch matrix (-m3).");
 
 
+    // -dup picks among the four products of -m Illumina; without it there is nothing to pick from
+    if(mypars->duplicates != 0 && !do_illumina)
+      die("-dup/--duplicates is for -m Illumina, whose molecules have four products to take reads from");
+    if(mypars->duplicates == 0)
+      mypars->duplicates = 1;
     if(do_illumina)
-      fprintf(stderr,"\t-> Number of PCR duplicates for the Illumina deamination model (-m Illumina) is %d\n",mypars->duplicates);
+      fprintf(stderr,"\t-> Reads per molecule for the Illumina deamination model (-m Illumina, -dup): %d\n",mypars->duplicates);
 
     // the values derived above, used by simulate_reads
     mypars->read_cycle = readcycle;

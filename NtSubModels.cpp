@@ -77,383 +77,64 @@ void MisMatchFileArray(double* freqval,const char* filename,int &mismatchcyclele
   mismatchcyclelength = i/8;
 }
 
-int MisMatchFile(char seq[],mrand_t *mr,double* freqval,int LEN){
-  /*
-  MisMatchFile - Applies nucleotide substitutions to a sequence based on mismatch frequencies.
+// the bases in the order of the columns of the -mf file
+static const char mf_bases[4] = {'A','T','G','C'};
 
-  @param seq: A character array representing the nucleotide sequence of the original DNA molecule to be modified.
-  @param mr: A pointer to a random number generator object used for generating random values.
-  @param freqval: A pointer to an array of doubles containing mismatch frequency values.
-  @param LEN: The length of the frequency values array.
-  */
-
-  int IsMis5 = 0;
-  int IsMis3 = 0;
-  int IsMis = 0; //if 1 then only 5' change, if 2 only 3' change, if 3 change in both ends
-
-  char ntdeam[4] = {'A', 'T', 'G', 'C'};
-  double dtemp1;
-  
-  // given the structure of the freqval array the nucleotide subsitutions needs an offset for both 5' and 3' ends
-
-  // Nucleotide offset when moving downwards from 5' from the 1 postion in the sequence 
-  int Astart = 0;
-  int Tstart = LEN*4;
-  int Gstart = LEN*8;
-  int Cstart = LEN*12;
-
-  // Nulceotide offset moving upstream from the last position in 3'$
-  int Aend3 = LEN*20;
-  int Tend3 = LEN*24;
-  int Gend3 = LEN*28;
-  int Cend3 = LEN*32;
-  
-  int seqlen = strlen(seq);
-  //fprintf(stderr,"SEQUENCIN BEFORE %d \n %s \n",IsMis,seq);
-  //5'
-  for (int row_idx = 0; row_idx < LEN;row_idx++){
-    dtemp1 = mrand_pop(mr);
-    if (seq[row_idx] == 'A' || seq[row_idx] == 'a'){
-      if (dtemp1 <= freqval[Astart+(row_idx*4)]){
-        seq[row_idx] = ntdeam[0];
-      }
-      else if (freqval[Astart+(row_idx*4)] < dtemp1 && dtemp1 <= freqval[Astart+(row_idx*4)+1]){
-        seq[row_idx] = ntdeam[1];
-        IsMis5 = 1;
-      }
-      else if (freqval[Astart+(row_idx*4)+1] < dtemp1 && dtemp1 <= freqval[Astart+(row_idx*4)+2]){
-        seq[row_idx] = ntdeam[2];
-        IsMis5 = 1;
-      }
-      else if (freqval[Astart+(row_idx*4)+2] < dtemp1 && dtemp1 <= freqval[Astart+(row_idx*4)+3]){
-        seq[row_idx] = ntdeam[3];
-        IsMis5 = 1;
-      }
-    }
-    else if (seq[row_idx] == 'T' || seq[row_idx] == 't'){
-      if (dtemp1 <= freqval[Tstart+(row_idx*4)]){
-        seq[row_idx] = ntdeam[0];
-        IsMis5 = 1;
-      }
-      else if (freqval[Tstart+(row_idx*4)] < dtemp1 && dtemp1 <= freqval[Tstart+(row_idx*4)+1]){
-        seq[row_idx] = ntdeam[1];
-      }
-      else if (freqval[Tstart+(row_idx*4)+1] < dtemp1 && dtemp1 <= freqval[Tstart+(row_idx*4)+2]){
-        seq[row_idx] = ntdeam[2];
-        IsMis5 = 1;
-      }
-      else if (freqval[Tstart+(row_idx*4)+2] < dtemp1 && dtemp1 <= freqval[Tstart+(row_idx*4)+3]){
-        seq[row_idx] = ntdeam[3];
-        IsMis5 = 1;
-      }
-    }
-    else if (seq[row_idx] == 'G' || seq[row_idx] == 'g'){
-      if (dtemp1 <= freqval[Gstart+(row_idx*4)]){
-        seq[row_idx] = ntdeam[0];
-        IsMis5 = 1;
-      }
-      else if (freqval[Gstart+(row_idx*4)] < dtemp1 && dtemp1 <= freqval[Gstart+(row_idx*4)+1]){
-        seq[row_idx] = ntdeam[1];
-        IsMis5 = 1;
-      }
-      else if (freqval[Gstart+(row_idx*4)+1] < dtemp1 && dtemp1 <= freqval[Gstart+(row_idx*4)+2]){
-        seq[row_idx] = ntdeam[2];
-      }
-      else if (freqval[Gstart+(row_idx*4)+2] < dtemp1 && dtemp1 <= freqval[Gstart+(row_idx*4)+3]){
-        seq[row_idx] = ntdeam[3];
-        IsMis5 = 1;
-      }
-    }
-    else if (seq[row_idx] == 'C' || seq[row_idx] == 'c'){
-      if (dtemp1 <= freqval[Cstart+(row_idx*4)]){
-        seq[row_idx] = ntdeam[0];
-        IsMis5 = 1;
-      }
-      else if (freqval[Cstart+(row_idx*4)] < dtemp1 && dtemp1 <= freqval[Cstart+(row_idx*4)+1]){
-        seq[row_idx] = ntdeam[1];
-        IsMis5 = 1;
-      }
-      else if (freqval[Cstart+(row_idx*4)+1] < dtemp1 && dtemp1 <= freqval[Cstart+(row_idx*4)+2]){
-        seq[row_idx] = ntdeam[2];
-        IsMis5 = 1;
-      }
-      else if (freqval[Cstart+(row_idx*4)+2] < dtemp1 && dtemp1 <= freqval[Cstart+(row_idx*4)+3]){
-        seq[row_idx] = ntdeam[3];
-      }
-    }
+static int mf_base_index(char c){
+  switch(c){
+  case 'A': case 'a': return 0;
+  case 'T': case 't': return 1;
+  case 'G': case 'g': return 2;
+  case 'C': case 'c': return 3;
   }
-  //3'
-  for (int row_idx = 0; row_idx < LEN;row_idx++){
-    int row_idx_3p = seqlen-(LEN-row_idx);
-    dtemp1 = mrand_pop(mr); // a new draw for each position, as for the 5' end
-    if (seq[row_idx_3p] == 'A' || seq[row_idx_3p] == 'a'){
-      if (dtemp1 <= freqval[Aend3-((row_idx)*4)-4]){
-        seq[row_idx_3p] = ntdeam[0];
-      }
-      else if (freqval[Aend3-((row_idx)*4)-4] < dtemp1 && dtemp1 <= freqval[Aend3-((row_idx)*4)-3]){
-        seq[row_idx_3p] = ntdeam[1];
-        IsMis3 = 2;
-      }
-      else if (freqval[Aend3-((row_idx)*4)-3] < dtemp1 && dtemp1 <= freqval[Aend3-((row_idx)*4)-2]){
-        seq[row_idx_3p] = ntdeam[2];
-        IsMis3 = 2;
-      }
-      else if (freqval[Aend3-((row_idx)*4)-2] < dtemp1 && dtemp1 <= freqval[Aend3-((row_idx)*4)-1]){
-        seq[row_idx_3p] = ntdeam[3];
-        IsMis3 = 2;
-      }
-    }
-    else if (seq[row_idx_3p] == 'T' || seq[row_idx_3p] == 't'){
-      if (dtemp1 <= freqval[Tend3-((row_idx)*4)-4]){
-        seq[row_idx_3p] = ntdeam[0];
-        IsMis3 = 2;
-      }
-      else if (freqval[Tend3-((row_idx)*4)-4] < dtemp1 && dtemp1 <= freqval[Tend3-((row_idx)*4)-3]){
-        seq[row_idx_3p] = ntdeam[1];
-      }
-      else if (freqval[Tend3-((row_idx)*4)-3] < dtemp1 && dtemp1 <= freqval[Tend3-((row_idx)*4)-2]){
-        seq[row_idx_3p] = ntdeam[2];
-        IsMis3 = 2;
-      }
-      else if (freqval[Tend3-((row_idx)*4)-2] < dtemp1 && dtemp1 <= freqval[Tend3-((row_idx)*4)-1]){
-        seq[row_idx_3p] = ntdeam[3];
-        IsMis3 = 2;
-      }
-    }
-    else if (seq[row_idx_3p] == 'G' || seq[row_idx_3p] == 'g'){
-      if (dtemp1 <= freqval[Gend3-((row_idx)*4)-4]){
-        seq[row_idx_3p] = ntdeam[0];
-      }
-      else if (freqval[Gend3-((row_idx)*4)-4] < dtemp1 && dtemp1 <= freqval[Gend3-((row_idx)*4)-3]){
-        seq[row_idx_3p] = ntdeam[1];
-        IsMis3 = 2;
-      }
-      else if (freqval[Gend3-((row_idx)*4)-3] < dtemp1 && dtemp1 <= freqval[Gend3-((row_idx)*4)-2]){
-        seq[row_idx_3p] = ntdeam[2];
-      }
-      else if (freqval[Gend3-((row_idx)*4)-2] < dtemp1 && dtemp1 <= freqval[Gend3-((row_idx)*4)-1]){
-        seq[row_idx_3p] = ntdeam[3];
-        IsMis3 = 2;
-      }
-    }
-    else if (seq[row_idx_3p] == 'C' || seq[row_idx_3p] == 'c'){
-      if (dtemp1 <= freqval[Cend3-((row_idx)*4)-4]){
-        seq[row_idx_3p] = ntdeam[0];
-        IsMis3 = 2;
-      }
-      else if (freqval[Cend3-((row_idx)*4)-4] < dtemp1 && dtemp1 <= freqval[Cend3-((row_idx)*4)-3]){
-        seq[row_idx_3p] = ntdeam[1];
-        IsMis3 = 2;
-      }
-      else if (freqval[Cend3-((row_idx)*4)-3] < dtemp1 && dtemp1 <= freqval[Cend3-((row_idx)*4)-2]){
-        seq[row_idx_3p] = ntdeam[2];
-        IsMis3 = 2;
-      }
-      else if (freqval[Cend3-((row_idx)*4)-2] < dtemp1 && dtemp1 <= freqval[Cend3-((row_idx)*4)-1]){
-        seq[row_idx_3p] = ntdeam[3];
-      }
-    }
-  }
-
-  IsMis = IsMis5 + IsMis3;
-
-  return IsMis;
+  return -1;
 }
 
+// the base *b becomes the first of A, T, G, C whose cumulative frequency in cum reaches u;
+// returns 1 if that is another base. Other characters (N) stay.
+static int mf_substitute(char *b,double u,const double *cum){
+  int old = mf_base_index(*b);
+  if(old < 0)
+    return 0;
+  for(int k=0;k<4;k++)
+    if(u <= cum[k]){
+      *b = mf_bases[k];
+      return k != old;
+    }
+  return 0;
+}
 
-int MisMatchFile_kstring(kstring_t* seq,mrand_t *mr,double* freqval,int LEN){
+int apply_mismatch_profile(char *seq,int seqlen,mrand_t *mr,const double *freqval,int LEN){
   /*
-  MisMatchFile_kstring - Applies nucleotide substitutions to a sequence with kstring_t structure based on mismatch frequencies.
+  apply_mismatch_profile - substitutes the bases at the ends of a sequence (the molecule from its 5' to
+  its 3' end) with the frequencies of a -mf/-m3 file: freqval has 8 blocks of LEN rows, 5' A, T, G, C
+  and 3' A, T, G, C, each row the cumulative frequencies of A, T, G, C for that base at that position
+  (the 3' rows counted from the last base). One random number is drawn per position, for the 5' end
+  and then the 3' end; a position in both ends (seqlen < 2*LEN) gets both, the 3' one last. A sequence
+  shorter than LEN only gets the rows of its own positions.
 
-  @param seq: A kstring_t sequence representing the nucleotide sequence of the original DNA molecule to be modified.
-  @param mr: A pointer to a random number generator object used for generating random values.
-  @param freqval: A pointer to an array of doubles containing mismatch frequency values.
-  @param LEN: The length of the frequency values array.
+  @return: 0 no substitution, 1 at the 5' end, 2 at the 3' end, 3 at both
   */
-  
-  int IsMis5 = 0;
-  int IsMis3 = 0;
-  int IsMis = 0; //if 1 then only 5' change, if 2 only 3' change, if 3 change in both ends
+  int mis5 = 0;
+  int mis3 = 0;
+  int n = LEN < seqlen ? LEN : seqlen;
 
-  char ntdeam[4] = {'A', 'T', 'G', 'C'};
-  double dtemp1;
-  // 5' moving downwards from the 1 postion in the sequence 
-  int Astart = 0;
-  int Tstart = LEN*4;
-  int Gstart = LEN*8;
-  int Cstart = LEN*12;
-
-  // moving upstream from the last position
-  int Aend3 = LEN*20;
-  int Tend3 = LEN*24;
-  int Gend3 = LEN*28;
-  int Cend3 = LEN*32;
-
-  int seqlen = seq->l;
-
-
-  kstring_t seq_intermediate;
-  seq_intermediate.l = seq->l;
-  seq_intermediate.m = seq->l;
-  seq_intermediate.s = (char *)malloc((seq->l + 1) * sizeof(char)); // Allocate memory
-
-  strcpy(seq_intermediate.s, seq->s); // Copy seq->s to seq_intermediate.s
-
-  //fprintf(stderr,"sequence before %d \n %s \n",IsMis,seq);
-  //5'
-  for (int row_idx = 0; row_idx < LEN;row_idx++){
-    dtemp1 = mrand_pop(mr);
-    if (seq_intermediate.s[row_idx] == 'A' || seq_intermediate.s[row_idx] == 'a'){
-      if (dtemp1 <= freqval[Astart+(row_idx*4)]){
-        seq->s[row_idx] = ntdeam[0];
-      }
-      else if (freqval[Astart+(row_idx*4)] < dtemp1 && dtemp1 <= freqval[Astart+(row_idx*4)+1]){
-        seq->s[row_idx] = ntdeam[1];
-        IsMis5 = 1;
-      }
-      else if (freqval[Astart+(row_idx*4)+1] < dtemp1 && dtemp1 <= freqval[Astart+(row_idx*4)+2]){
-        seq->s[row_idx] = ntdeam[2];
-        IsMis5 = 1;
-      }
-      else if (freqval[Astart+(row_idx*4)+2] < dtemp1 && dtemp1 <= freqval[Astart+(row_idx*4)+3]){
-        seq->s[row_idx] = ntdeam[3];
-        IsMis5 = 1;
-      }
-    }
-    else if (seq_intermediate.s[row_idx] == 'T' || seq_intermediate.s[row_idx] == 't'){
-      if (dtemp1 <= freqval[Tstart+(row_idx*4)]){
-        seq->s[row_idx] = ntdeam[0];
-        IsMis5 = 1;
-      }
-      else if (freqval[Tstart+(row_idx*4)] < dtemp1 && dtemp1 <= freqval[Tstart+(row_idx*4)+1]){
-        seq->s[row_idx] = ntdeam[1];
-      }
-      else if (freqval[Tstart+(row_idx*4)+1] < dtemp1 && dtemp1 <= freqval[Tstart+(row_idx*4)+2]){
-        seq->s[row_idx] = ntdeam[2];
-        IsMis5 = 1;
-      }
-      else if (freqval[Tstart+(row_idx*4)+2] < dtemp1 && dtemp1 <= freqval[Tstart+(row_idx*4)+3]){
-        seq->s[row_idx] = ntdeam[3];
-        IsMis5 = 1;
-      }
-    }
-    else if (seq_intermediate.s[row_idx] == 'G' || seq_intermediate.s[row_idx] == 'g'){
-      if (dtemp1 <= freqval[Gstart+(row_idx*4)]){
-        seq->s[row_idx] = ntdeam[0];
-        IsMis5 = 1;
-      }
-      else if (freqval[Gstart+(row_idx*4)] < dtemp1 && dtemp1 <= freqval[Gstart+(row_idx*4)+1]){
-        seq->s[row_idx] = ntdeam[1];
-        IsMis5 = 1;
-      }
-      else if (freqval[Gstart+(row_idx*4)+1] < dtemp1 && dtemp1 <= freqval[Gstart+(row_idx*4)+2]){
-        seq->s[row_idx] = ntdeam[2];
-      }
-      else if (freqval[Gstart+(row_idx*4)+2] < dtemp1 && dtemp1 <= freqval[Gstart+(row_idx*4)+3]){
-        seq->s[row_idx] = ntdeam[3];
-        IsMis5 = 1;
-      }
-    }
-    else if (seq_intermediate.s[row_idx] == 'C' || seq_intermediate.s[row_idx] == 'c'){
-      if (dtemp1 <= freqval[Cstart+(row_idx*4)]){
-        seq->s[row_idx] = ntdeam[0];
-        IsMis5 = 1;
-      }
-      else if (freqval[Cstart+(row_idx*4)] < dtemp1 && dtemp1 <= freqval[Cstart+(row_idx*4)+1]){
-        seq->s[row_idx] = ntdeam[1];
-        IsMis5 = 1;
-      }
-      else if (freqval[Cstart+(row_idx*4)+1] < dtemp1 && dtemp1 <= freqval[Cstart+(row_idx*4)+2]){
-        seq->s[row_idx] = ntdeam[2];
-        IsMis5 = 1;
-      }
-      else if (freqval[Cstart+(row_idx*4)+2] < dtemp1 && dtemp1 <= freqval[Cstart+(row_idx*4)+3]){
-        seq->s[row_idx] = ntdeam[3];
-      }
-    }
+  // 5': row r is position r
+  for(int r=0;r<n;r++){
+    double u = mrand_pop(mr);
+    int b = mf_base_index(seq[r]);
+    if(b >= 0 && mf_substitute(&seq[r],u,freqval+b*LEN*4+r*4))
+      mis5 = 1;
   }
-  //3'
-  for (int row_idx = 0; row_idx < LEN;row_idx++){
-    int row_idx_3p = seqlen-(LEN-row_idx);
-    dtemp1 = mrand_pop(mr); // a new draw for each position, as for the 5' end
-    if (seq_intermediate.s[row_idx_3p] == 'A' || seq_intermediate.s[row_idx_3p] == 'a'){
-      if (dtemp1 <= freqval[Aend3-((row_idx)*4)-4]){
-        seq->s[row_idx_3p] = ntdeam[0];
-      }
-      else if (freqval[Aend3-((row_idx)*4)-4] < dtemp1 && dtemp1 <= freqval[Aend3-((row_idx)*4)-3]){
-        seq->s[row_idx_3p] = ntdeam[1];
-        IsMis3 = 2;
-      }
-      else if (freqval[Aend3-((row_idx)*4)-3] < dtemp1 && dtemp1 <= freqval[Aend3-((row_idx)*4)-2]){
-        seq->s[row_idx_3p] = ntdeam[2];
-        IsMis3 = 2;
-      }
-      else if (freqval[Aend3-((row_idx)*4)-2] < dtemp1 && dtemp1 <= freqval[Aend3-((row_idx)*4)-1]){
-        seq->s[row_idx_3p] = ntdeam[3];
-        IsMis3 = 2;
-      }
-    }
-    else if (seq_intermediate.s[row_idx_3p] == 'T' || seq_intermediate.s[row_idx_3p] == 't'){
-      if (dtemp1 <= freqval[Tend3-((row_idx)*4)-4]){
-        seq->s[row_idx_3p] = ntdeam[0];
-        IsMis3 = 2;
-      }
-      else if (freqval[Tend3-((row_idx)*4)-4] < dtemp1 && dtemp1 <= freqval[Tend3-((row_idx)*4)-3]){
-        seq->s[row_idx_3p] = ntdeam[1];
-      }
-      else if (freqval[Tend3-((row_idx)*4)-3] < dtemp1 && dtemp1 <= freqval[Tend3-((row_idx)*4)-2]){
-        seq->s[row_idx_3p] = ntdeam[2];
-        IsMis3 = 2;
-      }
-      else if (freqval[Tend3-((row_idx)*4)-2] < dtemp1 && dtemp1 <= freqval[Tend3-((row_idx)*4)-1]){
-        seq->s[row_idx_3p] = ntdeam[3];
-        IsMis3 = 2;
-      }
-    }
-    else if (seq_intermediate.s[row_idx_3p] == 'G' || seq_intermediate.s[row_idx_3p] == 'g'){
-      if (dtemp1 <= freqval[Gend3-((row_idx)*4)-4]){
-        seq->s[row_idx_3p] = ntdeam[0];
-      }
-      else if (freqval[Gend3-((row_idx)*4)-4] < dtemp1 && dtemp1 <= freqval[Gend3-((row_idx)*4)-3]){
-        seq->s[row_idx_3p] = ntdeam[1];
-        IsMis3 = 2;
-      }
-      else if (freqval[Gend3-((row_idx)*4)-3] < dtemp1 && dtemp1 <= freqval[Gend3-((row_idx)*4)-2]){
-        seq->s[row_idx_3p] = ntdeam[2];
-      }
-      else if (freqval[Gend3-((row_idx)*4)-2] < dtemp1 && dtemp1 <= freqval[Gend3-((row_idx)*4)-1]){
-        seq->s[row_idx_3p] = ntdeam[3];
-        IsMis3 = 2;
-      }
-    }
-    else if (seq_intermediate.s[row_idx_3p] == 'C' || seq_intermediate.s[row_idx_3p] == 'c'){
-      if (dtemp1 <= freqval[Cend3-((row_idx)*4)-4]){
-        seq->s[row_idx_3p] = ntdeam[0];
-        IsMis3 = 2;
-      }
-      else if (freqval[Cend3-((row_idx)*4)-4] < dtemp1 && dtemp1 <= freqval[Cend3-((row_idx)*4)-3]){
-        seq->s[row_idx_3p] = ntdeam[1];
-        IsMis3 = 2;
-      }
-      else if (freqval[Cend3-((row_idx)*4)-3] < dtemp1 && dtemp1 <= freqval[Cend3-((row_idx)*4)-2]){
-        seq->s[row_idx_3p] = ntdeam[2];
-        IsMis3 = 2;
-      }
-      else if (freqval[Cend3-((row_idx)*4)-2] < dtemp1 && dtemp1 <= freqval[Cend3-((row_idx)*4)-1]){
-        seq->s[row_idx_3p] = ntdeam[3];
-      }
-    }
+  // 3': row d is the position d bases from the last one, from the leftmost position to the last
+  for(int p=seqlen-n;p<seqlen;p++){
+    double u = mrand_pop(mr);
+    int d = seqlen-1-p;
+    int b = mf_base_index(seq[p]);
+    if(b >= 0 && mf_substitute(&seq[p],u,freqval+LEN*16+b*LEN*4+d*4))
+      mis3 = 2;
   }
-
-  IsMis = IsMis5 + IsMis3;
-  //fprintf(stderr," %s \n SEQUENCIN AFTER %d \n-----",seq,IsMis);
-
-  // Cleanup
-  free(seq_intermediate.s);
-  seq_intermediate.s = NULL;
-  seq_intermediate.l = seq_intermediate.m = 0;
-
-  return IsMis;
+  return mis5+mis3;
 }
 
 std::map<int, mydataD> load_mismatch(const char* fname,int &printlength){

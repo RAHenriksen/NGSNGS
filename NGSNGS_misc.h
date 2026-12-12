@@ -10,6 +10,18 @@
 
 void ReversComplement(char* seq);
 
+// The deamination (-m) at the ends of the molecules: C>T at the first base and G>A at the last, from
+// the molecules before and after the damage. Each thread counts its own; they are added up when the
+// threads are done, and printed once.
+typedef struct{
+  size_t c5,ct5; // molecules with a C at the first base, and those of them where it became T
+  size_t g3,ga3; // molecules with a G at the last base, and those of them where it became A
+}end_damage_t;
+// first and last are the first and last base of the molecule before the damage, seq the molecule after
+void count_end_damage(end_damage_t *d,char first,char last,const char *seq,size_t len);
+void add_end_damage(end_damage_t *sum,const end_damage_t *d);
+void print_end_damage(const end_damage_t *d);
+
 void Complement(char* seq);
 
 void reverseChar(char* str,int length);
@@ -57,6 +69,10 @@ int parse_rng(const char *val);
 
 // print "Error: <message>" and exit(1); printf-style
 [[noreturn]] void die(const char *fmt,...) __attribute__((format(printf,1,2)));
+
+// The value of the command line option *argv: steps argv on to it, or stops with an error if the
+// command line ends at the option
+char *option_value(char **&argv);
 
 // print "Warning: <message>" and continue; printf-style
 void warn(const char *fmt,...) __attribute__((format(printf,1,2)));

@@ -3,12 +3,14 @@
 #include <cstring>//for strcmp
 #include <cstdio>//for stderr
 #include <cassert>//for assert
-#include "Briggs.h"
+#include "briggs_roche.h"
+#include "briggs_illumina.h"
 #include "mrand.h"
 #include "fasta_sampler.h"
 #include "NtSubModels.h"
 #include "add_indels.h"
 #include "amplicon_cli.h"
+#include "NGSNGS_misc.h"
 #include <htslib/kstring.h>
 #include <htslib/sam.h>
 
@@ -21,6 +23,7 @@ struct struct_for_amplicon_threads{
   int filetype;
   int threadid;
   char* Briggs;
+  int BriggsIllumina; // -m Illumina (briggs_illumina) rather than -m Roche454 (briggs_roche)
   char* Indel;
   int rng_type;
   int64_t Seed;
@@ -29,6 +32,7 @@ struct struct_for_amplicon_threads{
   int DoSeqErr;
   int DoSeqErrDist;
   ransampl_ws ***QualDistProfile;
+  int QualCycles; // the number of positions of the quality profile
   char *NtQual;
   double *NtErr;
 
@@ -41,12 +45,14 @@ struct struct_for_amplicon_threads{
   size_t linesPerThread;
 
   ampliconformat_e OutFormat;
+
+  end_damage_t EndDamage; // the deamination at the ends of the reads this thread altered (-m)
 };
 
 void* ProcessFAFQ(void* args);
 
 void* ProcessBAM(void* args);
 
-void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_in_fp,int filetype,const char* Amplicon_out_fp,const char* Subprofile,int threads,char *Briggs,char *Indel,int64_t seed,int rng_type,const char *command,int fixqual,int DoSeqErr,const char* QualProfile,int DoSeqErrDist,size_t moduloread,size_t totalLines,size_t linesPerThread);
+void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_in_fp,int filetype,const char* Amplicon_out_fp,const char* Subprofile,int threads,char *Briggs,int BriggsIllumina,char *Indel,int64_t seed,int rng_type,const char *command,int fixqual,int DoSeqErr,const char* QualProfile,int DoSeqErrDist,size_t moduloread,size_t totalLines,size_t linesPerThread);
 
 #endif

@@ -131,6 +131,42 @@ for opt in -h --help; do
     fi
 done
 
+# paired-end reads need both adapters or neither; -a1 alone used to crash ngsngs
+MSG="need both adapters" expect_fail "-seq PE with -a1 only" -i ${IN} -r 10 -l 80 -seq PE -qs 40 -cl 100 -a1 AGATCGGAAG -f fq
+MSG="need both adapters" expect_fail "-seq PE with -a2 only" -i ${IN} -r 10 -l 80 -seq PE -qs 40 -cl 100 -a2 AGATCGGAAG -f fq
+
+# -dup is 1, 2 or 4 reads per molecule of -m Illumina; other values and -dup without -m Illumina used
+# to be accepted without a word
+MI="-m Illumina,0.024,0.36,0.68,0.0097"
+MSG="must be 1, 2 or 4" expect_fail "-dup 3"                 -i ${IN} -r 10 -l 80 -seq SE -qs 40 -f fq ${MI} -dup 3
+MSG="must be 1, 2 or 4" expect_fail "-dup 0"                 -i ${IN} -r 10 -l 80 -seq SE -qs 40 -f fq ${MI} -dup 0
+MSG="must be 1, 2 or 4" expect_fail "-dup not a number"      -i ${IN} -r 10 -l 80 -seq SE -qs 40 -f fq ${MI} -dup abc
+MSG="is for -m Illumina" expect_fail "-dup without -m"       -i ${IN} -r 10 -l 80 -seq SE -qs 40 -f fq -dup 2
+MSG="is for -m Illumina" expect_fail "-dup with -m Roche454" -i ${IN} -r 10 -l 80 -seq SE -qs 40 -f fq -m Roche454,0.024,0.36,0.68,0.0097 -dup 2
+
+# and with -m Illumina, -dup 1, 2 and 4 give that many reads per molecule
+for d in 1 2 4; do
+    rm -f ${OUT}.*
+    ${PRG} -i ${IN} -r 1000 -l 80 -cl 80 -seq SE -qs 40 -f fq ${MI} -dup $d -s 1 -o ${OUT} > /dev/null 2>&1
+    n=$(awk 'NR % 4 == 1' ${OUT}.fq | sed 's/_mod.*//' | sort | uniq -c | awk -v d=$d '$1 != d' | wc -l)
+    if [ $? -ne 0 ] || [ ! -s ${OUT}.fq ] || [ "$n" -ne 0 ]; then
+        echo "FAILED  -dup $d: $n molecules without $d reads"; fails=$((fails+1))
+    else
+        echo "OK      -dup $d: $d reads per molecule"
+    fi
+done
+
+# an option at the end of the command line without its value used to crash both programs
+for cmd in "${PRG} -i ${IN} -seq SE -r" "${PRG} -i ${IN} -seq SE -r 10 -o" "${AMP:-../../amplicon} -a ../../data/amplicon/amplicon_in.fq.gz -f"; do
+    ${cmd} > /dev/null 2> ${OUT}.log.txt
+    e=$?
+    if [ $e -eq 0 ] || [ $e -ge 128 ] || ! grep -qF "needs a value" ${OUT}.log.txt; then
+        echo "FAILED  option without a value ($cmd): exit $e"; fails=$((fails+1))
+    else
+        echo "OK      option without a value: ${cmd##* }"
+    fi
+done
+
 # amplicon takes the same -m and -indel as ngsngs
 AMP=${AMP:-../../amplicon}
 AIN=../../data/amplicon/amplicon_in.fq.gz
@@ -139,6 +175,18 @@ PRG=${AMP} expect_fail "amplicon unknown -m"             -a ${AIN} -f fq -m Foo,
 PRG=${AMP} expect_fail "amplicon -m too few numbers"     -a ${AIN} -f fq -m Illumina,0.024,0.36
 PRG=${AMP} MSG="Lambda must be above 0 and at most 1" expect_fail "amplicon -m Lambda above 1" -a ${AIN} -f fq -m Illumina,0.04,2.2475,0.0432,0.0194
 PRG=${AMP} expect_fail "amplicon -indel too few numbers" -a ${AIN} -f fq -indel 0.05,0.1
+
+# a read longer than the quality profile (-q) used to crash amplicon; it is an error now. The error
+# comes at that read, so the output file is there: only the exit status and the message are checked
+Q1=../../data/quality/acc_freq_l150_r1.txt.gz
+awk 'BEGIN{print ">long"; s=""; for(i=0;i<200;i++) s=s substr("ACGT",i%4+1,1); print s}' > ErrLongRead.fa
+${AMP} -a ErrLongRead.fa -q ${Q1} -f fq -o ${OUT} > /dev/null 2> ${OUT}.log.txt
+e=$?
+if [ $e -eq 0 ] || [ $e -ge 128 ] || ! grep -qF "longer than the 150 cycles of the quality profile" ${OUT}.log.txt; then
+    echo "FAILED  amplicon read longer than the quality profile: exit $e"; fails=$((fails+1))
+else
+    echo "OK      amplicon read longer than the quality profile"
+fi
 
 rm -f ${OUT}.* ${OUT}_*
 

@@ -20,8 +20,8 @@
 #include <pthread.h>
 
 #include "mrand.h"
-#include "Briggs.h"
-#include "Briggs2.h"
+#include "briggs_roche.h"
+#include "briggs_illumina.h"
 #include "NtSubModels.h"
 #include "RandSampling.h"
 #include "fraglen.h"
@@ -29,6 +29,7 @@
 #include "sample_qscores.h"
 #include "fasta_sampler.h"
 #include "add_indels.h"
+#include <vector>
 #include "NGSNGS_misc.h"
 
 #define MAXBINS 100
@@ -81,6 +82,14 @@ static size_t grow_all_zeroed(char **bufs[],int n,size_t cap,size_t need){
   return newcap;
 }
 
+static char complement_base(char b){
+  switch(b){
+  case 'A': return 'T'; case 'C': return 'G'; case 'G': return 'C'; case 'T': return 'A';
+  case 'a': return 't'; case 'c': return 'g'; case 'g': return 'c'; case 't': return 'a';
+  default: return 'N';
+  }
+}
+
 void* Sampling_threads(void *arg) {
   /*
   Sampling_threads - create sampling threads
@@ -88,6 +97,7 @@ void* Sampling_threads(void *arg) {
 
   //casting my struct as arguments for the thread creation
   Parsarg_for_Sampling_thread *struct_obj = (Parsarg_for_Sampling_thread*) arg;
+  struct_obj->EndDamage = end_damage_t();
 
   // local thread seeed ensuring each thread have a local seed 
   int64_t loc_seed = struct_obj->threadseed+struct_obj->threadno;
@@ -142,6 +152,9 @@ void* Sampling_threads(void *arg) {
   
   //Generating kstring for potential records of the stochastic indels
   indel_dump_t IndelDump = {}; // the -DumpIndel record of the current fragment
+  // the alignment of the fragment after the indels against the reference ('M', 'I', 'D' per column),
+  // for the CIGAR of sam/bam/cram output; empty when the fragment has no indels
+  kstring_t IndelCols = {0,0,NULL};
   kstring_t *indel;
   
   indel =(kstring_t*) calloc(1,sizeof(kstring_t));
@@ -175,10 +188,6 @@ void* Sampling_threads(void *arg) {
   double lenpar1 = struct_obj->LengthType==0 ? struct_obj->FixedSize : struct_obj->distparam1;
   fraglen_t *sf = fraglen_alloc(struct_obj->LengthType,lenpar1,struct_obj->distparam2,struct_obj->No_Len_Val,struct_obj->FragFreq,struct_obj->FragLen,struct_obj->rng_type,loc_seed);
   
-  // PMD specific substitution counts 
-  int C_to_T_counter = 0;int C_total = 0;
-  int G_to_A_counter = 0;int G_total = 0;
-  int refCp1 = 0;int refCTp1 = 0;int refCp2 = 0;int refCTp2 = 0;
 
   int sampled_skipped = 0;
   int whileiter=0;
@@ -301,13 +310,20 @@ void* Sampling_threads(void *arg) {
     int has_seqerr = 0;    
     int has_indels = 0;
 
+    IndelCols.l = 0;
     // Stochastic structural variation model    
     if(struct_obj->DoIndel){
       double pars[4] = {struct_obj->IndelFuncParam[0],struct_obj->IndelFuncParam[1],struct_obj->IndelFuncParam[2],struct_obj->IndelFuncParam[3]};
 
       int ops[2] ={0,0};
-      // insertions can make the fragment longer; add_indel grows the buffer as needed
-      add_indel(rand_alloc,&FragmentSequence,&FragCap,struct_obj->maxreadlength,pars,&IndelDump,ops);
+      // insertions can make the fragment longer; apply_indels grows the buffer as needed
+      kstring_t frag = {strlen(FragmentSequence),FragCap,FragmentSequence};
+      apply_indels(rand_alloc,&frag,NULL,0,pars,struct_obj->maxreadlength,
+                   struct_obj->SAMout ? &IndelCols : NULL,&IndelDump,ops);
+      FragmentSequence = frag.s;
+      FragCap = frag.m;
+      if(ops[0] == 0 && ops[1] == 0)
+        IndelCols.l = 0;
       
       //create the flag illustrating the indels
       if (ops[0] > 0 && ops[1] == 0){
@@ -333,7 +349,7 @@ void* Sampling_threads(void *arg) {
     // Mismatch matrix input file (-mf, -m3): its 5' and 3' rows are for the ends of the molecule,
     // so they are applied after the fragment is turned into the molecule of its strand
     if(struct_obj->doMisMatchErr){
-      FragMisMatch = MisMatchFile(FragmentSequence,rand_alloc,struct_obj->MisMatch,struct_obj->MisLength);
+      FragMisMatch = apply_mismatch_profile(FragmentSequence,strlen(FragmentSequence),rand_alloc,struct_obj->MisMatch,struct_obj->MisLength);
     }
 
     // make room for the reads; the read buffers are all zero between reads, so nothing is lost
@@ -345,6 +361,7 @@ void* Sampling_threads(void *arg) {
 
     //Simulate PMD nucleotide alteration method
     int ReadDeam = 0;
+    char undamaged_first[4], undamaged_last[4]; // the ends of each product before the damage
     int Groupshift = 0;
     int FragTotal = 4;
     int iter = 1; //iterating through all fragments
@@ -352,20 +369,25 @@ void* Sampling_threads(void *arg) {
       //For the none-biotin briggs model we need to store 4 fragments with slightly different deaminations patterns
       if((size_t)fragmentLength+1 > BriggsCap)
         BriggsCap = grow_all_zeroed(BriggsBufs,4,BriggsCap,(size_t)fragmentLength+1);
-      // SimBriggsModel2 copies fragmentLength bases into each and relies on the terminator after them
+      // briggs_illumina copies fragmentLength bases into each and relies on the terminator after them
       for(int i=0;i<FragTotal;i++){
         FragRes[i] = BriggsBuf[i];
         memset(FragRes[i],'\0',fragmentLength+1);
       }
 
       // simulate PMD to the original fragment and return the boolean value 
-      ReadDeam=SimBriggsModel2(FragmentSequence, fragmentLength, 
+      ReadDeam=briggs_illumina(FragmentSequence, fragmentLength, 
         struct_obj->BriggsParam[0],
         struct_obj->BriggsParam[1],
         struct_obj->BriggsParam[2],
-        struct_obj->BriggsParam[3],rand_alloc,FragRes,strandR1,
-        C_to_T_counter,G_to_A_counter,C_total,G_total);
-        //fprintf(stderr,"C>T freq %f and G>A freq %f\n",(double)C_to_T_counter/C_total,(double)G_to_A_counter/C_total);
+        struct_obj->BriggsParam[3],rand_alloc,FragRes,strandR1);
+      // the ends of the four products before the damage: F0 and F2 are the molecule as FragmentSequence
+      // is now, F1 and F3 its reverse complement
+      char first = FragmentSequence[0], last = FragmentSequence[fragmentLength-1];
+      undamaged_first[0] = undamaged_first[2] = first;
+      undamaged_last[0] = undamaged_last[2] = last;
+      undamaged_first[1] = undamaged_first[3] = complement_base(last);
+      undamaged_last[1] = undamaged_last[3] = complement_base(first);
       
       if (struct_obj->Duplicates == 1){
         //keep one fragment out of the 4 possible
@@ -382,12 +404,10 @@ void* Sampling_threads(void *arg) {
       // use deamination with the 454 roche sequencing platform
       FragTotal = 1;
       FragRes[0] = FragmentSequence;
-      ReadDeam=0;
-      ReadDeam = Biotin_ds_454Roche(FragRes[0],fragmentLength,struct_obj->BriggsParam[0],
-		    struct_obj->BriggsParam[1],
-		    struct_obj->BriggsParam[2], 
-		    struct_obj->BriggsParam[3],rand_alloc,
-        strandR1,C_to_T_counter,G_to_A_counter,C_total,G_total);
+      undamaged_first[0] = FragmentSequence[0];
+      undamaged_last[0] = FragmentSequence[fragmentLength-1];
+      ReadDeam = briggs_roche(FragRes[0],fragmentLength,struct_obj->BriggsParam[0],struct_obj->BriggsParam[1],
+                               struct_obj->BriggsParam[2],struct_obj->BriggsParam[3],rand_alloc);
     }
     else{
       // This is for the none-deaminated data if we want PCR duplicates. Consider extending this to be probability of duplicate - check it works
@@ -426,6 +446,10 @@ void* Sampling_threads(void *arg) {
       // discard reads below low limit
       if(strlen(seq_r1) < MIN_READ_LENGTH)
         continue;
+
+      // the deamination at the ends of the molecules that are written out
+      if(struct_obj->DoNonBiotin || struct_obj->DoBiotin)
+        count_end_damage(&struct_obj->EndDamage,undamaged_first[FragNo],undamaged_last[FragNo],FragRes[FragNo],fragmentLength);
       
       //generating sam output information
       int SamFlags[2] = {-1,-1}; //flag[0] is for read1, flag[1] is for read2
@@ -554,15 +578,17 @@ void* Sampling_threads(void *arg) {
       } 
       else{
         //Fastq and Sam needs quality scores
+        // has_seqerr is 1 if either read of a pair got a sequencing error (it used to be read 2's alone);
+        // the reads are never longer than the cycles of the profile, which is checked at the start
         if(struct_obj->FixedQual_r1r2 > 0){
-          has_seqerr = sample_qscores_fix(seq_r1,qual_r1,struct_obj->FixedQual_r1r2,strlen(seq_r1),rand_alloc,struct_obj->DoSeqErr,ErrProbTypeOffset);
+          has_seqerr = sample_fixed_quality(seq_r1,qual_r1,struct_obj->FixedQual_r1r2,strlen(seq_r1),rand_alloc,struct_obj->DoSeqErr,ErrProbTypeOffset);
           if (PE==struct_obj->SeqType)
-            has_seqerr = sample_qscores_fix(seq_r2,qual_r2,struct_obj->FixedQual_r1r2,strlen(seq_r2),rand_alloc,struct_obj->DoSeqErr,ErrProbTypeOffset);
+            has_seqerr |= sample_fixed_quality(seq_r2,qual_r2,struct_obj->FixedQual_r1r2,strlen(seq_r2),rand_alloc,struct_obj->DoSeqErr,ErrProbTypeOffset);
         }
         else{
-          has_seqerr = sample_qscores(seq_r1,qual_r1,strlen(seq_r1),struct_obj->QualDist_r1,struct_obj->NtQual_r1,rand_alloc,struct_obj->DoSeqErr,ErrProbTypeOffset);
+          has_seqerr = sample_qualities(seq_r1,qual_r1,strlen(seq_r1),struct_obj->QualDist_r1,struct_obj->maxreadlength,struct_obj->NtQual_r1,rand_alloc,struct_obj->DoSeqErr,ErrProbTypeOffset);
           if (PE==struct_obj->SeqType)
-            has_seqerr = sample_qscores(seq_r2,qual_r2,strlen(seq_r2),struct_obj->QualDist_r2,struct_obj->NtQual_r2,rand_alloc,struct_obj->DoSeqErr,ErrProbTypeOffset);
+            has_seqerr |= sample_qualities(seq_r2,qual_r2,strlen(seq_r2),struct_obj->QualDist_r2,struct_obj->maxreadlength,struct_obj->NtQual_r2,rand_alloc,struct_obj->DoSeqErr,ErrProbTypeOffset);
         }
         // the sequencing error flag and the duplicate number, in the name so PCR duplicates (-dup) differ
         snprintf(READ_ID+strlen(READ_ID),512-strlen(READ_ID),"%d_F%d",has_seqerr,FragNo);
@@ -577,43 +603,40 @@ void* Sampling_threads(void *arg) {
         //If Sequence Alignment/Map format is desired all sequencing reads needs to be reverted back to reference orientation (+ strand)
         if(struct_obj->SAMout){
           // generate CIGAR string with different operations
-          uint32_t AlignCigar[2][10];
-          size_t n_cigar[2] = {1,1};
+          // CIGAR of each read: the aligned bases, then the adapter and poly-G bases as a soft clip at
+          // the 3' end of the read (the start of the record for a read on the reverse strand). With
+          // indels the aligned part comes from the columns of the fragment: a forward read has the
+          // first bases of the fragment (in reference orientation), a reverse read the last.
+          std::vector<uint32_t> AlignCigar[2];
+          hts_pos_t ref_offset[2] = {0,0}; // reference bases before the first aligned base, from the fragment start
 
           if (struct_obj->Align){
-            AlignCigar[0][0] = bam_cigar_gen(naligned[0], BAM_CMATCH);
-            if(nsofts[0]>0){
-              AlignCigar[0][1] = bam_cigar_gen(nsofts[0], BAM_CSOFT_CLIP);
-              n_cigar[0] = 2;
+            for(int r=0;r<(PE==struct_obj->SeqType ? 2 : 1);r++){
+              int reverse = (SamFlags[r] & BAM_FREVERSE) != 0;
+              if(IndelCols.l > 0)
+                cigar_from_columns(IndelCols.s,IndelCols.l,reverse ? fragmentLength-naligned[r] : 0,naligned[r],AlignCigar[r],&ref_offset[r]);
+              else
+                AlignCigar[r].push_back(bam_cigar_gen(naligned[r],BAM_CMATCH));
+              if(nsofts[r] > 0){
+                uint32_t clip = bam_cigar_gen(nsofts[r],BAM_CSOFT_CLIP);
+                if(reverse && bam_cigar_op(AlignCigar[r].front()) == BAM_CSOFT_CLIP)
+                  AlignCigar[r].front() = bam_cigar_gen(bam_cigar_oplen(AlignCigar[r].front())+nsofts[r],BAM_CSOFT_CLIP);
+                else if(!reverse && bam_cigar_op(AlignCigar[r].back()) == BAM_CSOFT_CLIP)
+                  AlignCigar[r].back() = bam_cigar_gen(bam_cigar_oplen(AlignCigar[r].back())+nsofts[r],BAM_CSOFT_CLIP);
+                else if(reverse)
+                  AlignCigar[r].insert(AlignCigar[r].begin(),clip);
+                else
+                  AlignCigar[r].push_back(clip);
+              }
             }
             if(SamFlags[0] & BAM_FREVERSE){
-              // change reads orientation and change alignment flag
+              // change reads orientation
               ReversComplement(seq_r1);
-              reverseChar(qual_r1,strlen(seq_r1));           
-              if(n_cigar[0]>1){
-                //swap softclip and match
-                uint32_t tmp= AlignCigar[0][0];
-                AlignCigar[0][0] = AlignCigar[0][1];
-                AlignCigar[0][1] = tmp;
-              }
+              reverseChar(qual_r1,strlen(seq_r1));
             }
-            if (PE==struct_obj->SeqType){
-              // create operations for second read within a pair
-              AlignCigar[1][0] = bam_cigar_gen(naligned[1], BAM_CMATCH);
-              if(nsofts[1]>0){
-                AlignCigar[1][1] = bam_cigar_gen(nsofts[1], BAM_CSOFT_CLIP);
-                n_cigar[1] = 2;
-              }
-              if(SamFlags[1] & BAM_FREVERSE){
-                ReversComplement(seq_r2);
-                reverseChar(qual_r2,strlen(seq_r2));
-                if(n_cigar[1]>1){
-                  //swap softclip and match
-                  uint32_t tmp= AlignCigar[1][0];
-                  AlignCigar[1][0] = AlignCigar[1][1];
-                  AlignCigar[1][1] = tmp;
-                } 
-              }
+            if (PE==struct_obj->SeqType && (SamFlags[1] & BAM_FREVERSE)){
+              ReversComplement(seq_r2);
+              reverseChar(qual_r2,strlen(seq_r2));
             }
           }
           //now reads, cigards and quals are correct 
@@ -667,15 +690,24 @@ void* Sampling_threads(void *arg) {
             // starts where it starts. naligned leaves out the adapter and poly-G bases (soft clipped)
             hts_pos_t pos[2];
             for(int r=0;r<2;r++){
-              pos[r] = (SamFlags[r] & BAM_FREVERSE) ? max_end-naligned[r] : min_beg;
-              if(pos[r] < 0) pos[r] = 0; // insertions can make a read longer than the reference it covers
+              if(IndelCols.l > 0)
+                pos[r] = min_beg+ref_offset[r]; // the CIGAR has the indels, so the read starts at its first aligned base
+              else
+                pos[r] = (SamFlags[r] & BAM_FREVERSE) ? max_end-naligned[r] : min_beg;
+              if(pos[r] < 0) pos[r] = 0;
+            }
+            if(IndelCols.l > 0 && PE==struct_obj->SeqType){
+              // the template runs from the leftmost aligned base to the rightmost one of the pair
+              hts_pos_t end0 = pos[0]+bam_cigar2rlen(AlignCigar[0].size(),AlignCigar[0].data());
+              hts_pos_t end1 = pos[1]+bam_cigar2rlen(AlignCigar[1].size(),AlignCigar[1].data());
+              insert_mate = std::max(end0,end1)-std::min(pos[0],pos[1]);
             }
             if (SE==struct_obj->SeqType){
               mpos = -1;
               bam_set1(struct_obj->list_of_reads[struct_obj->LengthData++],
                 strlen(READ_ID),READ_ID,
                 SamFlags[0],chr_idx,pos[0],mapq,
-                n_cigar[0],AlignCigar[0],
+                AlignCigar[0].size(),AlignCigar[0].data(),
                 chr_idx_read,mpos,insert_mate,
                 strlen(seq_r1),seq_r1,qual_r1,
                 l_aux);
@@ -686,14 +718,14 @@ void* Sampling_threads(void *arg) {
               bam_set1(struct_obj->list_of_reads[struct_obj->LengthData++],
                 strlen(READ_ID),READ_ID,
                 SamFlags[0],chr_idx,pos[0],mapq,
-                n_cigar[0],AlignCigar[0],
+                AlignCigar[0].size(),AlignCigar[0].data(),
                 chr_idx_read,pos[1],tlen1,
                 strlen(seq_r1),seq_r1,qual_r1,
                 l_aux);
               bam_set1(struct_obj->list_of_reads[struct_obj->LengthData++],
                 strlen(READ_ID),READ_ID,
                 SamFlags[1],chr_idx,pos[1],mapq,
-                n_cigar[1],AlignCigar[1],
+                AlignCigar[1].size(),AlignCigar[1].data(),
                 chr_idx_read,pos[0],-tlen1,
                 strlen(seq_r2),seq_r2,qual_r2,l_aux);
             }
@@ -777,12 +809,6 @@ void* Sampling_threads(void *arg) {
     } 
   }
 
-  if(struct_obj->DoNonBiotin){
-    double Pair1 = (double) refCTp1/(double)refCp1;
-    double Pair2 = (double) refCTp2/(double)refCp2;
-    fprintf(stderr,"\t-> Global deamination frequency of C>T and G>A deamination at posiiton 1 is %f and %f\n",Pair1,Pair2);
-  }
-
   fprintf(stderr,"\t-> Fragments or reads skipped due to 'N' %d \n",sampled_skipped);
 
   // free all memory for created sequences
@@ -803,6 +829,7 @@ void* Sampling_threads(void *arg) {
   free(indel->s);
   free(indel);
   indel_dump_free(&IndelDump);
+  free(IndelCols.s);
 
   mrand_destroy(rand_alloc);
   

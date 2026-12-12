@@ -347,10 +347,21 @@ static double *load_mismatch(const char *sub_profile,const char *mismatch_matrix
   return freq;
 }
 
+// the deamination at the ends of the molecules (-m), added up over the threads
+static void print_threads_end_damage(Parsarg_for_Sampling_thread *args,int nthreads){
+  if(!args[0].DoNonBiotin && !args[0].DoBiotin)
+    return;
+  end_damage_t sum = end_damage_t();
+  for (int i = 0; i < nthreads; i++)
+    add_end_damage(&sum,&args[i].EndDamage);
+  print_end_damage(&sum);
+}
+
 // run the sampling threads; one thread runs in this thread
 static void run_threads(Parsarg_for_Sampling_thread *args,int nthreads){
   if(nthreads==1){
     Sampling_threads(args);
+    print_threads_end_damage(args,nthreads);
     return;
   }
   pthread_t *threads = new pthread_t[nthreads];
@@ -362,6 +373,7 @@ static void run_threads(Parsarg_for_Sampling_thread *args,int nthreads){
   for (int i = 0; i < nthreads; i++)
     pthread_join(threads[i],NULL);
   delete[] threads;
+  print_threads_end_damage(args,nthreads);
 }
 
 /*

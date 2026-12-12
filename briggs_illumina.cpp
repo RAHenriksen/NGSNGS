@@ -1,0 +1,154 @@
+#include "briggs_illumina.h"
+#include "mrand.h"
+#include "NGSNGS_misc.h"
+
+#include <cstring>
+#include <cmath>
+
+int briggs_illumina(char *ori,int L,double nv,double lambda,double delta_s,double delta,mrand_t *mr,char **res,int strandR1){
+  /*
+  briggs_illumina - the Briggs et al. 2007 damage model for libraries where both strands of the molecule
+  are sequenced, -m Illumina. Returns 1 if any base was deaminated, else 0.
+
+  The molecule is double-stranded: rasmus is the strand of ori and thorfinn the complementary strand,
+  in the same orientation. Each end has a single-stranded 5' overhang with probability 1/2, of
+  geometric length (lambda), where C becomes T with probability delta_s; the other strand is filled in
+  from it by blunt-end repair, so a C>T on one strand is a G>A on the other. In the double-stranded part
+  a C becomes T with probability delta: with a nick on each strand (m on rasmus, n on thorfinn, each at
+  a position with probability nv), a strand is copied from the other one beyond the other's nick, and
+  the strands are damaged independently between the nicks.
+
+  @param ori       the molecule, 5' to 3' on the + strand; reverse complemented in place if strandR1 is 1
+  @param res       four buffers of L+1 bytes each, zero from position L on, for the four products:
+                   rasmus, thorfinn (reversed to 5' to 3'), and the reverse complements of thorfinn and
+                   rasmus
+  @param strandR1  1 if the molecule is on the - strand
+  */
+  if (strandR1 == 1)
+    ReversComplement(ori);
+
+  // overhang lengths
+  int l = 0;
+  int r = L-1;
+  while (l+r > L-2){
+    l = 0;
+    r = 0;
+    double u_l = mrand_pop(mr);
+    double u_r = mrand_pop(mr);
+    if (u_l > 0.5)
+      l = (int) Random_geometric_k(lambda,mr);
+    if (u_r > 0.5)
+      r = (int) Random_geometric_k(lambda,mr);
+  }
+
+  char *rasmus = res[0];
+  char *thorfinn = res[1];
+  char *thorfinn_rev_comp = res[2];
+  char *rasmus_rev_comp = res[3];
+
+  strncpy(rasmus,ori,L);
+  strncpy(thorfinn,ori,L);
+  Complement(thorfinn);
+
+  int IsDeam = 0;
+
+  // left 5' overhang, on rasmus; thorfinn is filled in from it
+  /*
+    5' CGTATACATAGGCACTATATCGACCACACT 3' rasmus
+    3'        TATCCGTGATATAGCTGGTGTGA 5' thorfinn
+  */
+  for (int i = 0; i<l; i++){
+    if ((rasmus[i] == 'C' || rasmus[i] == 'c') && mrand_pop(mr) < delta_s){
+      rasmus[i] = 'T';
+      thorfinn[i] = 'A';
+      IsDeam = 1;
+    }
+  }
+
+  // right 5' overhang, on thorfinn; rasmus is filled in from it
+  /*
+    5' CGTATACATAGGCACTATATCGACC       3' rasmus
+    3' GCATATGTATCCGTGATATAGCTGGTGTGAC 5' thorfinn
+  */
+  for (int j = 0; j < r; j++){
+    if ((thorfinn[L-j-1] == 'C' || thorfinn[L-j-1] == 'c') && mrand_pop(mr) < delta_s){
+      rasmus[L-j-1] = 'A';
+      thorfinn[L-j-1] = 'T';
+      IsDeam = 1;
+    }
+  }
+
+  if (nv > 0){
+    // the nick on rasmus, m
+    double u_nick_m = mrand_pop(mr);
+    double P_m = nv/((L-l-r-1)*nv+1-nv);
+    int p_nick_m = l;
+    double CumPm = P_m;
+    while ((u_nick_m > CumPm) && (p_nick_m < L-r-1)){
+      CumPm += P_m;
+      p_nick_m +=1;
+    }
+
+    // the nick on thorfinn, n, given m; counted from the other end
+    int p_nick_n = r; // only left unset when the overhangs cover the fragment, and then it is never read
+    double u_nick_n = mrand_pop(mr);
+    double CumPn;
+    if (p_nick_m < L-r-1){
+      p_nick_n = L-p_nick_m-2;
+      CumPn = nv;
+      while((u_nick_n > CumPn) && (p_nick_n < L-l-1)){
+        p_nick_n +=1;
+        CumPn += nv*pow(1-nv,p_nick_m+p_nick_n-L+2);
+      }
+    }
+    else if(p_nick_m == L-r-1){
+      p_nick_n = r;
+      CumPn = nv;
+      while((u_nick_n > CumPn) && (p_nick_n < L-l-1)){
+        p_nick_n +=1;
+        CumPn += nv*pow(1-nv,p_nick_n-r);
+      }
+    }
+
+    for (int i = l; i < L-r; i++){
+      if (i<L-p_nick_n-1 && (rasmus[i] == 'C' || rasmus[i] == 'c')){
+        // before the nick on thorfinn: thorfinn is copied from rasmus
+        if (mrand_pop(mr) < delta){
+          rasmus[i] = 'T';
+          thorfinn[i] = 'A';
+          IsDeam = 1;
+        }
+      }
+      else if (i>p_nick_m && (thorfinn[i] == 'C' || thorfinn[i] == 'c')){
+        // after the nick on rasmus: rasmus is copied from thorfinn
+        if (mrand_pop(mr) < delta){
+          rasmus[i] = 'A';
+          thorfinn[i] = 'T';
+          IsDeam = 1;
+        }
+      }
+      else if(i>=L-p_nick_n-1 && i<=p_nick_m && (rasmus[i] == 'C' || rasmus[i] == 'c')){
+        // between the nicks the strands are damaged independently
+        if (mrand_pop(mr) < delta){
+          rasmus[i] = 'T';
+          IsDeam = 1;
+        }
+      }
+      else if(i>=L-p_nick_n-1 && i<=p_nick_m && (thorfinn[i] == 'C' || thorfinn[i] == 'c')){
+        if (mrand_pop(mr) < delta){
+          thorfinn[i] = 'T';
+          IsDeam = 1;
+        }
+      }
+    }
+  }
+
+  // thorfinn 5' to 3', and the reverse complements of both strands
+  reverseChar(thorfinn,strlen(thorfinn));
+  strcpy(rasmus_rev_comp,rasmus);
+  ReversComplement(rasmus_rev_comp);
+  strcpy(thorfinn_rev_comp,thorfinn);
+  ReversComplement(thorfinn_rev_comp);
+
+  return IsDeam;
+}
