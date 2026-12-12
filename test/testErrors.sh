@@ -188,6 +188,14 @@ else
     echo "OK      amplicon read longer than the quality profile"
 fi
 
+# a quality profile must have a quality on line 1 for each column of the lines of the cycles
+{
+    printf '10\t20\t40\n0.1\t0.01\t0.0001\n'
+    for b in 1 2 3 4 5; do for i in $(seq 1 30); do printf '0.5\t1.0\n'; done; done
+} > ErrQualColumns.txt
+MSG="qualities on line 1" expect_fail "quality profile with more qualities than columns" -i ${IN} -r 10 -l 50 -seq SE -q1 ErrQualColumns.txt -f fq
+rm -f ErrQualColumns.txt
+
 rm -f ${OUT}.* ${OUT}_*
 
 if [ $fails -ne 0 ]; then

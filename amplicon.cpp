@@ -133,8 +133,8 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
   std::string fileout = std::string(Amplicon_out_fp) + suffix;
   const char* filename_out = fileout.c_str();
 
-  // creates the random sampling quality distribution structure
-  ransampl_ws ***QualDist = NULL;
+  // the quality profile (-q), for fasta input only: fastq and sam/bam input have qualities
+  quality_profile_t *QualProfileLoaded = NULL;
 
   
   //generating mismatch matrix from input file -mf
@@ -154,19 +154,13 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
   samFile *amplicon_out_sam = NULL;
   bam_hdr_t *hdr = NULL;
   
-  //create arrays for quality profiles
-  char nt_qual[1024];
-  double nt_err[1024];
-  int inferred_readcycle = 0;
   if(filetype<2){
     // input fa or fastq
     amplicon_in = bgzf_open(Amplicon_in_fp, "r");  
 
     if(filetype < 1){//sample quality scores for fa input
       if(DoSeqErrDist > 0){
-        QualDist = ReadQuality(nt_qual,nt_err,33,QualProfile,inferred_readcycle);
-
-        //QualDist = ReadQuality(nt_qual_r1,ErrArray_r1,outputoffset,freqfile_r1);
+        QualProfileLoaded = quality_profile_load(QualProfile,33);
       }
     }
   }
@@ -258,10 +252,7 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
     amp_thread_struct[i].fixqual = fixqual;
     amp_thread_struct[i].DoSeqErr = DoSeqErr;
     amp_thread_struct[i].DoSeqErrDist = DoSeqErrDist;
-    amp_thread_struct[i].QualDistProfile = QualDist;
-    amp_thread_struct[i].QualCycles = inferred_readcycle;
-    amp_thread_struct[i].NtQual = nt_qual;
-    amp_thread_struct[i].NtErr = nt_err;
+    amp_thread_struct[i].QualProfile = QualProfileLoaded;
       
     // 3) misincorporation matrix
     amp_thread_struct[i].MisMatch = MisMatchFreqArray;
@@ -305,16 +296,8 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
   delete[] mythreads;
   delete[] amp_thread_struct;
 
-  // Delete quality profiles
-  if(QualProfile != NULL && fixqual == 0){
-    for(int base=0;base<5;base++){
-      for(int pos = 0 ; pos< (int) inferred_readcycle;pos++){
-        ransampl_free(QualDist[base][pos]);
-      }
-      delete[] QualDist[base];
-    }
-    delete[] QualDist;
-  }
+  // Delete the quality profile; it is only loaded for fasta input
+  quality_profile_free(QualProfileLoaded);
 
   // Clouse output files
   if(OutFormat == samT || OutFormat == bamT){
@@ -491,7 +474,7 @@ void* ProcessFAFQ(void* args){
         }
         else if(amp_thread_struct->DoSeqErrDist > 0 && amp_thread_struct->fixqual == 0){
           //simulate quality scores from quality score distribution
-          seq_err = sample_qualities(rec.seq.s,qual.s,rec.seq.l,amp_thread_struct->QualDistProfile,amp_thread_struct->QualCycles,amp_thread_struct->NtQual,mr,amp_thread_struct->DoSeqErr,ErrProbTypeOffset);
+          seq_err = sample_qualities(rec.seq.s,qual.s,rec.seq.l,amp_thread_struct->QualProfile,mr,amp_thread_struct->DoSeqErr);
         }
         else{
           fprintf(stderr,"\t-> Conflicting parameters with both a quality profile (-q) and fixed quality score (-qs)\n");

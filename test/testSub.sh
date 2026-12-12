@@ -45,6 +45,15 @@ ${AMP} -a ../../data/amplicon/amplicon_in.fq.gz -m Roche454,0.024,0.36,0.68,0.00
 handle_error
 ${AMP} -a ../../data/amplicon/amplicon_in.bam -m Illumina,0.024,0.36,0.68,0.0097 -f fq -s 1 -t 1 -o AmpliconBamIlluminaPMD
 handle_error
+# -q is used for fasta input only; with fastq or bam input amplicon used to crash at the end, before
+# the output was closed
+for input in fq.gz bam; do
+    ${AMP} -a ../../data/amplicon/amplicon_in.${input} -q ../../data/quality/acc_freq_l150_r1.txt.gz -f fq -s 1 -t 1 -o AmpliconQualInput
+    handle_error
+    n=$(($(wc -l < AmpliconQualInput.fq)/4))
+    if [ "$n" -ne 1000 ]; then echo "amplicon -q with ${input} input wrote $n reads, not 1000"; exit 1; fi
+done
+rm -f AmpliconQualInput.fq
 
 #${PRG} -i ${IN} -r 1000 -t 1 -s 1 -l 100 -seq SE -qs 40 -ne -m Illumina,0.024,0.36,0.68,0.0097 -f fq -o L1000PEDeamin
 #handle_error

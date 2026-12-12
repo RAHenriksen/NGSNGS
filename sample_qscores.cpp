@@ -25,21 +25,21 @@ static struct Phred2ProbInit{
   }
 } phred2prob_init;
 
-ransampl_ws ***ReadQuality(char *ntqual, double *ErrProb, int ntcharoffset,const char *freqfile,int &inferredreadcycle){
+quality_profile_t *quality_profile_load(const char *freqfile,int ntcharoffset){
   /*
-  ReadQuality - reads quality scores and error probabilities from the input frequency file and sets up alias sampling distributions for cycle specific sequencing error depending on nucleotide
- 
-  @param ntqual            A character array where nucleotide quality scores will be stored.
-  @param ErrProb           An array where error probabilities corresponding to each read position will be stored.
-  @param ntcharoffset      An integer offset to adjust quality scores.
-  @param freqfile          Path to the input frequency file containing quality score data.
-  @param inferredreadcycle Reference to an integer where the inferred read cycle count will be stored.
-  
-  @return                  A 3D array of pointers (`ransampl_ws ***`) representing the alias method 
-                           workspaces set up for each of the 5 bins representing possible nucleotide substitution errors (A,G,C,T,N) given read positions.
-  */
+  quality_profile_load - reads a nucleotide quality profile and sets up an alias sampler of the qualities
+  for each base and cycle.
 
-  // Allocate memory for the 3D array of distribution
+  @param freqfile     the profile (.txt or .txt.gz)
+  @param ntcharoffset added to the qualities: 33 for fastq, 0 for sam/bam/cram
+  @return             the profile; free it with quality_profile_free
+  */
+  quality_profile_t *q = new quality_profile_t();
+  q->offset = ntcharoffset;
+  char *ntqual = q->nt_qual;
+  double *ErrProb = q->err;
+
+  // the samplers of each base and cycle
   ransampl_ws ***dists = new ransampl_ws**[5];
 
   // Read lines from the file and store them in the vector
@@ -55,7 +55,7 @@ ransampl_ws ***ReadQuality(char *ntqual, double *ErrProb, int ntcharoffset,const
     all_lines.push_back(strdup(buf));
   gzclose(gz);
 
-  inferredreadcycle = (all_lines.size()-2)/5; // Infer the number of sequencing cycles from the input data
+  int inferredreadcycle = (all_lines.size()-2)/5; // the number of cycles
 
   // Loop over each of the 5 bins
   int nbins = -1;
@@ -110,14 +110,18 @@ ransampl_ws ***ReadQuality(char *ntqual, double *ErrProb, int ntcharoffset,const
   ntqual[0] = (char) (atoi(strtok(all_lines[0],"\n\t "))+ntcharoffset);
   char *qualtok = NULL;
   while(((qualtok=strtok(NULL,"\n\t ")))){
+    if(qualidx >= QUALITY_PROFILE_MAXBINS)
+      die("The quality profile '%s' has more than %d qualities",freqfile,QUALITY_PROFILE_MAXBINS);
     ntqual[qualidx++] = (char) (atoi(qualtok)+ntcharoffset);
   }
+  if(qualidx != nbins)
+    die("The quality profile '%s' has %d qualities on line 1 but %d columns on the lines of the cycles",freqfile,qualidx,nbins);
   int Err_idx = 1;
 
   // Parse the error probabilities from the second line
   ErrProb[0] = atof(strtok(all_lines[1],"\n\t"));
   char *Errtok = NULL;
-  while ((Errtok=strtok (NULL,"\n\t"))){
+  while ((Errtok=strtok (NULL,"\n\t")) && Err_idx < QUALITY_PROFILE_MAXBINS){
     ErrProb[Err_idx++] = (double) atof(Errtok);
   }
 
@@ -125,8 +129,22 @@ ransampl_ws ***ReadQuality(char *ntqual, double *ErrProb, int ntcharoffset,const
   for (unsigned long i = 0; i < all_lines.size(); i++){
     free(all_lines[i]);
   }
-  
-  return dists;
+
+  q->dist = dists;
+  q->cycles = inferredreadcycle;
+  return q;
+}
+
+void quality_profile_free(quality_profile_t *q){
+  if(q == NULL)
+    return;
+  for(int base=0;base<5;base++){
+    for(int pos=0;pos<q->cycles;pos++)
+      ransampl_free(q->dist[base][pos]);
+    delete[] q->dist[base];
+  }
+  delete[] q->dist;
+  delete q;
 }
 
 // a sequencing error: the base becomes one of the other three (any of the four for N), with the
@@ -137,29 +155,26 @@ static void sequencing_error(char *base,int inbase,mrand_t *mr){
   *base = intToRef[outbase];
 }
 
-int sample_qualities(char *bases,char *quals,int len,ransampl_ws ***ws,int ncycles,const char *nt_quals,
-                     mrand_t *mr,int sim_error,int offset){
+int sample_qualities(char *bases,char *quals,int len,const quality_profile_t *q,mrand_t *mr,int sim_error){
   /*
   sample_qualities - draws a quality score for each base from a quality profile (-q, -q1, -q2), by base
   and position, and with sim_error turns a base into a sequencing error with the error probability of
   its quality.
 
   @param bases     the read, changed in place by sequencing errors
-  @param quals     where the qualities are written (len characters, with offset added)
-  @param ws        the samplers of the profile, ws[base][position], from ReadQuality
-  @param ncycles   the number of positions of the profile; a longer read is an error
-  @param nt_quals  the quality of each column of the profile, with offset added
+  @param quals     where the qualities are written (len characters, with the offset of the profile added)
+  @param q         the profile, from quality_profile_load; a read longer than its cycles is an error
   @return          1 if a sequencing error was made, else 0
   */
-  if(len > ncycles)
-    die("A read of %d bases is longer than the %d cycles of the quality profile",len,ncycles);
+  if(len > q->cycles)
+    die("A read of %d bases is longer than the %d cycles of the quality profile",len,q->cycles);
   int seq_err = 0;
   for(int i=0;i<len;i++){
     double dtemp1 = mrand_pop(mr);
     double dtemp2 = mrand_pop(mr);
     int inbase = refToInt[(unsigned char)bases[i]];
-    quals[i] = nt_quals[ransampl_draw2(ws[inbase][i],dtemp1,dtemp2)];
-    if(sim_error && mrand_pop(mr) < phred2Prob[(unsigned char)quals[i]-offset]){
+    quals[i] = q->nt_qual[ransampl_draw2(q->dist[inbase][i],dtemp1,dtemp2)];
+    if(sim_error && mrand_pop(mr) < phred2Prob[(unsigned char)quals[i]-q->offset]){
       sequencing_error(&bases[i],inbase,mr);
       seq_err = 1;
     }
@@ -194,7 +209,6 @@ int main(int argc, char **argv){
   char ntquals[1024];
   double errorArray[1024];
   int maxreadcycles = 150;
-  //ransampl_ws ***ws = ReadQuality(ntquals,errorArray,33,profile_fname);
   mrand_t *mr = mrand_alloc(3,88);
   char bases[30];
   char qscores[30];

@@ -6,6 +6,7 @@
 #include "NGSNGS_cli.h"
 #include "fasta_sampler.h"
 #include "NGSNGS_misc.h"
+#include "sample_qscores.h"
 
 struct Parsarg_for_Sampling_thread{
   fasta_sampler *reffasta;
@@ -20,19 +21,14 @@ struct Parsarg_for_Sampling_thread{
   double distparam2;
   int LengthType;
 
-  char *NtQual_r1;
-  char *NtQual_r2;
-  ransampl_ws ***QualDist_r1;
-  ransampl_ws ***QualDist_r2;
+  const quality_profile_t *qual_r1; // the quality profiles (-q1, -q2); NULL with -qs
+  const quality_profile_t *qual_r2;
   int FixedQual_r1r2;
   int qsreadcycle;
   
   double* MisMatch;
   int doMisMatchErr;
   int MisLength;
-
-  double *NtErr_r1;
-  double *NtErr_r2;
 
   int64_t threadseed;
   size_t reads;

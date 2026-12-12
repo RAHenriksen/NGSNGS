@@ -586,9 +586,9 @@ void* Sampling_threads(void *arg) {
             has_seqerr |= sample_fixed_quality(seq_r2,qual_r2,struct_obj->FixedQual_r1r2,strlen(seq_r2),rand_alloc,struct_obj->DoSeqErr,ErrProbTypeOffset);
         }
         else{
-          has_seqerr = sample_qualities(seq_r1,qual_r1,strlen(seq_r1),struct_obj->QualDist_r1,struct_obj->maxreadlength,struct_obj->NtQual_r1,rand_alloc,struct_obj->DoSeqErr,ErrProbTypeOffset);
+          has_seqerr = sample_qualities(seq_r1,qual_r1,strlen(seq_r1),struct_obj->qual_r1,rand_alloc,struct_obj->DoSeqErr);
           if (PE==struct_obj->SeqType)
-            has_seqerr |= sample_qualities(seq_r2,qual_r2,strlen(seq_r2),struct_obj->QualDist_r2,struct_obj->maxreadlength,struct_obj->NtQual_r2,rand_alloc,struct_obj->DoSeqErr,ErrProbTypeOffset);
+            has_seqerr |= sample_qualities(seq_r2,qual_r2,strlen(seq_r2),struct_obj->qual_r2,rand_alloc,struct_obj->DoSeqErr);
         }
         // the sequencing error flag and the duplicate number, in the name so PCR duplicates (-dup) differ
         snprintf(READ_ID+strlen(READ_ID),512-strlen(READ_ID),"%d_F%d",has_seqerr,FragNo);

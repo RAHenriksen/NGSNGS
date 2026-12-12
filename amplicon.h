@@ -11,6 +11,7 @@
 #include "add_indels.h"
 #include "amplicon_cli.h"
 #include "NGSNGS_misc.h"
+#include "sample_qscores.h"
 #include <htslib/kstring.h>
 #include <htslib/sam.h>
 
@@ -31,10 +32,7 @@ struct struct_for_amplicon_threads{
   int fixqual;
   int DoSeqErr;
   int DoSeqErrDist;
-  ransampl_ws ***QualDistProfile;
-  int QualCycles; // the number of positions of the quality profile
-  char *NtQual;
-  double *NtErr;
+  const quality_profile_t *QualProfile; // -q, loaded for fasta input only
 
   double* MisMatch;
   int MisLength;

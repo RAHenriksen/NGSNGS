@@ -40,14 +40,6 @@ struct output_files{
   htsThreadPool pool;
 };
 
-// the nucleotide quality profiles (-q1/-q2) for read 1 and read 2
-struct quality_profiles{
-  ransampl_ws ***dist[2];  // NULL if not used
-  int cycles[2];           // number of cycles in each profile, to free dist
-  char nt_qual[2][1024];
-  double err[2][1024];
-};
-
 /*
   The reference to simulate from: the whole genome, the chromosomes of -chr, the regions of -bed
   or everything but the regions of -bed-complement. bedfilesample is set if the sequences are
@@ -303,31 +295,6 @@ static void close_outputs(output_files *out){
   free(out->fmt);
 }
 
-// the quality profiles -q1 (and -q2 for paired-end); not used with a fixed quality score (-qs)
-static void load_quality(quality_profiles *q,const char *qual_profile1,const char *qual_profile2,
-                         int fixed_qual,seqtype_e seq_type,int qualstringoffset){
-  q->dist[0] = q->dist[1] = NULL;
-  q->cycles[0] = q->cycles[1] = 0;
-  if(qual_profile1 == NULL || fixed_qual != 0)
-    return;
-  q->dist[0] = ReadQuality(q->nt_qual[0],q->err[0],qualstringoffset,qual_profile1,q->cycles[0]);
-  if(PE==seq_type)
-    q->dist[1] = ReadQuality(q->nt_qual[1],q->err[1],qualstringoffset,qual_profile2,q->cycles[1]);
-}
-
-static void free_quality(quality_profiles *q){
-  for(int r=0;r<2;r++){
-    if(q->dist[r] == NULL)
-      continue;
-    for(int base=0;base<5;base++){
-      for(int pos=0;pos<q->cycles[r];pos++)
-        ransampl_free(q->dist[r][base][pos]);
-      delete[] q->dist[r][base];
-    }
-    delete[] q->dist[r];
-  }
-}
-
 // the misincorporation frequencies of -mf or -m3 (a metaDMG bdamage.gz file); -Dumpm3 writes -m3 converted
 static double *load_mismatch(const char *sub_profile,const char *mismatch_matrix,const char *m3_dump,int *cyclelength){
   double *freq = new double[LENS];
@@ -414,6 +381,15 @@ void simulate_reads(arg_struct *mypars){
     return;
   }
 
+  // the quality profiles -q1 (and -q2 for paired-end); not used with a fixed quality score (-qs); before
+  // the output files are opened, so a profile that is not valid leaves no files
+  quality_profile_t *qual[2] = {NULL,NULL};
+  if(mypars->qual_profile1 != NULL && mypars->fixed_qual == 0){
+    qual[0] = quality_profile_load(mypars->qual_profile1,mypars->qual_offset);
+    if(PE==mypars->seq_type)
+      qual[1] = quality_profile_load(mypars->qual_profile2,mypars->qual_offset);
+  }
+
   // 2) the output files and what the sampling threads read
   output_files out;
   open_outputs(&out,mypars->out_name,mypars->out_format,mypars->seq_type,mypars->compress_threads,mypars->reference,reffasta,mypars->command,NGSNGS_VERSION);
@@ -426,9 +402,6 @@ void simulate_reads(arg_struct *mypars){
     frag_freq = new double[LENS];
     fraglen_read_file(no_elem,frag_len,frag_freq,mypars->length_file);
   }
-
-  quality_profiles qual;
-  load_quality(&qual,mypars->qual_profile1,mypars->qual_profile2,mypars->fixed_qual,mypars->seq_type,mypars->qual_offset);
 
   // a poly-X tail (-p) is one nucleotide; 'F' means none
   char polynucleotide = (mypars->poly != NULL && strlen(mypars->poly) == 1) ? mypars->poly[0] : 'F';
@@ -475,12 +448,8 @@ void simulate_reads(arg_struct *mypars){
 
     // quality scores and sequencing errors
     a->DoSeqErr = mypars->do_seq_err;
-    a->NtQual_r1 = qual.nt_qual[0];
-    a->NtQual_r2 = qual.nt_qual[1];
-    a->QualDist_r1 = qual.dist[0];
-    a->QualDist_r2 = qual.dist[1];
-    a->NtErr_r1 = qual.err[0];
-    a->NtErr_r2 = qual.err[1];
+    a->qual_r1 = qual[0];
+    a->qual_r2 = qual[1];
     a->FixedQual_r1r2 = mypars->fixed_qual;
     a->qsreadcycle = mypars->cycle_length;
     a->maxreadlength = mypars->read_cycle;
@@ -523,7 +492,8 @@ void simulate_reads(arg_struct *mypars){
   for(int i=0;i<nthreads;i++)
     free(args[i].list_of_reads);
   delete[] args;
-  free_quality(&qual);
+  quality_profile_free(qual[0]);
+  quality_profile_free(qual[1]);
   delete[] frag_freq;
   delete[] frag_len;
   delete[] mismatch_freq;
