@@ -96,6 +96,16 @@ each with a fixed quality score of 30. The output is `example.fq`.
 The paired-end example writes `pairs_R1.fq` and `pairs_R2.fq`.
 Use a different output prefix for each run to keep earlier results.
 
+**Simulate ancient DNA.** Add `-m` to model postmortem deamination and
+replace `-l 100` with `-lf data/length/size_dist.txt.gz` to sample shorter
+fragments (median 64 bases). With `-qs 30` and no cycle limit, each read
+spans the entire fragment.
+
+```bash
+./ngsngs -i data/reference/hg19_mt_sub.fa.gz -r 1000 -seq SE -f fq -qs 30 \
+    -lf data/length/size_dist.txt.gz -m Illumina,0.024,0.36,0.68,0.0097 -o ancient
+```
+
 ## Common options
 
 | Option | What to choose |
