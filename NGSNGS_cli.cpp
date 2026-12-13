@@ -90,9 +90,10 @@ arg_struct *getpars(int argc,char ** argv){
     ksprintf(&kstr,"%s ",argv[i]);
   mypars->command = kstr.s;
 
+  cli_options options;
   ++argv;
   while(*argv){
-    if(strcasecmp("-f",*argv)==0 || strcasecmp("--format",*argv)==0){
+    if(options.match(*argv,"-f","--format")){
       char *tok = option_value(argv);
       // every value is checked: an unknown one after a known one used to be ignored
       if(strcasecmp("fa",tok)==0 || strcasecmp("fasta",tok)==0)
@@ -113,46 +114,46 @@ arg_struct *getpars(int argc,char ** argv){
         die("Output format not recognized, provide -f | --format : <fa, fa.gz, fq, fq.gz, sam, bam, cram>.");
       }
     }
-    else if(strcasecmp("-i",*argv)==0 || strcasecmp("--input",*argv)==0){
+    else if(options.match(*argv,"-i","--input")){
       mypars->reference = strdup(option_value(argv));
     }
-    else if(strcasecmp("-vcf",*argv)==0 || strcasecmp("-bcf",*argv)==0){
+    else if(options.match(*argv,"-vcf","-bcf")){
       mypars->vcf_file = strdup(option_value(argv));
     }
-    else if(strcasecmp("-t",*argv)==0 || strcasecmp("--threads",*argv)==0){
+    else if(options.match(*argv,"-t","--threads")){
       long long t = parse_integer("-t",option_value(argv));
       if (t < 1 || t > 1000){die("-t/--threads must be a number of threads from 1 to 1000, not %lld",t);}
       mypars->threads = (int) t;
     }
-    else if(strcasecmp("-t2",*argv)==0 || strcasecmp("--threads2",*argv)==0){
+    else if(options.match(*argv,"-t2","--threads2")){
       compress_t_y_n = 1; //yes the compression are using the threads
       long long t = parse_integer("-t2",option_value(argv));
       if (t < 0 || t > 1000){die("-t2/--threads2 must be a number of threads from 0 to 1000, not %lld",t);}
       mypars->compress_threads = (int) t;
     }
-    else if(strcasecmp("-r",*argv)==0 || strcasecmp("--reads",*argv)==0){
+    else if(options.match(*argv,"-r","--reads")){
       long long r = parse_integer("-r",option_value(argv));
       if (r <= 0){die("Unable to utilize the desired number of reads to simulate (-r), use integers above 0.");}
       mypars->nreads = (size_t) r;
     }
-    else if(strcasecmp("-bl",*argv)==0 || strcasecmp("--bufferlength",*argv)==0){
+    else if(options.match(*argv,"-bl","--bufferlength")){
       long long b = parse_integer("-bl",option_value(argv));
       if (b < 1){die("-bl/--bufferlength must be above 0, not %lld",b);}
       mypars->buffer_length = b;
     }
-    else if(strcasecmp("-c",*argv)==0 || strcasecmp("--coverage",*argv)==0){
+    else if(options.match(*argv,"-c","--coverage")){
       mypars->coverage = parse_number("-c",option_value(argv));
       if (mypars->coverage <= 0.0){die("Unable to utilize the desired number for depth of coverage (-c), use values above 0.");}
     }
-    else if(strcasecmp("-o",*argv)==0 || strcasecmp("--output",*argv)==0){
+    else if(options.match(*argv,"-o","--output")){
       mypars->out_name = strdup(option_value(argv));
     }
-    else if(strcasecmp("-s",*argv)==0 || strcasecmp("--seed",*argv)==0){
+    else if(options.match(*argv,"-s","--seed")){
       mypars->seed_arg = parse_seed(option_value(argv));
       mypars->seed = mypars->seed_arg*1000;
       mypars->seed_given = 1;
     }
-    else if(strcasecmp("-seq",*argv)==0 || strcasecmp("--sequencing",*argv)==0){
+    else if(options.match(*argv,"-seq","--sequencing")){
       char * tok = option_value(argv);
       
       if(strcasecmp("SE",tok)==0 || strcasecmp("se",tok)==0 || strcasecmp("single",tok)==0 || strcasecmp("single-end",tok)==0)
@@ -162,38 +163,35 @@ arg_struct *getpars(int argc,char ** argv){
       else
 	      die("Sequence type not recognized. provide either SE (single-end) or PE (paired-end).");
     }
-    else if(strcasecmp("-a1",*argv)==0 || strcasecmp("--adapter1",*argv)==0){
+    else if(options.match(*argv,"-a1","--adapter1")){
       mypars->adapter1 = strdup(option_value(argv));
     }
-    else if(strcasecmp("-a2",*argv)==0 || strcasecmp("--adapter2",*argv)==0){
+    else if(options.match(*argv,"-a2","--adapter2")){
       mypars->adapter2 = strdup(option_value(argv));
     }
-    else if(strcasecmp("-q1",*argv)==0 || strcasecmp("--quality1",*argv)==0){
+    else if(options.match(*argv,"-q1","--quality1")){
       mypars->qual_profile1 = strdup(option_value(argv));
     }
-    else if(strcasecmp("-q2",*argv)==0 || strcasecmp("--quality2",*argv)==0){
+    else if(options.match(*argv,"-q2","--quality2")){
       mypars->qual_profile2 = strdup(option_value(argv));
     }
-    else if(strcasecmp("-qs",*argv)==0 || strcasecmp("--qualityscore",*argv)==0){
+    else if(options.match(*argv,"-qs","--qualityscore")){
       mypars->fixed_qual = parse_fixed_quality(option_value(argv));
     }
-    else if(strcasecmp("-mf",*argv)==0 || strcasecmp("--mismatch",*argv)==0){
+    else if(options.match(*argv,"-mf","--mismatch")){
       mypars->sub_profile = strdup(option_value(argv));
     }
     else if(strcasecmp("-m3",*argv)==0 || strcasecmp("--mismatchmatrix",*argv)==0 || strcasecmp("-Dumpm3",*argv)==0){
       die("%s has been removed: convert the metaDMG mismatch matrix with 'metaDMG-cpp print' and misc/MetaMisConvert, and give the result with -mf",*argv);
     }
-    else if(strcasecmp("-ne",*argv)==0 || strcasecmp("--noerror",*argv)==0){
+    else if(options.match(*argv,"-ne","--noerror")){
       mypars->do_seq_err = 0;//"F";
     }
-    else if(strcasecmp("-na",*argv)==0 || strcasecmp("--noalign",*argv)==0){
+    else if(options.match(*argv,"-na","--noalign")){
       mypars->align = 0;
     }
-    else if(strcasecmp("-m",*argv)==0 || strcasecmp("--model",*argv)==0){
+    else if(options.match(*argv,"-m","--model")){
       char *tok = option_value(argv);
-      // one model: a second -m used to run the Illumina model with the parameters of the last -m
-      if(mypars->pmd_illumina != NULL || mypars->pmd_roche454 != NULL)
-        die("-m/--model is given more than once; give one damage model");
       char* model_string = strdup(tok);
       char* model = strtok(model_string,",");
       char* params = strtok(NULL, "");
@@ -216,38 +214,38 @@ arg_struct *getpars(int argc,char ** argv){
       }
       free(model_string);
     }
-    else if(strcasecmp("-dup",*argv)==0 || strcasecmp("--duplicates",*argv)==0){
+    else if(options.match(*argv,"-dup","--duplicates")){
       const char *val = option_value(argv);
       if(strcmp(val,"1")==0 || strcmp(val,"2")==0 || strcmp(val,"4")==0)
         mypars->duplicates = atoi(val);
       else
         die("-dup/--duplicates must be 1, 2 or 4 (reads per molecule with -m Illumina), not '%s'",val);
     }
-    else if(strcasecmp("-cl",*argv)==0 || strcasecmp("--cycle",*argv)==0){
+    else if(options.match(*argv,"-cl","--cycle")){
       long long v = parse_integer("-cl",option_value(argv));
       if (v < 1 || v > INT_MAX){die("Unable to simulate reads of the desired cycle length (-cl), use integers above 0.");}
       mypars->cycle_length = (int) v;
     }
-    else if(strcasecmp("-l",*argv)==0 || strcasecmp("--length",*argv)==0){
+    else if(options.match(*argv,"-l","--length")){
       long long v = parse_integer("-l",option_value(argv));
       if (v < 1 || v > INT_MAX){die("Unable to simulate reads of the desired fixed length (-l), use integers above 0.");}
       mypars->frag_length = (int) v;
     }
-    else if(strcasecmp("-lf",*argv)==0 || strcasecmp("--lengthfile",*argv)==0){
+    else if(options.match(*argv,"-lf","--lengthfile")){
       mypars->length_file = strdup(option_value(argv));
     }
-    else if(strcasecmp("-ld",*argv)==0 || strcasecmp("--lengthdist",*argv)==0){
+    else if(options.match(*argv,"-ld","--lengthdist")){
       mypars->length_dist = strdup(option_value(argv));
     }
-    else if(strcasecmp("-ll",*argv)==0 || strcasecmp("--lowerlimit",*argv)==0){
+    else if(options.match(*argv,"-ll","--lowerlimit")){
       long long v = parse_integer("-ll",option_value(argv));
       if (v < 30 || v > INT_MAX){die("Unable to simulate reads of the desired lower limit length (-ll), use integers above 30, default = 30.");}
       mypars->lower_limit = (int) v;
     }
-    else if(strcasecmp("-chr",*argv)==0 || strcasecmp("--chromosomes",*argv)==0){
+    else if(options.match(*argv,"-chr","--chromosomes")){
       mypars->chromosomes = strdup(option_value(argv));
     }
-    else if(strcasecmp("-p",*argv)==0 || strcasecmp("--poly",*argv)==0){
+    else if(options.match(*argv,"-p","--poly")){
       mypars->poly = strdup(option_value(argv));
       if(strcasecmp("A",mypars->poly)!=0 && 
       strcasecmp("G",mypars->poly)!=0 &&
@@ -255,58 +253,62 @@ arg_struct *getpars(int argc,char ** argv){
       strcasecmp("T",mypars->poly)!=0 &&
       strcasecmp("N",mypars->poly)!=0){die("Nucleotide for poly(x) homopolymers not recognized, provide -p : <A,G,C,T,N>.");}
     }
-    else if(strcasecmp("-id",*argv)==0 || strcasecmp("--indiv",*argv)==0){
+    else if(options.match(*argv,"-id","--indiv")){
       long long v = parse_integer("-id",option_value(argv));
       if (v < 0 || v > INT_MAX){die("-id/--indiv must be the index of an individual of the vcf file, from 0, not %lld",v);}
       mypars->indiv_idx = (int) v;
     }
-    else if(strcasecmp("-name",*argv)==0 || strcasecmp("--headername",*argv)==0){
+    else if(options.match(*argv,"-name","--headername")){
       mypars->indiv_name = strdup(option_value(argv));;
     }
-    else if(strcasecmp("-rng",*argv)==0 || strcasecmp("--rand",*argv)==0){
+    else if(options.match(*argv,"-rng","--rand")){
       mypars->rng_type = parse_rng(option_value(argv));
     }
-    else if(strcasecmp("-indel",*argv)==0){
+    else if(options.match(*argv,"-indel")){
       mypars->indel = strdup(option_value(argv));
       parse_four_numbers("-indel","InsProb,DelProb,InsParam,DelParam",mypars->indel,mypars->indel_param);
       check_indel_params(mypars->indel_param);
     }
-    else if(strcasecmp("-DumpVCF",*argv)==0){
+    else if(options.match(*argv,"-DumpVCF")){
       mypars->vcf_dump = strdup(option_value(argv));
     }
-    else if(strcasecmp("-DumpIndel",*argv)==0){
+    else if(options.match(*argv,"-DumpIndel")){
       mypars->indel_dump = strdup(option_value(argv));
     }
-    else if(strcasecmp("-mr",*argv)==0 || strcasecmp("--mutationrate",*argv)==0){
+    else if(options.match(*argv,"-mr","--mutationrate")){
       mypars->mutation_rate = parse_number("-mr",option_value(argv));
       if (mypars->mutation_rate < 0 || mypars->mutation_rate > 1){die("-mr/--mutationrate must be a rate per nucleotide from 0 to 1, not %g",mypars->mutation_rate);}
     }
-    else if(strcasecmp("-g",*argv)==0 || strcasecmp("--generations",*argv)==0){
+    else if(options.match(*argv,"-g","--generations")){
       long long v = parse_integer("-g",option_value(argv));
       if (v < 1 || v > INT_MAX){die("-g/--generations must be a number of generations from 1, not %lld",v);}
       mypars->generations = (int) v;
     }
-    else if(strcasecmp("-v",*argv)==0 || strcasecmp("--variations",*argv)==0){
+    else if(options.match(*argv,"-v","--variations")){
       long long v = parse_integer("-v",option_value(argv));
       if (v < 1){die("-v/--variations must be a number of variations from 1, not %lld",v);}
       mypars->ref_variations = (size_t) v;
     }
-    else if(strcasecmp("-DumpVar",*argv)==0){
+    else if(options.match(*argv,"-DumpVar")){
       mypars->variant_dump = strdup(option_value(argv));
     }
-    else if(strcasecmp("-circ",*argv)==0 || strcasecmp("--circular",*argv)==0){
+    else if(options.match(*argv,"-circ","--circular")){
       mypars->sim_mode = 1;
     }
-    else if(strcasecmp("-flanking",*argv)==0 || strcasecmp("--flanking",*argv)==0){
+    else if(options.match(*argv,"-flanking","--flanking")){
       long long v = parse_integer("-flanking",option_value(argv));
       if (v < -1 || v > LONG_MAX){die("-flanking must be -1 (the whole genome) or a number of nucleotides >= 0, not %lld",v);}
       mypars->flanking_region = (long) v;
       flanking_given = 1;
     }
-    else if(strcasecmp("-bed",*argv)==0 || strcasecmp("--bed",*argv)==0){
+    else if(options.match(*argv,"-bed","--bed")){
+      if(mypars->bed_file)
+        die("-bed and -bed-complement cannot be combined");
       mypars->bed_file = strdup(option_value(argv));
     }
-    else if(strcasecmp("-bed-complement",*argv)==0 || strcasecmp("--bed-complement",*argv)==0){
+    else if(options.match(*argv,"-bed-complement","--bed-complement")){
+      if(mypars->bed_file)
+        die("-bed and -bed-complement cannot be combined");
       mypars->bed_file = strdup(option_value(argv));
       mypars->mask_bed = 1;
     }

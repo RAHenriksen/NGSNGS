@@ -24,9 +24,9 @@ expect_fail(){
         echo "FAILED  $name: accepted (exit 0)"; fails=$((fails+1))
     elif [ $e -ge 128 ]; then
         echo "FAILED  $name: crashed (exit $e)"; fails=$((fails+1))
-    elif ls ${OUT}.f* ${OUT}_* ${OUT}.*am > /dev/null 2>&1; then
+    elif compgen -G "${OUT}.f*" >/dev/null || compgen -G "${OUT}_*" >/dev/null || compgen -G "${OUT}.*am" >/dev/null; then
         echo "FAILED  $name: wrote output"; fails=$((fails+1))
-    elif [ -n "$MSG" ] && ! grep -qF "$MSG" ${OUT}.log.txt; then
+    elif [ -n "$MSG" ] && ! grep -qF -- "$MSG" ${OUT}.log.txt; then
         # MSG=<text> expect_fail ...: the error message must contain the text
         echo "FAILED  $name: no message '$MSG'"; fails=$((fails+1))
     else
@@ -84,9 +84,9 @@ MSG="use integers above 0" expect_fail "-cl 0"            -i ${IN} -l 100 -cl 0 
 MSG="must be above 0" expect_fail "-bl 0"                 -i ${IN} -l 100 -bl 0 $B
 # adapters and poly-X fill the reads up to the read cycle length, which whole fragments do not have
 # (fasta output, or -qs without -cl); they used to be added to some fragments, and -p crashed
-MSG="fasta output has the whole fragments" expect_fail "-a1 with fasta output"    -i ${IN} -ld Uni,30,150 -seq SE -r 50 -f fa -a1 AAAAAAAAAACCCCC -o ${OUT}
-MSG="give the read cycle length with -cl" expect_fail "-p with -qs and no -cl"    -i ${IN} -ld Uni,30,150 -seq SE -r 50 -f fq -qs 30 -p G -o ${OUT}
-MSG="give the read cycle length with -cl" expect_fail "-a2 with -qs and no -cl"   -i ${IN} -l 100 -seq PE -r 50 -f fq -qs 30 -a1 AAAA -a2 CCCC -o ${OUT}
+MSG="fasta output has the whole fragments" expect_fail "-a1 with fasta output"    -i ${IN} -ld Uni,30,150 -seq SE -r 50 -f fa -a1 AAAAAAAAAACCCCC
+MSG="give the read cycle length with -cl" expect_fail "-p with -qs and no -cl"    -i ${IN} -ld Uni,30,150 -seq SE -r 50 -f fq -qs 30 -p G
+MSG="give the read cycle length with -cl" expect_fail "-a2 with -qs and no -cl"   -i ${IN} -l 100 -seq PE -r 50 -f fq -qs 30 -a1 AAAA -a2 CCCC
 MSG="must be an integer" expect_fail "-v snp"            -i ${IN} -l 100 -v snp $B
 MSG="from 0 to 1" expect_fail "-mr 2"                     -i ${IN} -l 100 -mr 2 $B
 MSG="from 1" expect_fail "-g 0"                           -i ${IN} -l 100 -mr 0.001 -g 0 $B
@@ -337,8 +337,17 @@ AMP=${AMP:-../../amplicon}
 MSG="must be a number, not '100x'" expect_fail "-ld Norm,100x,20"        -i ${IN} -ld Norm,100x,20 $B
 MSG="takes 2 parameters" expect_fail "-ld with a trailing comma"         -i ${IN} -ld Norm,100,20, $B
 MSG="must be an integer" expect_fail "-ld Uni,40.9,180"                   -i ${IN} -ld Uni,40.9,180 $B
-MSG="Output format not recognized" expect_fail "-f fq -f bogus"          -i ${IN} -l 100 $B -f bogus
-MSG="Sequence type not recognized" expect_fail "-seq SE -seq bogus"      -i ${IN} -l 100 $B -seq bogus
+MSG="Output format not recognized" expect_fail "-f bogus" -f bogus
+MSG="Sequence type not recognized" expect_fail "-seq bogus" -seq bogus
+# Repeated options are rejected before the second value can replace the first.
+for extra in "-f sam" "-seq PE" "-r 8" "-l 60" "-qs 42" "-t 3" "-r 10" "--reads 10" "--READS 8" "-f bogus" "-seq bogus" "-ne --noerror" "-vcf a -bcf b" "-indel 0,0,0,0 -indel 0,0,0,0"; do
+    MSG="given more than once" expect_fail "duplicate $extra" -i ${IN} -l 100 $B $extra
+done
+MSG="-r/--reads is given more than once" expect_fail "long then short" --reads 4 -r 4
+MSG="cannot be combined" expect_fail "conflicting BED modes" -bed a -bed-complement b
+for extra in "-f sam" "--format fq" "--threads 1" "-ne --noerror" "--amplicon ${AIN}" "--output ${OUT}"; do
+    PRG=${AMP} MSG="given more than once" expect_fail "amplicon duplicate $extra" -a ${AIN} -t 1 -f fq $extra
+done
 MSG="given more than once" expect_fail "-m twice"                        -i ${IN} -l 100 $B -m Roche454,0.024,0.36,0.68,0.0097 -m Illumina,0.024,0.36,0.68,0.0097
 
 # -chr: a name not in the reference is skipped (it used to crash the names after it), one given twice used once
@@ -404,7 +413,10 @@ ok "amplicon keeps IUPAC codes of reverse reads" test "$(${AMP} -a AmpRecs.sam -
 ok "amplicon leaves out secondary and supplementary records" test "$(samtools view -c AmpRecsOut.sam)" = 3
 ok "amplicon makes = in the CIGAR of a changed read M" test "$(samtools view AmpRecsOut.sam | awk '$1 ~ /^r2/{print $6}')" = 10M
 ok "amplicon keeps QUAL * in sam" test "$(samtools view AmpRecsOut.sam | awk '$1 ~ /^r3/{print $11}')" = "*"
-PRG=${AMP} MSG="has no qualities" expect_fail "amplicon QUAL * to fastq without -qs" -a AmpRecs.sam -f fq
+# Missing QUAL is detected while reading the third primary record, after opening the output.
+${AMP} -a AmpRecs.sam -o AmpMissingQual -f fq > /dev/null 2> AmpMissingQual.log
+e=$?
+ok "amplicon QUAL * to fastq without -qs" test "$e" -eq 1 -a "$(grep -c 'has no qualities' AmpMissingQual.log)" -eq 1
 rm -f AmpRecsFq.*; ${AMP} -a AmpRecs.sam -o AmpRecsFq -f fq -qs 30 -s 1 > /dev/null 2>&1
 ok "amplicon QUAL * to fastq with -qs" test "$(awk 'NR%4==1 && /^@r3/{getline; getline; getline; print}' AmpRecsFq.fq)" = "??????????"
 

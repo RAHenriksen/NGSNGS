@@ -1,6 +1,7 @@
 #include <cctype>
 #include <algorithm>
 #include <cstring>
+#include <strings.h>
 #include <cstdio>
 #include <cstdarg>
 #include <cstdlib>
@@ -149,6 +150,14 @@ void Complement(char* seq) {
   for (; *seq; ++seq) {
     *seq = nt_complement.c[(unsigned char)*seq];
   }
+}
+
+bool cli_options::match(const char *arg,const char *name,const char *alias){
+  if(strcasecmp(arg,name) != 0 && (!alias || strcasecmp(arg,alias) != 0))
+    return false;
+  if(!seen.insert(name).second)
+    die("%s%s%s is given more than once",name,alias ? "/" : "",alias ? alias : "");
+  return true;
 }
 
 char *option_value(char **&argv){

@@ -36,9 +36,10 @@ argStruct *amplicongetpars(int argc,char ** argv){
     ksprintf(&kstr,"%s ",argv[i]);
   mypars->CommandRun = kstr.s;
 
+  cli_options options;
   ++argv;
   while(*argv){
-    if(strcasecmp("-f",*argv)==0 || strcasecmp("--format",*argv)==0){
+    if(options.match(*argv,"-f","--format")){
       char *tok = option_value(argv);
       if(strcasecmp("fa",tok)==0 || strcasecmp("fasta",tok)==0)
 	      mypars->OutFormat = faT;
@@ -56,13 +57,13 @@ argStruct *amplicongetpars(int argc,char ** argv){
         die("Output format not recognized, provide -f | --format : <fa, fa.gz, fq, fq.gz, sam, bam, cram>.");
       }
     }
-    else if(strcasecmp("-a",*argv)==0 || strcasecmp("--amplicon",*argv)==0){
+    else if(options.match(*argv,"-a","--amplicon")){
       mypars->Amplicon_in_pars = strdup(option_value(argv));
     }
-    else if(strcasecmp("-o",*argv)==0 || strcasecmp("--output",*argv)==0){
+    else if(options.match(*argv,"-o","--output")){
       mypars->Amplicon_out_pars = strdup(option_value(argv));
     }
-    else if(strcasecmp("-m",*argv)==0 || strcasecmp("--model",*argv)==0){
+    else if(options.match(*argv,"-m","--model")){
       char *tok = option_value(argv);
       char* ModelString = strdup(tok);
       char* BriggsModel = strtok(ModelString,",");
@@ -85,7 +86,7 @@ argStruct *amplicongetpars(int argc,char ** argv){
       mypars->BriggsBiotin = strdup(Params);
       free(ModelString);
     }
-    else if(strcasecmp("-t",*argv)==0 || strcasecmp("--threads",*argv)==0){
+    else if(options.match(*argv,"-t","--threads")){
       const char *val = option_value(argv);
       char *end = NULL;
       long t = strtol(val,&end,10);
@@ -93,30 +94,30 @@ argStruct *amplicongetpars(int argc,char ** argv){
         die("-t/--threads must be a number of threads from 1 to 1000, not '%s'",val);
       mypars->Threads = (int) t;
     }
-    else if(strcasecmp("-s",*argv)==0 || strcasecmp("--seed",*argv)==0){
+    else if(options.match(*argv,"-s","--seed")){
       mypars->SeedArg = parse_seed(option_value(argv));
       mypars->Seed = mypars->SeedArg*1000;
       mypars->SeedGiven = 1;
     }
-    else if(strcasecmp("-mf",*argv)==0 || strcasecmp("--mismatch",*argv)==0){
+    else if(options.match(*argv,"-mf","--mismatch")){
       mypars->SubProfile = strdup(option_value(argv));
     }
-    else if(strcasecmp("-indel",*argv)==0){
+    else if(options.match(*argv,"-indel")){
       mypars->Indel = strdup(option_value(argv));
       float checked[4];
       parse_four_numbers("-indel","InsProb,DelProb,InsParam,DelParam",mypars->Indel,checked);
       check_indel_params(checked);
     }
-    else if(strcasecmp("-rng",*argv)==0 || strcasecmp("--rand",*argv)==0){
+    else if(options.match(*argv,"-rng","--rand")){
       mypars->rng_type = parse_rng(option_value(argv));
     }
-    else if(strcasecmp("-qs",*argv)==0 || strcasecmp("--qualityscore",*argv)==0){
+    else if(options.match(*argv,"-qs","--qualityscore")){
       mypars->fixqual = parse_fixed_quality(option_value(argv));
     }
-    else if(strcasecmp("-ne",*argv)==0 || strcasecmp("--noerror",*argv)==0){
+    else if(options.match(*argv,"-ne","--noerror")){
       mypars->DoSeqErr = 0;//"F";
     }
-    else if(strcasecmp("-q",*argv)==0 || strcasecmp("--quality",*argv)==0){
+    else if(options.match(*argv,"-q","--quality")){
       mypars->QualProfile = strdup(option_value(argv));
     }
     else{

@@ -7,6 +7,8 @@
 #include <htslib/vcf.h>
 #include <htslib/bgzf.h>
 #include <cstdint>
+#include <set>
+#include <string>
 
 void ReversComplement(char* seq);
 
@@ -76,6 +78,13 @@ int parse_fixed_quality(const char *val);
 
 // print "Error: <message>" and exit(1); printf-style
 [[noreturn]] void die(const char *fmt,...) __attribute__((format(printf,1,2)));
+
+// One per parser invocation. Both spellings share the first name as their key.
+class cli_options {
+  std::set<std::string> seen;
+public:
+  bool match(const char *arg,const char *name,const char *alias = nullptr);
+};
 
 // The value of the command line option *argv: steps argv on to it, or stops with an error if the
 // command line ends at the option
