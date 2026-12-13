@@ -20,6 +20,13 @@ gzip -dc ${IN} > ${REF} && samtools faidx ${REF} || { echo "FAILED  could not ma
 
 fail(){ echo "FAILED  $1"; exit 1; }
 
+# A deletion may leave a single base. Bound CPU time in case overhang sampling hangs again.
+(ulimit -t 15; "${PRG}" -i "${IN}" -r 500 -t 1 -s 5 -l 40 -seq SE -f fa \
+    -indel 0,0.05,0,0.02 -m Illumina,0.024,0.36,0.68,0.0097 -o IndelShort) \
+    > /dev/null 2> IndelShort.log || fail "Illumina after deletions"
+awk '!/^>/{n++; if(length($0)<20) bad++} END{exit (n!=500 || bad)}' IndelShort.fa || fail "short reads after deletions"
+echo "OK      Illumina after deletions: 500 reads of at least 20 bases"
+
 # check_aligned <name> <sam/bam> <expected records>: the mapped records line up with the reference
 check_aligned(){
     samtools calmd -u "$2" ${REF} 2>/dev/null | samtools view -F 4 - | awk -F '\t' -v name="$1" -v want="$3" '

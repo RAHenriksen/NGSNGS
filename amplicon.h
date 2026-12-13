@@ -21,6 +21,7 @@ struct struct_for_amplicon_threads{
   samFile* amplicon_in_sam;
   samFile* amplicon_out_sam; 
   bam_hdr_t *hdr;
+  const hts_pos_t *circular_lengths; // indexed by tid, zero for linear references
   int filetype;
   int threadid;
   char* Briggs;

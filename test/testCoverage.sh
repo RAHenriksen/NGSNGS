@@ -83,6 +83,19 @@ else
     echo "OK      -bed warns once about a chromosome not in the reference"
 fi
 
+# UCSC directives are not intervals, but their names and prefixes can be contigs.
+{
+    for chrom in track1 browser2 track browser; do
+        printf '>%s\n' "$chrom"
+        printf 'ACGT%.0s' {1..25}; echo
+    done
+} > CovBedNames.fa
+printf 'track name=example\nbrowser position track1:1-100\n' > CovRegionsNames.bed
+for chrom in track1 browser2 track browser; do
+    printf '%s\t0\t100\n' "$chrom" >> CovRegionsNames.bed
+done
+expect_reads "BED contigs named like UCSC directives" 80 -i CovBedNames.fa -bed CovRegionsNames.bed -c 10 -l 50 -seq SE
+
 rm -f ${OUT}.* ${OUT}_* CovRegions*.bed
 
 if [ $fails -ne 0 ]; then

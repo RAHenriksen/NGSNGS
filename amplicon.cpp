@@ -47,7 +47,7 @@ static pthread_mutex_t amplicon_read_mutex = PTHREAD_MUTEX_INITIALIZER;
 // (CIGAR), but the mate fields of its mate (PNEXT, TLEN, MC) were left as in the input. The reads are
 // changed one by one (a mate may be in another thread), so each primary paired read is kept here, and
 // fix_mate_fields sets the mate fields from it once all reads are written
-struct amplicon_mate_t{ int32_t tid; hts_pos_t pos; int reverse, unmapped; std::string cigar; };
+struct amplicon_mate_t{ int32_t tid; hts_pos_t pos, template_pos; int reverse, unmapped; std::string cigar; };
 static std::unordered_map<std::string,amplicon_mate_t> amplicon_mates;
 static pthread_mutex_t amplicon_mates_mutex = PTHREAD_MUTEX_INITIALIZER;
 static int amplicon_fix_mates = 0;
@@ -58,12 +58,13 @@ static std::string amplicon_mate_key(const bam1_t *b,int mate){
   return std::string(bam_get_qname(b)) + ((read1 != mate) ? "/1" : "/2");
 }
 
-static void amplicon_keep_mate(const bam1_t *b){
+static void amplicon_keep_mate(const bam1_t *b,hts_pos_t template_pos){
   if(!(b->core.flag & BAM_FPAIRED) || (b->core.flag & (BAM_FSECONDARY|BAM_FSUPPLEMENTARY)))
     return;
   amplicon_mate_t m;
   m.tid = b->core.tid;
   m.pos = b->core.pos;
+  m.template_pos = template_pos;
   m.reverse = (b->core.flag & BAM_FREVERSE) != 0;
   m.unmapped = (b->core.flag & BAM_FUNMAP) != 0;
   kstring_t c = {0,0,NULL};
@@ -82,7 +83,7 @@ static void amplicon_keep_mate(const bam1_t *b){
   leftmost to the rightmost aligned base of the pair, positive for the leftmost read, 0 unless both
   are mapped to the same sequence). An unmapped read placed with its mapped mate moves with it.
 */
-static void fix_mate_fields(const char *tmp_name,const char *out_name,const char *mode){
+static void fix_mate_fields(const char *tmp_name,const char *out_name,const char *mode,const std::vector<hts_pos_t> &circular_lengths){
   samFile *in = sam_open(tmp_name,"r");
   if(in == NULL)
     die("Could not open %s to set the mate fields",tmp_name);
@@ -109,15 +110,21 @@ static void fix_mate_fields(const char *tmp_name,const char *out_name,const char
           b->core.mpos = b->core.pos;
         }
         b->core.flag = (b->core.flag & ~(BAM_FMREVERSE|BAM_FMUNMAP)) | (m.reverse ? BAM_FMREVERSE : 0) | (m.unmapped ? BAM_FMUNMAP : 0);
+        hts_pos_t input_tlen = b->core.isize;
         b->core.isize = 0;
         if(!unmapped && !m.unmapped && b->core.tid == m.tid){
           uint32_t *mc = NULL; size_t mc_m = 0;
           ssize_t n_mc = sam_parse_cigar(m.cigar.c_str(),NULL,&mc,&mc_m);
-          hts_pos_t mend = m.pos + (n_mc > 0 ? bam_cigar2rlen(n_mc,mc) : 1);
+          hts_pos_t mend = m.template_pos + (n_mc > 0 ? bam_cigar2rlen(n_mc,mc) : 1);
           free(mc);
-          hts_pos_t end = bam_endpos(b);
-          hts_pos_t left = std::min(b->core.pos,m.pos), right = std::max(end,mend);
-          int leftmost = b->core.pos < m.pos || (b->core.pos == m.pos && (b->core.flag & BAM_FREAD1));
+          // POS and PNEXT are wrapped, but both ends of the template must be
+          // measured on the same continuous interval, even for long inserts.
+          bool circular = circular_lengths[b->core.tid] > 0;
+          hts_pos_t start = circular ? amplicon_mates.at(amplicon_mate_key(b,0)).template_pos : b->core.pos;
+          hts_pos_t end = start + (bam_endpos(b)-b->core.pos);
+          hts_pos_t left = std::min(start,m.template_pos), right = std::max(end,mend);
+          bool first = circular && input_tlen != 0 ? input_tlen > 0 : (b->core.flag & BAM_FREAD1);
+          bool leftmost = start < m.template_pos || (start == m.template_pos && first);
           b->core.isize = leftmost ? right-left : -(right-left);
         }
         uint8_t *tag = bam_aux_get(b,"MC");
@@ -352,6 +359,16 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
     }
   }
 
+  // Read the topology once before the workers share the header.
+  std::vector<hts_pos_t> circular_lengths;
+  if(amplicon_fix_mates){
+    circular_lengths.resize(sam_hdr_nref(hdr),0);
+    kstring_t tp = {0,0,NULL};
+    for(int tid=0;tid<sam_hdr_nref(hdr);tid++)
+      if(sam_hdr_find_tag_pos(hdr,"SQ",tid,"TP",&tp) == 0 && !strcmp(tp.s,"circular"))
+        circular_lengths[tid] = sam_hdr_tid2len(hdr,tid);
+    free(tp.s);
+  }
   amplicon_next_read = 0;
   if(filetype<2)
     amplicon_kseq = kseq_init(amplicon_in);
@@ -377,6 +394,7 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
     amp_thread_struct[i].amplicon_in_sam = amplicon_in_sam;
     amp_thread_struct[i].amplicon_out_sam = amplicon_out_sam;
     amp_thread_struct[i].hdr = hdr;
+    amp_thread_struct[i].circular_lengths = circular_lengths.data();
 
     amp_thread_struct[i].threadid = i;
     amp_thread_struct[i].Seed = seed; 
@@ -453,7 +471,7 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
   if(close_failed)
     die("Could not finish writing the output file: the disk may be full, or a file size limit reached");
   if(amplicon_fix_mates){
-    fix_mate_fields(filename_out,fileout_final.c_str(),mode);
+    fix_mate_fields(filename_out,fileout_final.c_str(),mode,circular_lengths);
     amplicon_mates.clear();
   }
   // close input files
@@ -894,6 +912,17 @@ void* ProcessBAM(void* args){
         cigar = NewCigar.data();
         n_cigar = NewCigar.size();
       }
+      hts_pos_t template_pos = out_pos;
+      if(amplicon_fix_mates && tid >= 0 && !(flag & BAM_FUNMAP)){
+        hts_pos_t len = amp_thread_struct->circular_lengths[tid];
+        if(len > 0){
+          // Negative TLEN identifies the trailing read. Use the original
+          // coordinates to detect a wrap before a leading deletion moves POS.
+          if(paired && tid == mtid && isize < 0 && pos < mpos)
+            template_pos += len;
+          out_pos %= len;
+        }
+      }
       std::vector<uint32_t> MatchCigar;
       if((ReadDeam || FragMisMatch || has_indels || seq_err) && n_cigar > 0){
         cigar_eq_to_match(cigar,n_cigar,MatchCigar);
@@ -934,7 +963,7 @@ void* ProcessBAM(void* args){
       }
 
       if(amplicon_fix_mates)
-        amplicon_keep_mate(aln_out);
+        amplicon_keep_mate(aln_out,template_pos);
       pthread_mutex_lock(&amplicon_write_mutex);
       write_sam_or_die(amplicon_out_sam, hdr, aln_out);
       pthread_mutex_unlock(&amplicon_write_mutex);

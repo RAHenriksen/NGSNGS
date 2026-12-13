@@ -396,6 +396,10 @@ void* Sampling_threads(void *arg) {
     int FragTotal = 4;
     int iter = 1; //iterating through all fragments
     if(struct_obj->DoNonBiotin){
+      // Deletions can leave one base. No pair of overhangs can satisfy
+      // left + right <= length - 2, and this read would be discarded anyway.
+      if(fragmentLength < 2)
+        continue;
       //For the none-biotin briggs model we need to store 4 fragments with slightly different deaminations patterns
       if((size_t)fragmentLength+1 > BriggsCap)
         BriggsCap = grow_all_zeroed(BriggsBufs,4,BriggsCap,(size_t)fragmentLength+1);

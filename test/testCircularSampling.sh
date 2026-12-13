@@ -119,3 +119,47 @@ END {
     if (n != 4000 || bad || !across) { printf "FAILED: -circ sam: %d of %d records with POS, PNEXT or TLEN wrong or not in the reference (%d across the end)\n", bad, n, across; exit 1 }
     printf "OK: -circ sam: POS and PNEXT within 1..LN, %d of %d reads across the end\n", across, n
 }' "$out/circ_pos.sam"
+
+# Measure both mates relative to the original fragment start, independent of
+# output order. Deletions can move POS across the origin and shorten TLEN.
+AMP=${AMP:-../amplicon}
+for rate in 0 0.2; do
+    "$AMP" -a "$out/circ_pos.sam" -f bam -t 2 -s 5 -indel "0,$rate,0,1" \
+        -o "$out/mates" > "$out/mates.log" 2>&1
+    samtools view "$out/mates.bam" > "$out/mates.sam"
+    awk -v rate="$rate" '
+    /^@/ {next}
+    NR==FNR {
+        if ($9>0) origin[$1]=$4
+        old[$1,$2]=$4
+        next
+    }
+    {
+        n++
+        if (!($1 in origin) || $4<1 || $4>100 || $8<1 || $8>100) bad++
+        if ($4 < old[$1,$2]) wrapped++
+        if (!rate && ($4!=old[$1,$2] || ($9!=40 && $9!=-40))) bad++
+        start=($4-origin[$1]+100)%100
+        span=0; cigar=$6
+        while (match(cigar,/^[0-9]+[MD]/)) {
+            span+=substr(cigar,1,RLENGTH-1)
+            cigar=substr(cigar,RLENGTH+1)
+        }
+        if (cigar!="") bad++
+        if ($9>0) {
+            left[$1]=start; pos[$1]=$4; mate[$1]=$8; tlen[$1]=$9
+        } else {
+            right[$1]=start+span; revpos[$1]=$4; revmate[$1]=$8; revlen[$1]=$9
+        }
+    }
+    END {
+        for (id in origin)
+            if (tlen[id]!=right[id]-left[id] || tlen[id]!=-revlen[id] ||
+                mate[id]!=revpos[id] || revmate[id]!=pos[id]) bad++
+        if (n!=4000 || bad || (rate && !wrapped)) {
+            printf "FAILED: circular mate fields: %d records, %d errors, %d shifted past end\n",n,bad,wrapped
+            exit 1
+        }
+        printf "OK: circular mate fields: %d records, deletion rate %s, %d shifted past end\n",n,rate,wrapped
+    }' "$out/circ_pos.sam" "$out/mates.sam"
+done

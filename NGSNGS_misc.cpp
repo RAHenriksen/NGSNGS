@@ -285,8 +285,7 @@ BedEntry* readBedFile(const char* filename, int* entryCount){
   while (gzgets(file, line, sizeof(line))) {
     lineno++;
     line[strcspn(line,"\r\n")] = '\0';
-    // skip empty lines, comments and the track/browser lines of the UCSC browser
-    if (line[0] == '\0' || line[0] == '#' || strncmp(line,"track",5) == 0 || strncmp(line,"browser",7) == 0)
+    if (line[0] == '\0' || line[0] == '#')
       continue;
 
     // dynamically reallocate the entry capacity
@@ -306,8 +305,13 @@ BedEntry* readBedFile(const char* filename, int* entryCount){
     BedEntry *e = &bedentries[tmpcount];
     char fmt[32];
     snprintf(fmt,sizeof(fmt),"%%%ds %%d %%d",MAX_CHROM_NAME_LEN-1);
-    if (sscanf(line, fmt, e->chromosome, &e->start, &e->end) != 3)
+    int fields = sscanf(line, fmt, e->chromosome, &e->start, &e->end);
+    if (fields != 3){
+      // A BED interval takes precedence even on a contig named track or browser.
+      if(fields >= 1 && (!strcmp(e->chromosome,"track") || !strcmp(e->chromosome,"browser")))
+        continue;
       die("Line %d of the bed file '%s' is not <chromosome> <start> <end>: '%.60s'",lineno,filename,line);
+    }
     if (e->start < 0 || e->end <= e->start)
       die("Line %d of the bed file '%s' has start %d and end %d; the start must be 0 or more and below the end",lineno,filename,e->start,e->end);
     
