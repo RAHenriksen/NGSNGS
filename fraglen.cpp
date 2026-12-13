@@ -157,11 +157,10 @@ fraglen_t *fraglen_alloc(int type,double par1,double par2,int no_row,double* Fre
   fp->noRow = type == 1 ? no_row : 0;
   fp->Frag_len = type == 1 ? FragArray : NULL;
   fp->Frequency = type == 1 ? FreqArray : NULL;
-  // -ld uses its own stream. A thread seed below 2^32 (all seeds of -s up to 2147483) gets 2^32 added,
-  // as before; a larger one is mixed, which gives a seed that no thread of the run has in practice.
-  // -lf still uses the thread's seed, which keeps its output unchanged for now.
+  // Both -lf and -ld draw lengths independently of the fragment start.
+  // Set bit 32 for small nonnegative thread seeds; mix the others as for -ld.
   int64_t seed = Thread_Seed;
-  if(type >= 2){
+  if(type != 0){
     if(Thread_Seed >= 0 && Thread_Seed < ((int64_t)1 << 32))
       seed = ((int64_t)1 << 32) | Thread_Seed;
     else

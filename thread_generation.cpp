@@ -160,7 +160,9 @@ static void add_stochastic_variants(fasta_sampler *reffasta,double mutationrate,
     bgzf_mt(dump_fp,2,256);
   }
 
-  mrand_t *mutation_rand = mrand_alloc(rng_type,seed);
+  // Separate mutations from thread 0's fragment starts before mrand_alloc
+  // mixes the seed. Length sampling uses bit 32 for small seeds.
+  mrand_t *mutation_rand = mrand_alloc(rng_type,seed ^ (1LL << 33));
   for (size_t i = 0; i < num_variations;){
     int chr_idx = fasta_sampler_draw_chr(reffasta,mutation_rand);
 

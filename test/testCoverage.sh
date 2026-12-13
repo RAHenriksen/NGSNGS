@@ -50,13 +50,14 @@ expect_reads "-c with -vcf"                 100   -i ${MT} -c 10 -l 50 -seq SE -
 # short reference long fragments fit less often, which lowers the depth.
 printf '30\t0.5\n90\t1.0\n' > CovLen_30_90.txt
 expect_depth(){
-    # expect_depth <description> <ngsngs arguments...>: 10x of MT (500 nt), within 2%
+    # At 10x the 30/50 nt mixture gives just 125 draws (2.24% relative
+    # standard deviation). Use 1000x to keep sampling noise below the 2% tolerance.
     name=$1; shift
     rm -f ${OUT}.* ${OUT}_*
-    ${PRG} -i ${MT} -chr MT -c 10 "$@" -s 1 -t 1 -o ${OUT} > /dev/null 2> ${OUT}.log.txt
+    ${PRG} -i ${MT} -chr MT -c 1000 "$@" -s 1 -t 1 -o ${OUT} > /dev/null 2> ${OUT}.log.txt
     e=$?
     depth=$(cat ${OUT}*.f* 2> /dev/null | awk '/^[>@]/{getline; n+=length($0)} END{printf "%.2f", n/500}')
-    if [ $e -ne 0 ] || ! awk -v d=$depth 'BEGIN{exit !(d > 9.8 && d < 10.2)}'; then
+    if [ $e -ne 0 ] || ! awk -v d=$depth 'BEGIN{exit !(d > 980 && d < 1020)}'; then
         echo "FAILED  $name: depth $depth, exit $e"; fails=$((fails+1))
     else
         echo "OK      $name: depth $depth"
