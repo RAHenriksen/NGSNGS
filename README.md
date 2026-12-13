@@ -151,4 +151,4 @@ Rasmus Amund Henriksen, Lei Zhao and Thorfinn Sand Korneliussen.
 </details>
 
 Feedback, bug reports and feature requests are welcome.
-Contact [Rasmus Amund Henriksen](mailto:rasmus.henriksen@sund.ku.dk).
+Contact [tskorneliussen@sund.ku.dk](mailto:tskorneliussen@sund.ku.dk).
