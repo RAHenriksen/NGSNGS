@@ -3,6 +3,7 @@
 #include <cstdio>
 #include "NGSNGS_misc.h"
 #include <cstring>
+#include <climits>
 #include <cstdlib>
 #include <iostream>
 #include "version.h"
@@ -118,23 +119,31 @@ arg_struct *getpars(int argc,char ** argv){
       mypars->vcf_file = strdup(option_value(argv));
     }
     else if(strcasecmp("-t",*argv)==0 || strcasecmp("--threads",*argv)==0){
-      mypars->threads = atoi(option_value(argv));
+      long long t = parse_integer("-t",option_value(argv));
+      if (t < 1 || t > 1000){die("-t/--threads must be a number of threads from 1 to 1000, not %lld",t);}
+      mypars->threads = (int) t;
       if (mypars->threads < 1){die("Unable to utilize the provided number of threads, use integers above 0.");}
     }
     else if(strcasecmp("-t2",*argv)==0 || strcasecmp("--threads2",*argv)==0){
       compress_t_y_n = 1; //yes the compression are using the threads
-      mypars->compress_threads = atoi(option_value(argv));
+      long long t = parse_integer("-t2",option_value(argv));
+      if (t < 0 || t > 1000){die("-t2/--threads2 must be a number of threads from 0 to 1000, not %lld",t);}
+      mypars->compress_threads = (int) t;
       if (mypars->compress_threads < 0){die("Unable to utilize the provided number of threads, use integers above 0.");}
     }
     else if(strcasecmp("-r",*argv)==0 || strcasecmp("--reads",*argv)==0){
-      mypars->nreads = atol(option_value(argv));
+      long long r = parse_integer("-r",option_value(argv));
+      if (r <= 0){die("Unable to utilize the desired number of reads to simulate (-r), use integers above 0.");}
+      mypars->nreads = (size_t) r;
       if (mypars->nreads <= 0){die("Unable to utilize the desired number of reads to simulate (-r), use integers above 0.");}
     }
     else if(strcasecmp("-bl",*argv)==0 || strcasecmp("--bufferlength",*argv)==0){
-      mypars->buffer_length = atol(option_value(argv));
+      long long b = parse_integer("-bl",option_value(argv));
+      if (b < 1){die("-bl/--bufferlength must be above 0, not %lld",b);}
+      mypars->buffer_length = b;
     }
     else if(strcasecmp("-c",*argv)==0 || strcasecmp("--coverage",*argv)==0){
-      mypars->coverage = atof(option_value(argv));
+      mypars->coverage = parse_number("-c",option_value(argv));
       if (mypars->coverage <= 0.0){die("Unable to utilize the desired number for depth of coverage (-c), use values above 0.");}
     }
     else if(strcasecmp("-o",*argv)==0 || strcasecmp("--output",*argv)==0){
@@ -214,11 +223,15 @@ arg_struct *getpars(int argc,char ** argv){
         die("-dup/--duplicates must be 1, 2 or 4 (reads per molecule with -m Illumina), not '%s'",val);
     }
     else if(strcasecmp("-cl",*argv)==0 || strcasecmp("--cycle",*argv)==0){
-      mypars->cycle_length = atoi(option_value(argv));
+      long long v = parse_integer("-cl",option_value(argv));
+      if (v < 1 || v > INT_MAX){die("Unable to simulate reads of the desired cycle length (-cl), use integers above 0.");}
+      mypars->cycle_length = (int) v;
       if (mypars->cycle_length < 0.0){die("Unable to simulate reads of the desired cycle length (-cl), use integers above 0.");}
     }
     else if(strcasecmp("-l",*argv)==0 || strcasecmp("--length",*argv)==0){
-      mypars->frag_length = atoi(option_value(argv));
+      long long v = parse_integer("-l",option_value(argv));
+      if (v < 1 || v > INT_MAX){die("Unable to simulate reads of the desired fixed length (-l), use integers above 0.");}
+      mypars->frag_length = (int) v;
       if (mypars->frag_length < 0.0){die("Unable to simulate reads of the desired fixed length (-l), use integers above 0.");}
     }
     else if(strcasecmp("-lf",*argv)==0 || strcasecmp("--lengthfile",*argv)==0){
@@ -228,7 +241,9 @@ arg_struct *getpars(int argc,char ** argv){
       mypars->length_dist = strdup(option_value(argv));
     }
     else if(strcasecmp("-ll",*argv)==0 || strcasecmp("--lowerlimit",*argv)==0){
-      mypars->lower_limit = atoi(option_value(argv));
+      long long v = parse_integer("-ll",option_value(argv));
+      if (v < 30 || v > INT_MAX){die("Unable to simulate reads of the desired lower limit length (-ll), use integers above 30, default = 30.");}
+      mypars->lower_limit = (int) v;
       if (mypars->lower_limit < 30.0){die("Unable to simulate reads of the desired lower limit length (-ll), use integers above 30, default = 30.");}
     }
     else if(strcasecmp("-chr",*argv)==0 || strcasecmp("--chromosomes",*argv)==0){

@@ -65,6 +65,20 @@ expect_fail "-lf file missing"             -i ${IN} -lf nofile.txt $B
 expect_fail "-lf missing column"           -i ${IN} -lf ErrLF_MissingColumn.txt $B
 expect_fail "-lf not cumulative"           -i ${IN} -lf ErrLF_Decreasing.txt $B
 expect_fail "-lf too many lines"           -i ${IN} -lf ErrLF_TooLong.txt $B
+# negative lengths used to loop for ever, and atoi/atol read "-1" and "abc" as numbers
+printf '%s\t1\n' -40 > ErrLF_Negative.txt
+printf '40\tabc\n80\t1\n' > ErrLF_BadFreq.txt
+MSG="only negative lengths" expect_fail "-ld of negative lengths" -i ${IN} -ld Norm,-100,1 $B
+MSG="must be a positive integer" expect_fail "-lf negative length" -i ${IN} -lf ErrLF_Negative.txt $B
+MSG="must be a number from 0 to 1" expect_fail "-lf frequency not a number" -i ${IN} -lf ErrLF_BadFreq.txt $B
+MSG="use integers above 0" expect_fail "-r -1"            -i ${IN} -l 100 -r -1 -t 1 -s 1 -seq SE -qs 30 -f fq
+MSG="must be an integer" expect_fail "-r abc"             -i ${IN} -l 100 -r abc -t 1 -s 1 -seq SE -qs 30 -f fq
+MSG="must be an integer" expect_fail "-r 10x"             -i ${IN} -l 100 -r 10x -t 1 -s 1 -seq SE -qs 30 -f fq
+MSG="must be a number" expect_fail "-c abc"               -i ${IN} -l 100 -c abc -t 1 -s 1 -seq SE -qs 30 -f fq
+MSG="from 1 to 1000" expect_fail "-t 0"                   -i ${IN} -l 100 -r 10 -t 0 -s 1 -seq SE -qs 30 -f fq
+MSG="must be an integer" expect_fail "-l 50.5"            -i ${IN} -l 50.5 $B
+MSG="use integers above 0" expect_fail "-cl 0"            -i ${IN} -l 100 -cl 0 $B
+MSG="must be above 0" expect_fail "-bl 0"                 -i ${IN} -l 100 -bl 0 $B
 MSG="does not reach 1" expect_fail "-q1 not cumulative" -i ${IN} -l 50 -r 10 -t 1 -s 1 -seq SE -f fq -q1 ErrQ_Decreasing.txt
 MSG="shorter than 20 nt are discarded" expect_fail "-q1 with 10 cycles" -i ${IN} -l 50 -r 10 -t 1 -s 1 -seq SE -f fq -q1 ErrQ_TenCycles.txt
 MSG="shorter than 20 nt are discarded" expect_fail "-cl below 20" -i ${IN} -l 100 -cl 15 $B

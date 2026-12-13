@@ -1,6 +1,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <climits>
 #include <zlib.h>
 
 #include "fraglen.h"
@@ -56,10 +57,10 @@ void fraglen_read_file(int& number,int*& Length,double*& Frequency,const char* f
   Frequency[0] = 0;
   while(gzgets(gz,buf,LENS)){
     lineno++;
-    char *len = strtok(buf,"\n\t ");
+    char *len = strtok(buf,"\r\n\t ");
     if(len == NULL)
       continue; // empty line
-    char *freq = strtok(NULL,"\n\t ");
+    char *freq = strtok(NULL,"\r\n\t ");
     if(freq == NULL){
       fprintf(stderr,"\t-> Line %d of the fragment length file '%s' needs a length and a cumulative frequency\n",lineno,filename);
       exit(1);
@@ -68,8 +69,18 @@ void fraglen_read_file(int& number,int*& Length,double*& Frequency,const char* f
       fprintf(stderr,"\t-> The fragment length file '%s' has more than %d entries\n",filename,LENS-1);
       exit(1);
     }
-    Length[n] = atoi(len);
-    Frequency[n] = atof(freq);
+    char *end_len = NULL, *end_freq = NULL;
+    long l = strtol(len,&end_len,10);
+    Frequency[n] = strtod(freq,&end_freq);
+    if(*end_len != '\0' || l < 1 || l > INT_MAX){
+      fprintf(stderr,"\t-> Line %d of the fragment length file '%s': the length must be a positive integer, not '%s'\n",lineno,filename,len);
+      exit(1);
+    }
+    if(*end_freq != '\0' || !(Frequency[n] >= 0 && Frequency[n] <= 1)){
+      fprintf(stderr,"\t-> Line %d of the fragment length file '%s': the cumulative frequency must be a number from 0 to 1, not '%s'\n",lineno,filename,freq);
+      exit(1);
+    }
+    Length[n] = (int) l;
     if(Frequency[n] < Frequency[n-1]){
       fprintf(stderr,"\t-> Line %d of the fragment length file '%s': frequencies must be cumulative (non-decreasing)\n",lineno,filename);
       exit(1);
@@ -102,9 +113,16 @@ int fraglen_draw(fraglen_t *sf){
   @param sf: The sampler from fraglen_alloc.
   @return: The fragment length.
   */
+  // a distribution of (nearly) only negative lengths, e.g. -ld Norm,-100,1, used to loop for ever
+  const int max_redraws = 100000;
   int res;
+  int redraws = 0;
   do{
     res = fraglen_draw_once(sf);
+    if(res < 0 && sf->type != 0 && ++redraws >= max_redraws){
+      fprintf(stderr,"Error: No fragment length of 0 or more in %d draws from the length distribution (-ld): it gives (nearly) only negative lengths\n",max_redraws);
+      exit(1);
+    }
   }while(res < 0 && sf->type != 0);
   return res;
 }

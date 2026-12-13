@@ -16,6 +16,7 @@
 #include <htslib/bgzf.h>
 #include "fasta_sampler.h"
 #include <cerrno>
+#include <cmath>
 #include <unistd.h>
 
 /*
@@ -52,6 +53,29 @@ int parse_rng(const char *val){
     return -1;
   }
   return (int) r;
+}
+
+long long parse_integer(const char *opt,const char *val){
+  /*
+    parse_integer - the integer value of an option; anything else (atoi and atol read "abc" as 0 and
+    "-1" into a size_t as 18446744073709551615) is an error. The range is checked by the caller.
+  */
+  char *endp = NULL;
+  errno = 0;
+  long long v = strtoll(val,&endp,10);
+  if(endp == val || *endp != '\0' || errno == ERANGE)
+    die("%s must be an integer, not '%s'",opt,val);
+  return v;
+}
+
+double parse_number(const char *opt,const char *val){
+  // parse_number - as parse_integer, for a (finite) number
+  char *endp = NULL;
+  errno = 0;
+  double v = strtod(val,&endp);
+  if(endp == val || *endp != '\0' || errno == ERANGE || !std::isfinite(v))
+    die("%s must be a number, not '%s'",opt,val);
+  return v;
 }
 
 int parse_fixed_quality(const char *val){

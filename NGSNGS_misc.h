@@ -56,6 +56,9 @@ void parse_four_numbers(const char *opt,const char *what,const char *str,float o
 void check_briggs_params(const float p[4]);
 // -indel: InsProb in [0,1), DelProb, InsParam and DelParam in [0,1]
 void check_indel_params(const float p[4]);
+// the value of an option as an integer or a finite number; anything else is an error
+long long parse_integer(const char *opt,const char *val);
+double parse_number(const char *opt,const char *val);
 
 // out = prefix + suffix, e.g. the output name "Sim" + ".fq"; an error if it does not fit in size
 void file_name(char *out,size_t size,const char *prefix,const char *suffix);

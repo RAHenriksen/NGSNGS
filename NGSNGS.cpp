@@ -296,6 +296,17 @@ int main(int argc,char **argv){
       if (length_type == 2 && (int) dist_par2 < mypars->lower_limit){
         die("The length distribution (-ld) '%s' gives no fragment of at least %d bases, the lower limit (-ll): raise the upper bound, or lower -ll (not below 30).",size_dist,mypars->lower_limit);
       }
+      {
+        // before any output is opened: a distribution that (nearly) never reaches -ll stops here, and
+        // one of (nearly) only negative lengths in fraglen_draw; this is usually one draw
+        fraglen_t *probe = fraglen_alloc(length_type,dist_par1,dist_par2,0,NULL,NULL,mypars->rng_type,0x5eed1e57);
+        int reached = 0;
+        for(int i=0;i<100000 && !reached;i++)
+          reached = fraglen_draw(probe) >= mypars->lower_limit;
+        fraglen_destroy(probe);
+        if(!reached)
+          die("No fragment of at least %d bases (-ll) in %d draws from the length distribution (-ld) '%s': give a distribution with longer fragments or a lower -ll (not below 30).",mypars->lower_limit,100000,size_dist);
+      }
       free(dist_param);
       fprintf(stderr,"\t-> Mean fragment length calculated from the provided length distribution (-ld) and parameters is %f nt\n",mean_length);
     }
