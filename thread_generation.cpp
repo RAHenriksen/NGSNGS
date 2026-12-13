@@ -5,6 +5,7 @@
 #include <cmath>
 #include <algorithm>
 #include <cstring>
+#include <climits>
 #include <ctime>
 #include <set>
 #include <string>
@@ -183,7 +184,8 @@ static void add_stochastic_variants(fasta_sampler *reffasta,double mutationrate,
   if(dump_fp != NULL){
     if (dump.l > 0)
       write_bgzf_or_die(dump_fp,dump.s,dump.l);
-    bgzf_close(dump_fp);
+    if(bgzf_close(dump_fp) < 0)
+      die("Could not finish writing the variants of -DumpVar: the disk may be full, or a file size limit reached");
   }
   free(dump.s);
   fprintf(stderr, "\t-> Done adding %zu stochastic variants to reference genome, walltime used =  %.2f sec\n", num_variations,(float)(time(NULL) - t_mutation));
@@ -202,6 +204,25 @@ static void output_format(outputformat_e out_format,const char **ext,const char 
     case cramT: *ext = ".cram";  *mode = "wc"; *aligned = 1; break;
     default:
       die("The output format is not supported");
+  }
+}
+
+/*
+  check_read_name_length - sam, bam and cram allow read names (QNAME) of at most 254 characters, and
+  the read names have the name of the sequence in them: with a long one the records used to be lost
+  with only "[E::bam_set1] Query name too long". This stops before any output is opened, with the
+  longest name the reads can get (large numbers for the counters, positions and lengths).
+*/
+static void check_read_name_length(const fasta_sampler *fs,int bedfilesample,int threads){
+  const int max_qname = 254;
+  int n = bedfilesample ? fs->BedReferenceCount : fs->nref;
+  for(int i=0;i<n;i++){
+    const char *name = bedfilesample ? fs->BedReferenceEntries[i].chromosome : fs->seqs_names[i];
+    int len = snprintf(NULL,0,"T%d_RID%zu_S%d_%s:%d-%d_length:%d_mod%d%d%d%d_F%d",
+                       threads-1,(size_t)999999999999ULL,1,name,INT_MAX,INT_MAX,INT_MAX,1,1,3,1,3);
+    if(len > max_qname)
+      die("The read names would be up to %d characters with the reference sequence '%.40s...' (%zu characters), but sam, bam and cram allow %d: give the sequences shorter names, or use fasta or fastq",
+          len,name,strlen(name),max_qname);
   }
 }
 
@@ -276,16 +297,21 @@ static void open_outputs(output_files *out,const char *out_name,outputformat_e o
 }
 
 static void close_outputs(output_files *out){
+  // a write error of the last, buffered data is only seen here (e.g. a full disk): it used to be
+  // ignored, so the run ended with exit status 0 and a cut output file
+  int failed = 0;
   for(int i=0;i<3;i++)
-    if(out->fp[i] != NULL)
-      bgzf_close(out->fp[i]);
+    if(out->fp[i] != NULL && bgzf_close(out->fp[i]) < 0)
+      failed = 1;
   if(out->header)
     sam_hdr_destroy(out->header);
-  if(out->sam)
-    sam_close(out->sam);
+  if(out->sam && sam_close(out->sam) < 0)
+    failed = 1;
   if(out->pool.pool)
     hts_tpool_destroy(out->pool.pool);
   free(out->fmt);
+  if(failed)
+    die("Could not finish writing the output files: the disk may be full, or a file size limit reached");
 }
 
 // the deamination at the ends of the molecules (-m), added up over the threads
@@ -366,6 +392,8 @@ void simulate_reads(arg_struct *mypars){
   }
 
   // 2) the output files and what the sampling threads read
+  if(mypars->out_format==samT || mypars->out_format==bamT || mypars->out_format==cramT)
+    check_read_name_length(reffasta,bedfilesample,mypars->threads);
   output_files out;
   open_outputs(&out,mypars->out_name,mypars->out_format,mypars->seq_type,mypars->compress_threads,mypars->reference,reffasta,mypars->command,NGSNGS_VERSION);
 

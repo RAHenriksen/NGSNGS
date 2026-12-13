@@ -93,6 +93,15 @@ static char complement_base(char b){
   }
 }
 
+// bam_set1, and an error if it fails (it used to be ignored, and the record lost); the read name
+// length is checked before the run (check_read_name_length), so this is a last resort
+static void bam_set1_or_die(bam1_t *bam,size_t l_qname,const char *qname,uint16_t flag,int32_t tid,
+                            hts_pos_t pos,uint8_t mapq,size_t n_cigar,const uint32_t *cigar,int32_t mtid,
+                            hts_pos_t mpos,hts_pos_t isize,size_t l_seq,const char *seq,const char *qual,size_t l_aux){
+  if(bam_set1(bam,l_qname,qname,flag,tid,pos,mapq,n_cigar,cigar,mtid,mpos,isize,l_seq,seq,qual,l_aux) < 0)
+    die("Could not make the sam/bam/cram record of read %.60s...",qname);
+}
+
 void* Sampling_threads(void *arg) {
   /*
   Sampling_threads - create sampling threads
@@ -689,13 +698,13 @@ void* Sampling_threads(void *arg) {
             // -na: unmapped records, with the reads as sequenced. Read 1 and 2 of a pair are flagged
             // 77 (paired, unmapped, mate unmapped, first) and 141 (... last); RNAME, RNEXT and
             // CIGAR are '*', and POS, PNEXT and TLEN are 0, as the SAM format has it for unmapped reads
-            bam_set1(struct_obj->list_of_reads[struct_obj->LengthData++],
+            bam_set1_or_die(struct_obj->list_of_reads[struct_obj->LengthData++],
               strlen(READ_ID),READ_ID,
               (PE==struct_obj->SeqType) ? (BAM_FPAIRED|BAM_FUNMAP|BAM_FMUNMAP|BAM_FREAD1) : BAM_FUNMAP,
               -1,-1,255,0,NULL,-1,-1,0,
               strlen(seq_r1),seq_r1,qual_r1,l_aux);
             if (PE==struct_obj->SeqType)
-              bam_set1(struct_obj->list_of_reads[struct_obj->LengthData++],
+              bam_set1_or_die(struct_obj->list_of_reads[struct_obj->LengthData++],
                 strlen(READ_ID),READ_ID,BAM_FPAIRED|BAM_FUNMAP|BAM_FMUNMAP|BAM_FREAD2,
                 -1,-1,255,0,NULL,-1,-1,0,
                 strlen(seq_r2),seq_r2,qual_r2,l_aux);
@@ -720,7 +729,7 @@ void* Sampling_threads(void *arg) {
             }
             if (SE==struct_obj->SeqType){
               mpos = -1;
-              bam_set1(struct_obj->list_of_reads[struct_obj->LengthData++],
+              bam_set1_or_die(struct_obj->list_of_reads[struct_obj->LengthData++],
                 strlen(READ_ID),READ_ID,
                 SamFlags[0],chr_idx,pos[0],mapq,
                 AlignCigar[0].size(),AlignCigar[0].data(),
@@ -731,14 +740,14 @@ void* Sampling_threads(void *arg) {
             else if (PE==struct_obj->SeqType){
               // TLEN is positive for the leftmost read of the pair, the forward one
               hts_pos_t tlen1 = (SamFlags[0] & BAM_FREVERSE) ? -insert_mate : insert_mate;
-              bam_set1(struct_obj->list_of_reads[struct_obj->LengthData++],
+              bam_set1_or_die(struct_obj->list_of_reads[struct_obj->LengthData++],
                 strlen(READ_ID),READ_ID,
                 SamFlags[0],chr_idx,pos[0],mapq,
                 AlignCigar[0].size(),AlignCigar[0].data(),
                 chr_idx_read,pos[1],tlen1,
                 strlen(seq_r1),seq_r1,qual_r1,
                 l_aux);
-              bam_set1(struct_obj->list_of_reads[struct_obj->LengthData++],
+              bam_set1_or_die(struct_obj->list_of_reads[struct_obj->LengthData++],
                 strlen(READ_ID),READ_ID,
                 SamFlags[1],chr_idx,pos[1],mapq,
                 AlignCigar[1].size(),AlignCigar[1].data(),

@@ -291,12 +291,16 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
   quality_profile_free(QualProfileLoaded);
 
   // Clouse output files
+  // a write error of the last, buffered data is only seen here (e.g. a full disk)
+  int close_failed;
   if(OutFormat == samT || OutFormat == bamT){
-    sam_close(amplicon_out_sam);
+    close_failed = sam_close(amplicon_out_sam) < 0;
   }
   else{
-    bgzf_close(amplicon_out);
+    close_failed = bgzf_close(amplicon_out) < 0;
   }
+  if(close_failed)
+    die("Could not finish writing the output file: the disk may be full, or a file size limit reached");
   // close input files
   if(filetype<2){
     // input fa or fastq

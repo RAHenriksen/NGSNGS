@@ -218,6 +218,22 @@ for r in 1 5; do for seq in SE PE; do
     fi
 done; done
 
+# a sequence name too long for the read names of sam/bam/cram (254 characters) used to lose the
+# records with only "[E::bam_set1] Query name too long"; now it stops before any output
+awk 'BEGIN{n=""; for(i=0;i<230;i++) n=n"c"; print ">"n; for(i=0;i<40;i++) print "ACGTTGCAACGTTGCAACGTTGCAACGTTGCAACGTTGCAACGTTGCAACGTTGCAACGT"}' > ErrLongName.fa
+MSG="but sam, bam and cram allow 254" expect_fail "sequence name too long for sam" -i ErrLongName.fa -r 2 -l 100 -t 1 -s 1 -seq SE -qs 30 -f bam
+
+# a write error seen only when the output is closed (here a file size limit) used to give exit status 0
+for f in bam fq.gz; do
+    rm -f ${OUT}.*
+    e=$( (trap '' XFSZ; ulimit -f 1; ${PRG} -i ${IN} -r 200 -l 100 -t 1 -s 1 -seq SE -qs 30 -f $f -o ${OUT} > /dev/null 2>&1; echo $?) )
+    if [ "$e" != 1 ]; then
+        echo "FAILED  write error with -f $f: exit $e"; fails=$((fails+1))
+    else
+        echo "OK      write error with -f $f: exit 1"
+    fi
+done
+
 # an option at the end of the command line without its value used to crash both programs
 for cmd in "${PRG} -i ${IN} -seq SE -r" "${PRG} -i ${IN} -seq SE -r 10 -o" "${AMP:-../../amplicon} -a ../../data/amplicon/amplicon_in.fq.gz -f"; do
     ${cmd} > /dev/null 2> ${OUT}.log.txt
