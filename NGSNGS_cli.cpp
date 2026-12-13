@@ -254,6 +254,7 @@ arg_struct *getpars(int argc,char ** argv){
     else if(strcasecmp("-indel",*argv)==0){
       mypars->indel = strdup(option_value(argv));
       parse_four_numbers("-indel","InsProb,DelProb,InsParam,DelParam",mypars->indel,mypars->indel_param);
+      check_indel_params(mypars->indel_param);
     }
     else if(strcasecmp("-DumpVCF",*argv)==0){
       mypars->vcf_dump = strdup(option_value(argv));
@@ -456,7 +457,7 @@ int help_page(FILE *fp){
   fprintf(fp,"\nStochastic Variations: \n\n");
   fprintf(fp,"\t-indel: \t\t\t Input probabilities and lambda values for a geometric distribution randomly generating insertions and deletions of a random length.\n");
   fprintf(fp,"\t\t <InsProb,DelProb,InsParam,DelParam> \t \n");
-  fprintf(fp,"\t\t InsProb and DelProb are rates per base; the lengths are geometric with InsParam and DelParam. sam/bam output has the indels in the CIGAR.\n");
+  fprintf(fp,"\t\t InsProb and DelProb are rates per base; the lengths are geometric with InsParam and DelParam. InsProb is below 1, the others from 0 to 1. sam/bam output has the indels in the CIGAR.\n");
   fprintf(fp,"\t\t Insertions and deletions \t-indel 0.05,0.1,0.1,0.2 \n");
   fprintf(fp,"\t\t Only Insertions \t\t-indel 0.05,0.0,0.1,0.0 \n");
   fprintf(fp,"\t\t Only Deletions \t\t-indel 0.0,0.5,0.0,0.9 \n");

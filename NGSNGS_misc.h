@@ -54,6 +54,8 @@ void write_sam_or_die(samFile *fp, const sam_hdr_t *hdr, const bam1_t *rec);
 void parse_four_numbers(const char *opt,const char *what,const char *str,float out[4]);
 // -m: nv, Delta_s and Delta_d are probabilities and Lambda the parameter of a geometric distribution
 void check_briggs_params(const float p[4]);
+// -indel: InsProb in [0,1), DelProb, InsParam and DelParam in [0,1]
+void check_indel_params(const float p[4]);
 
 // out = prefix + suffix, e.g. the output name "Sim" + ".fq"; an error if it does not fit in size
 void file_name(char *out,size_t size,const char *prefix,const char *suffix);
