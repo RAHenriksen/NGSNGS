@@ -429,10 +429,10 @@ static int amplicon_damage_model(char *seq,int len,int illumina,const float *Par
     return briggs_roche(seq,len,Param[0],Param[1],Param[2],Param[3],mr);
   if(len < 2)
     return 0;
-  buf.assign(4*((size_t)len+1),'\0'); // each product holds len bases and the terminator after them
-  char *res[4];
-  for(int i=0;i<4;i++)
-    res[i] = buf.data()+i*((size_t)len+1);
+  // only the first product is used: the other strand (res[1]) is needed while damaging, and the
+  // reverse complements (res[2], res[3]) are not made
+  buf.assign(2*((size_t)len+1),'\0'); // each strand holds len bases and the terminator after them
+  char *res[4] = {buf.data(),buf.data()+(size_t)len+1,NULL,NULL};
   int deam = briggs_illumina(seq,len,Param[0],Param[1],Param[2],Param[3],mr,res,0);
   memcpy(seq,res[0],len);
   return deam;
@@ -440,7 +440,7 @@ static int amplicon_damage_model(char *seq,int len,int illumina,const float *Par
 
 // Deamination of one read (-m) with the model of ngsngs. The read is taken to be the whole molecule,
 // 5' to 3'. -m Illumina gives the strand of the molecule itself, which is how ngsngs' first product
-// (F0) looks; buf holds the four products of briggs_illumina. The ends of the read before and after
+// (F0) looks; buf holds the two strands of briggs_illumina. The ends of the read before and after
 // are counted in end_damage. Returns 1 if a base was deaminated.
 static int amplicon_damage(char *seq,int len,int illumina,const float *Param,mrand_t *mr,std::vector<char> &buf,
                            end_damage_t *end_damage){

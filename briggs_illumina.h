@@ -10,7 +10,8 @@
 
 // Damages the double-stranded molecule ori (L bases, 5' to 3' on the + strand, reverse complemented in
 // place if strandR1 is 1) and writes its four products to res[0..3]: the strand of ori, the other strand,
-// and their reverse complements. Each res[i] must hold L+1 bytes, zero from position L on.
+// and their reverse complements. Each res[i] must hold L+1 bytes, zero from position L on; with res[2]
+// and res[3] NULL only res[0] is made (res[1] is used while damaging).
 // Returns 1 if any base was deaminated, else 0.
 int briggs_illumina(char *ori,int L,double nv,double lambda,double delta_s,double delta,mrand_t *mr,char **res,int strandR1);
 

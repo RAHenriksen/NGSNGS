@@ -21,7 +21,8 @@ int briggs_illumina(char *ori,int L,double nv,double lambda,double delta_s,doubl
   @param ori       the molecule, 5' to 3' on the + strand; reverse complemented in place if strandR1 is 1
   @param res       four buffers of L+1 bytes each, zero from position L on, for the four products:
                    rasmus, thorfinn (reversed to 5' to 3'), and the reverse complements of thorfinn and
-                   rasmus
+                   rasmus. With res[2] and res[3] NULL only rasmus is made (res[1] is still used for
+                   thorfinn while damaging, but is not reversed)
   @param strandR1  1 if the molecule is on the - strand
   */
   if (strandR1 == 1)
@@ -96,17 +97,21 @@ int briggs_illumina(char *ori,int L,double nv,double lambda,double delta_s,doubl
     if (p_nick_m < L-r-1){
       p_nick_n = L-p_nick_m-2;
       CumPn = nv;
+      double q = 1; // (1-nv)^(p_nick_m+p_nick_n-L+2), kept up to date instead of pow on every step
       while((u_nick_n > CumPn) && (p_nick_n < L-l-1)){
         p_nick_n +=1;
-        CumPn += nv*pow(1-nv,p_nick_m+p_nick_n-L+2);
+        q *= 1-nv;
+        CumPn += nv*q;
       }
     }
     else if(p_nick_m == L-r-1){
       p_nick_n = r;
       CumPn = nv;
+      double q = 1; // (1-nv)^(p_nick_n-r)
       while((u_nick_n > CumPn) && (p_nick_n < L-l-1)){
         p_nick_n +=1;
-        CumPn += nv*pow(1-nv,p_nick_n-r);
+        q *= 1-nv;
+        CumPn += nv*q;
       }
     }
 
@@ -142,6 +147,10 @@ int briggs_illumina(char *ori,int L,double nv,double lambda,double delta_s,doubl
       }
     }
   }
+
+  // only the first product is wanted (amplicon): the others are not made
+  if(res[2] == NULL && res[3] == NULL)
+    return IsDeam;
 
   // thorfinn 5' to 3', and the reverse complements of both strands
   reverseChar(thorfinn,strlen(thorfinn));
