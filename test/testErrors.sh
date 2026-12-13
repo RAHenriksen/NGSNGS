@@ -219,6 +219,14 @@ fi
 MSG="qualities on line 1" expect_fail "quality profile with more qualities than columns" -i ${IN} -r 10 -l 50 -seq SE -q1 ErrQualColumns.txt -f fq
 rm -f ErrQualColumns.txt
 
+# without -cl, -q1 sets the read length of both reads; a -q2 with fewer cycles used to crash (or stop
+# in the middle of the run, with empty output files)
+for r in 1 2; do
+    gzip -dc ../../data/quality/acc_freq_l150_r${r}.txt.gz | awk -v n=$((r==1 ? 50 : 30)) 'NR<=2{print; next} {if((NR-3)%150 < n) print}' > ErrQ_Cycles${r}.txt
+done
+MSG="give -cl 30 or less" expect_fail "-q2 with fewer cycles than -q1" -i ${IN} -r 10 -l 100 -t 1 -s 1 -seq PE -q1 ErrQ_Cycles1.txt -q2 ErrQ_Cycles2.txt -f fq
+rm -f ErrQ_Cycles1.txt ErrQ_Cycles2.txt
+
 rm -f ${OUT}.* ${OUT}_*
 
 if [ $fails -ne 0 ]; then

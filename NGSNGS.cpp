@@ -154,6 +154,12 @@ int main(int argc,char **argv){
         }
         else if (mypars->qual_profile1 != NULL){
           readcycle = quality_profile_cycles(mypars->qual_profile1,"-q1");
+          // -q1 sets the length of both reads, so -q2 needs as many cycles
+          if(mypars->seq_type == PE && mypars->qual_profile2 != NULL && mypars->fixed_qual == 0){
+            int cycles2 = quality_profile_cycles(mypars->qual_profile2,"-q2");
+            if(cycles2 < readcycle)
+              die("The quality profile -q2 has %d cycles, fewer than the %d of -q1, which sets the read length of both reads; give -cl %d or less",cycles2,readcycle,cycles2);
+          }
         }
       }
       // shorter reads are discarded, so no read could ever be written
