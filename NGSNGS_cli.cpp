@@ -239,7 +239,7 @@ arg_struct *getpars(int argc,char ** argv){
     }
     else if(options.match(*argv,"-ll","--lowerlimit")){
       long long v = parse_integer("-ll",option_value(argv));
-      if (v < 30 || v > INT_MAX){die("Unable to simulate reads of the desired lower limit length (-ll), use integers above 30, default = 30.");}
+      if (v < 30 || v > INT_MAX){die("Unable to simulate reads of the desired lower limit length (-ll), use an integer of 30 or more, default = 30.");}
       mypars->lower_limit = (int) v;
     }
     else if(options.match(*argv,"-chr","--chromosomes")){
@@ -485,12 +485,12 @@ int help_page(FILE *fp){
   fprintf(fp,"\t\t Insertions and deletions \t-indel 0.05,0.1,0.1,0.2 \n");
   fprintf(fp,"\t\t Only Insertions \t\t-indel 0.05,0.0,0.1,0.0 \n");
   fprintf(fp,"\t\t Only Deletions \t\t-indel 0.0,0.5,0.0,0.9 \n");
-  fprintf(fp,"\t-DumpIndel: \t\t The prefix of an internally generated txt file, containing the read id, number of indels, the number of indel operations saving the position before and after and length of the indel, simulated read length before and after, see supplementary material for detailed example and description.\n");
+  fprintf(fp,"\t-DumpIndel: \t\t The prefix of a txt file (<prefix>.txt) with one line per read: the read id, the number of insertions, the insertions, the number of deletions, the deletions (NA for none), and the read length before and after. Each indel is [position in the fragment,position in the read:length], 0-based.\n");
   fprintf(fp,"\nPostmortem damage (PMD) - Deamination: \n\n");
   fprintf(fp,"\t-m   | --model: \t\t Choice of deamination model.\n");
   fprintf(fp,"\t\t <Illumina,nv,Lambda,Delta_s,Delta_d> || <nonbiotin,nv,Lambda,Delta_s,Delta_d> \t Parameters for the damage patterns using the Briggs model altered to suit modern day library preparation.\n");
   fprintf(fp,"\t\t <Roche454,nv,Lambda,Delta_s,Delta_d> || <biotin,nv,Lambda,Delta_s,Delta_d> \t Parameters for the damage patterns using the Briggs model 2007.\n");
-  fprintf(fp,"\t\t The names b|briggs and b7|briggs07 of earlier versions are still accepted.\n");
+  fprintf(fp,"\t\t The names of earlier versions are still accepted: b|briggs for Illumina, b7|briggs07 for Roche454.\n");
   fprintf(fp,"\t\t nv: Nick rate per site. \n \t\t Lambda: Geometric distribution parameter for overhang length.\n \t\t Delta_s: PMD rate in single-strand regions.\n \t\t Delta_d: PMD rate in double-strand regions.\n");
   fprintf(fp,"\t\t e.g -m Illumina,0.024,0.36,0.68,0.0097\n\n");
   fprintf(fp,"\t-dup | --duplicates: \t\t Reads per molecule with -m Illumina, from its four products (F0-F3):\n");
@@ -501,7 +501,7 @@ int help_page(FILE *fp){
   fprintf(fp,"\nRead Specific: \n\n");
   fprintf(fp,"\t-na  | --noalign: \t\t Using the SAM output as a sequence container without alignment information.\n");
   fprintf(fp,"\t-cl  | --cycle: \t\t Read cycle length, the maximum length of sequence reads, if not provided the cycle length will be inferred from quality profiles (q1,q2).\n");
-  fprintf(fp,"\t-ll  | --lowerlimit: \t\t Lower fragment length limit, default = 30. The minimum fragment length for deamination is 30. A shorter fragment is drawn again with -ld, and set to the limit with -l or -lf.\n");
+  fprintf(fp,"\t-ll  | --lowerlimit: \t\t Lower fragment length limit, 30 or more, default = 30. A shorter fragment is drawn again with -ld, and set to the limit with -l or -lf.\n");
   fprintf(fp,"\t-bl  | --bufferlength: \t\t Buffer length for generated sequence reads stored in the output files, default = 30000000.\n");
   fprintf(fp,"\t-a1  | --adapter1: \t\t Adapter sequence to add for simulated reads (SE) or first read pair (PE), up to the read cycle length.\n");
   fprintf(fp,"\t\t -a1, -a2 and -p need a read cycle length: fastq, sam, bam or cram output, with -cl or -q1.\n");

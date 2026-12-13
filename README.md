@@ -220,14 +220,14 @@ Stochastic Variations:
 		 Insertions and deletions 	-indel 0.05,0.1,0.1,0.2 
 		 Only Insertions 		-indel 0.05,0.0,0.1,0.0 
 		 Only Deletions 		-indel 0.0,0.5,0.0,0.9 
-	-DumpIndel: 		 The prefix of an internally generated txt file, containing the read id, number of indels, the number of indel operations saving the position before and after and length of the indel, simulated read length before and after, see supplementary material for detailed example and description.
+	-DumpIndel: 		 The prefix of a txt file (<prefix>.txt) with one line per read: the read id, the number of insertions, the insertions, the number of deletions, the deletions (NA for none), and the read length before and after. Each indel is [position in the fragment,position in the read:length], 0-based.
 
 Postmortem damage (PMD) - Deamination: 
 
 	-m   | --model: 		 Choice of deamination model.
 		 <Illumina,nv,Lambda,Delta_s,Delta_d> || <nonbiotin,nv,Lambda,Delta_s,Delta_d> 	 Parameters for the damage patterns using the Briggs model altered to suit modern day library preparation.
 		 <Roche454,nv,Lambda,Delta_s,Delta_d> || <biotin,nv,Lambda,Delta_s,Delta_d> 	 Parameters for the damage patterns using the Briggs model 2007.
-		 The names b|briggs and b7|briggs07 of earlier versions are still accepted.
+		 The names of earlier versions are still accepted: b|briggs for Illumina, b7|briggs07 for Roche454.
 		 nv: Nick rate per site. 
  		 Lambda: Geometric distribution parameter for overhang length.
  		 Delta_s: PMD rate in single-strand regions.
@@ -246,7 +246,7 @@ Read Specific:
 
 	-na  | --noalign: 		 Using the SAM output as a sequence container without alignment information.
 	-cl  | --cycle: 		 Read cycle length, the maximum length of sequence reads, if not provided the cycle length will be inferred from quality profiles (q1,q2).
-	-ll  | --lowerlimit: 		 Lower fragment length limit, default = 30. The minimum fragment length for deamination is 30. A shorter fragment is drawn again with -ld, and set to the limit with -l or -lf.
+	-ll  | --lowerlimit: 		 Lower fragment length limit, 30 or more, default = 30. A shorter fragment is drawn again with -ld, and set to the limit with -l or -lf.
 	-bl  | --bufferlength: 		 Buffer length for generated sequence reads stored in the output files, default = 30000000.
 	-a1  | --adapter1: 		 Adapter sequence to add for simulated reads (SE) or first read pair (PE), up to the read cycle length.
 		 -a1, -a2 and -p need a read cycle length: fastq, sam, bam or cram output, with -cl or -q1.
@@ -315,7 +315,7 @@ Postmortem damage (PMD) - Deamination:
 
 -m   | --model: 	 Deamination model.
 	 <Illumina,nv,Lambda,Delta_s,Delta_d> || <Roche454,nv,Lambda,Delta_s,Delta_d> 	 Parameters for the damage patterns using the Briggs model.
-	 The names nonbiotin, biotin, b|briggs and b7|briggs07 are also accepted.
+	 Also accepted: nonbiotin, b|briggs for Illumina, and biotin, b7|briggs07 for Roche454.
 	 The models are those of ngsngs; each read is taken to be a whole molecule.
 	 nv: Nick rate per site. 
  	 Lambda: Geometric distribution parameter for overhang length.
@@ -346,8 +346,9 @@ Example
 
 amplicon adds _mod and four flags to the name of each read for what it changed: deamination (-m),
 the mismatch file (-mf), indels (-indel: 1 insertions, 2 deletions, 3 both) and sequencing errors,
-e.g. _mod1000 for a deaminated read. In sam and bam output the two reads of a pair keep the name
-they had, as they must share it, and have the flags in the tag mo instead (mo:Z:1000).
+e.g. _mod1000 for a deaminated read. The two reads of a pair keep the name they had, as they must
+share it: in sam and bam output the flags are in the tag mo (mo:Z:1000), in fasta and fastq output
+they are a comment after the name (@read mo:1000).
 
 ## QUICK TUTORIAL
 Examples of which parameters to include depending on the desired simulations
@@ -380,7 +381,7 @@ NB! the adapter sequences are only concatenated to the reads, if the inferred cy
 ### Examples with the files in data/ (run from the NGSNGS directory)
 Deaminated ancient DNA, single-end reads in a sam file storing the genomic origin of each read
 ~~~~bash
-./ngsngs -i data/reference/mycobacterium_leprae.fa.gz -r 1000 -t 1 -s 1 -lf data/length/size_dist.txt.gz -seq SE -m b,0.024,0.36,0.68,0.0097 -q1 data/quality/acc_freq_l150_r1.txt.gz -f sam -o MycoBactSamDeaminSE
+./ngsngs -i data/reference/mycobacterium_leprae.fa.gz -r 1000 -t 1 -s 1 -lf data/length/size_dist.txt.gz -seq SE -m Illumina,0.024,0.36,0.68,0.0097 -q1 data/quality/acc_freq_l150_r1.txt.gz -f sam -o MycoBactSamDeaminSE
 ~~~~
 Long-read simulation in a fasta file (no cycle length limitation)
 ~~~~bash
@@ -400,7 +401,7 @@ A run is given by its options, the seed (-s) and the random number generator (-r
 ~~~~bash
 	-> Seed and random number generator: -s 2784558268990760 -rng 5 (seed drawn from the time and the process ID; repeat the run with these options)
 ~~~~
-The default generator is 5 (xoshiro256+): it gives the same reads on every platform and is about 40% faster than the generators that were the default before (0, drand48_r, on Linux and 3, erand48, on MacOS). Runs of earlier versions can be repeated with their generator, e.g. -rng 0 on Linux; with the same seed the generators give other reads, with the same distributions.
+The default generator is 5 (xoshiro256+): it gives the same reads on every platform and is faster than the generators that were the default before (0, drand48_r, on Linux and 3, erand48, on MacOS): about twice as fast with quality profiles (-q1, -q2), which draw several numbers per base, and the same for fasta output. Runs of earlier versions can be repeated with their generator, e.g. -rng 0 on Linux; with the same seed the generators give other reads, with the same distributions.
 ~~~~bash
 ./ngsngs -i data/reference/mycobacterium_leprae.fa.gz -c 1 -ld Norm,300,20 -cl 150 -seq PE -q1 data/quality/acc_freq_l150_r1.txt.gz -q2 data/quality/acc_freq_l150_r2.txt.gz -s 1 -rng 0 -f fq -o OldRng
 ~~~~

@@ -167,7 +167,7 @@ int amplicon_help_page(FILE *fp){
   fprintf(fp,"\nPostmortem damage (PMD) - Deamination: \n\n");
   fprintf(fp,"-m   | --model: \t Deamination model.\n");
   fprintf(fp,"\t <Illumina,nv,Lambda,Delta_s,Delta_d> || <Roche454,nv,Lambda,Delta_s,Delta_d> \t Parameters for the damage patterns using the Briggs model.\n");
-  fprintf(fp,"\t The names nonbiotin, biotin, b|briggs and b7|briggs07 are also accepted.\n");
+  fprintf(fp,"\t Also accepted: nonbiotin, b|briggs for Illumina, and biotin, b7|briggs07 for Roche454.\n");
   fprintf(fp,"\t The models are those of ngsngs; each read is taken to be a whole molecule.\n");
   fprintf(fp,"\t nv: Nick rate per site. \n \t Lambda: Geometric distribution parameter for overhang length.\n \t Delta_s: PMD rate in single-strand regions.\n \t Delta_d: PMD rate in double-strand regions.\n");
   fprintf(fp,"\t e.g -m Illumina,0.024,0.36,0.68,0.0097\n\n");  
