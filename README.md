@@ -244,7 +244,8 @@ Read Specific:
 	-cl  | --cycle: 		 Read cycle length, the maximum length of sequence reads, if not provided the cycle length will be inferred from quality profiles (q1,q2).
 	-ll  | --lowerlimit: 		 Lower fragment length limit, default = 30. The minimum fragment length for deamination is 30. A shorter fragment is drawn again with -ld, and set to the limit with -l or -lf.
 	-bl  | --bufferlength: 		 Buffer length for generated sequence reads stored in the output files, default = 30000000.
-	-a1  | --adapter1: 		 Adapter sequence to add for simulated reads (SE) or first read pair (PE).
+	-a1  | --adapter1: 		 Adapter sequence to add for simulated reads (SE) or first read pair (PE), up to the read cycle length.
+		 -a1, -a2 and -p need a read cycle length: fastq, sam, bam or cram output, with -cl or -q1.
 		 e.g. Illumina TruSeq Adapter 1: AGATCGGAAGAGCACACGTCTGAACTCCAGTCACCGATTCGATCTCGTATGCCGTCTTCTGCTTG 
 
 	-a2  | --adapter2: 		 Adapter sequence to add for second read pair (PE). 

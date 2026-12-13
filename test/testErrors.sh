@@ -82,6 +82,11 @@ MSG="from 1 to 1000" expect_fail "-t 0"                   -i ${IN} -l 100 -r 10 
 MSG="must be an integer" expect_fail "-l 50.5"            -i ${IN} -l 50.5 $B
 MSG="use integers above 0" expect_fail "-cl 0"            -i ${IN} -l 100 -cl 0 $B
 MSG="must be above 0" expect_fail "-bl 0"                 -i ${IN} -l 100 -bl 0 $B
+# adapters and poly-X fill the reads up to the read cycle length, which whole fragments do not have
+# (fasta output, or -qs without -cl); they used to be added to some fragments, and -p crashed
+MSG="fasta output has the whole fragments" expect_fail "-a1 with fasta output"    -i ${IN} -ld Uni,30,150 -seq SE -r 50 -f fa -a1 AAAAAAAAAACCCCC -o ${OUT}
+MSG="give the read cycle length with -cl" expect_fail "-p with -qs and no -cl"    -i ${IN} -ld Uni,30,150 -seq SE -r 50 -f fq -qs 30 -p G -o ${OUT}
+MSG="give the read cycle length with -cl" expect_fail "-a2 with -qs and no -cl"   -i ${IN} -l 100 -seq PE -r 50 -f fq -qs 30 -a1 AAAA -a2 CCCC -o ${OUT}
 MSG="must be an integer" expect_fail "-v snp"            -i ${IN} -l 100 -v snp $B
 MSG="from 0 to 1" expect_fail "-mr 2"                     -i ${IN} -l 100 -mr 2 $B
 MSG="from 1" expect_fail "-g 0"                           -i ${IN} -l 100 -mr 0.001 -g 0 $B

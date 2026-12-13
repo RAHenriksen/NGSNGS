@@ -311,6 +311,19 @@ int main(int argc,char **argv){
       fprintf(stderr,"\t-> Mean fragment length calculated from the provided length distribution (-ld) and parameters is %f nt\n",mean_length);
     }
 
+    // fasta output, and -qs without -cl, write each fragment whole as its read: there is no read cycle
+    // length for the adapters (-a1, -a2) and poly-X tail (-p) to fill the read up to. They used to be
+    // added up to the mean fragment length: whole to longer fragments, and -p crashed on them
+    {
+      int whole_fragment = out_format==faT || out_format==fagzT || (mypars->fixed_qual > 0 && mypars->cycle_length == 0);
+      const char *opt = mypars->adapter1 ? "-a1" : mypars->adapter2 ? "-a2" : mypars->poly ? "-p" : NULL;
+      if(whole_fragment && opt != NULL){
+        if(out_format==faT || out_format==fagzT)
+          die("%s fills the reads up to the read cycle length, but fasta output has the whole fragments as reads: use fastq, sam, bam or cram output with -cl or -q1",opt);
+        die("%s fills the reads up to the read cycle length, but with -qs and no -cl the reads are the whole fragments: give the read cycle length with -cl",opt);
+      }
+    }
+
     if (mypars->cycle_length == 0 && mypars->qual_profile1 == NULL){
       readcycle = (int) mean_length;
       fprintf(stderr,"\t-> The read cycle length is equal to the mean length from the length distribution (-ld) or fixed length (-l): %d\n",readcycle);
