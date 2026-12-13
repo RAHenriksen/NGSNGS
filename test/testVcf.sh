@@ -118,6 +118,23 @@ done
 if run VcfBedCompl -i ${REF} ${SIM} -vcf ${VCF} -id 0 -bed-complement VcfBed.bed -DumpVCF VcfBedComplDump -o VcfBedCompl; then
     reads_ok "-bed-complement -id 0 reads" VcfBedComplDump.fa VcfBedCompl.fa
 fi
+# -bed-complement with a BED entry past the end of MT_2 (420 bp): the piece before it ends at the end
+# of the chromosome. It used to end at the BED start, so LN was longer than the sequence (and with -vcf
+# reads were cut short at its end)
+printf 'MT_2\t450\t500\n' > VcfBedPast.bed
+for v in "" "-vcf ${VCF} -id 0"; do
+    rm -f VcfBedPast.sam
+    ${PRG} -i ${REF} -r 300 -t 1 -s 1 -l 30 -seq SE -ne -qs 30 -f sam ${v} -bed-complement VcfBedPast.bed -o VcfBedPast > VcfBedPast.log 2>&1
+    res=$(awk -F '\t' '
+        /^@SQ/ { sub(/^SN:/, "", $2); sub(/^LN:/, "", $3); n = split($2, a, ":"); split(a[n], se, "-")
+                 if ($3 != se[2] - se[1] + 1 || ($2 ~ /^MT_2/ && se[2] > 420)) { bad++; print "wrong @SQ: " $2 " LN:" $3 } ; next }
+        /^@/ { next }
+        { nr++; if ($6 != "30M") { bad++; print "cut short: " $1 " " $6 } }
+        END { printf "%d reads, %d wrong\n", nr, bad; exit (bad > 0 || nr != 300) }' VcfBedPast.sam 2>&1)
+    if [ $? -eq 0 ]; then ok "-bed-complement past the end ${v:+with -vcf}: $(echo "$res" | tail -1)"
+    else fail "-bed-complement past the end ${v:+with -vcf}: $(echo "$res" | tail -1)"; echo "$res" | head -5; fi
+done
+
 # a region that the variants delete on every allele leaves nothing to simulate from
 printf 'MT\t301\t305\n' > VcfBedDeleted.bed
 ${PRG} -i ${REF} ${SIM} -vcf ${VCF} -id 2 -bed VcfBedDeleted.bed -o VcfBedDeleted > VcfBedDeleted.log 2>&1

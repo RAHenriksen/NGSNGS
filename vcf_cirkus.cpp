@@ -528,6 +528,12 @@ void fasta_sampler_keep_regions(fasta_sampler *fs){
     BedEntry *be = fs->BedReferenceEntries+i;
     char2int::iterator it = fs->char2idx.find(be->chromosome);
     assert(it!=fs->char2idx.end());
+    // the region as far as the sequence goes: a region past its end would give a length (LN) longer
+    // than the sequence, and reads sampled past its end
+    int chr_len = fs->seqs_l[it->second];
+    if(be->end > chr_len)
+      be->end = chr_len;
+    assert(be->start >= 1 && be->start <= be->end);
     seqs_l[i] = be->end - be->start + 1;
     seqs[i] = strndup(fs->seqs[it->second] + be->start - 1, seqs_l[i]);
     int len = snprintf(NULL,0,"%s:%d-%d",be->chromosome,be->start,be->end);
