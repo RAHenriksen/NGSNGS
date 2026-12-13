@@ -60,8 +60,6 @@ arg_struct *getpars(int argc,char ** argv){
   
   // 3) misincorporation matrix
   mypars->sub_profile = NULL;
-  mypars->mismatch_matrix = NULL;
-  mypars->m3_dump = NULL;
   // 4) Bcf file and variation incorporation
   mypars->vcf_file = NULL;
 
@@ -175,11 +173,8 @@ arg_struct *getpars(int argc,char ** argv){
     else if(strcasecmp("-mf",*argv)==0 || strcasecmp("--mismatch",*argv)==0){
       mypars->sub_profile = strdup(option_value(argv));
     }
-    else if(strcasecmp("-m3",*argv)==0 || strcasecmp("--mismatchmatrix",*argv)==0){
-      mypars->mismatch_matrix = strdup(option_value(argv));
-    }
-    else if(strcasecmp("-Dumpm3",*argv)==0){
-      mypars->m3_dump = strdup(option_value(argv));
+    else if(strcasecmp("-m3",*argv)==0 || strcasecmp("--mismatchmatrix",*argv)==0 || strcasecmp("-Dumpm3",*argv)==0){
+      die("%s has been removed: convert the metaDMG mismatch matrix with 'metaDMG-cpp print' and misc/MetaMisConvert, and give the result with -mf",*argv);
     }
     else if(strcasecmp("-ne",*argv)==0 || strcasecmp("--noerror",*argv)==0){
       mypars->do_seq_err = 0;//"F";
@@ -393,8 +388,6 @@ void arg_struct_destroy(arg_struct *mypars){
   free(mypars->qual_profile1);
   free(mypars->qual_profile2);
   free(mypars->sub_profile);
-  free(mypars->mismatch_matrix);
-  free(mypars->m3_dump);
   free(mypars->pmd_illumina);
   free(mypars->pmd_roche454);
   free(mypars->poly);
@@ -480,8 +473,6 @@ int help_page(FILE *fp){
   fprintf(fp,"\nNucleotide Alterations: \n\n");
   fprintf(fp,"\t-mf  | --mismatch: \t\t Nucleotide substitution frequency file.\n");
   fprintf(fp,"\t-ne  | --noerror: \t\t Disabling the sequencing error substitutions based on nucleotide qualities from the provided quality profiles -q1 and -q2.\n");
-  fprintf(fp,"\t-m3  | --mismatchmatrix: \t\t Nucleotide mismatch matrix from metagenomic datasets.\n");
-  fprintf(fp,"\t-Dumpm3: \t\t The prefix of an internally converted mismatch matrix from -m3 into a NGSNGS format which can be used for -mf input\n");
   fprintf(fp,"\nRead Specific: \n\n");
   fprintf(fp,"\t-na  | --noalign: \t\t Using the SAM output as a sequence container without alignment information.\n");
   fprintf(fp,"\t-cl  | --cycle: \t\t Read cycle length, the maximum length of sequence reads, if not provided the cycle length will be inferred from quality profiles (q1,q2).\n");

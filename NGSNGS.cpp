@@ -329,10 +329,9 @@ int main(int argc,char **argv){
     if (mypars->indel != NULL)
       do_indel = 1;
 
-    // -m (either model), -mf and -m3 each add deamination; only one of them
-    int deamination_sources = (do_illumina || do_roche454) + (mypars->sub_profile != NULL) + (mypars->mismatch_matrix != NULL);
-    if(deamination_sources > 1)
-      die("Conflicting deamination parameters, provide only one of Briggs parameters (-m), a mismatch file (-mf) or a mismatch matrix (-m3).");
+    // -m (either model) and -mf each add deamination; only one of them
+    if((do_illumina || do_roche454) && mypars->sub_profile != NULL)
+      die("Conflicting deamination parameters, provide only one of Briggs parameters (-m) or a mismatch file (-mf).");
 
 
     // -dup picks among the four products of -m Illumina; without it there is nothing to pick from

@@ -86,6 +86,9 @@ zcat ../../data/damage/misincorporation.txt.gz | head -n 119 > ErrMF_Lines.txt
 zcat ../../data/damage/misincorporation.txt.gz | sed '5s/.*/0.9\tx/' > ErrMF_Line.txt
 MSG="not 8 blocks" expect_fail "-mf not 8 blocks of lines"   -i ${IN} -l 100 -mf ErrMF_Lines.txt $B
 MSG="needs four frequencies" expect_fail "-mf line without four numbers" -i ${IN} -l 100 -mf ErrMF_Line.txt $B
+# -m3 and -Dumpm3 have been removed; they say how to convert a metaDMG matrix instead
+MSG="MetaMisConvert" expect_fail "-m3 removed"     -i ${IN} -l 100 -m3 matrix.bdamage.gz $B
+MSG="MetaMisConvert" expect_fail "-Dumpm3 removed" -i ${IN} -l 100 -Dumpm3 dump $B
 expect_fail "-chr with -bed"                -i ${IN} -l 100 -chr MT -bed ErrNo.bed $B
 expect_fail "output name too long"         -i ${IN} -l 100 -v 1 -DumpVar $(printf 'a%.0s' $(seq 1 4200)) $B
 printf '>allN\n%s\n' $(printf 'N%.0s' $(seq 1 200)) > ErrAllN.fa

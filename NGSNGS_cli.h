@@ -32,8 +32,6 @@ typedef struct{
   char *qual_profile2;        //quality profile for read 2 (-q2)
   int fixed_qual;             //fixed quality score (-qs), 0 if not given
   char *sub_profile;          //position specific misincorporation file (-mf)
-  char *mismatch_matrix;      //metaDMG mismatch matrix (-m3)
-  char *m3_dump;              //prefix of the file with -m3 converted (-Dumpm3)
   int do_seq_err;             //add sequencing errors from the quality scores, 0 with -ne
   char *pmd_illumina;         //parameters of -m Illumina (nv,Lambda,Delta_s,Delta_d)
   char *pmd_roche454;         //parameters of -m Roche454 (nv,Lambda,Delta_s,Delta_d)

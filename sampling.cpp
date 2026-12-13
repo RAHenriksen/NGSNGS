@@ -346,7 +346,7 @@ void* Sampling_threads(void *arg) {
       ReversComplement(FragmentSequence);
     }
 
-    // Mismatch matrix input file (-mf, -m3): its 5' and 3' rows are for the ends of the molecule,
+    // Mismatch matrix input file (-mf): its 5' and 3' rows are for the ends of the molecule,
     // so they are applied after the fragment is turned into the molecule of its strand
     if(struct_obj->mismatch != NULL){
       FragMisMatch = mismatch_profile_apply(FragmentSequence,strlen(FragmentSequence),rand_alloc,struct_obj->mismatch);

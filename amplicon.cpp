@@ -138,7 +138,7 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
 
   
   // the substitution profile (-mf)
-  mismatch_profile_t *mismatch = Subprofile != NULL ? mismatch_profile_load(Subprofile,NULL,NULL) : NULL;
+  mismatch_profile_t *mismatch = Subprofile != NULL ? mismatch_profile_load(Subprofile) : NULL;
 
   // define input and output file, depending on parameters
   BGZF* amplicon_in = NULL;

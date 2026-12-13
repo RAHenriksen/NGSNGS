@@ -27,7 +27,7 @@ struct Parsarg_for_Sampling_thread{
   int FixedQual_r1r2;
   int qsreadcycle;
   
-  const mismatch_profile_t *mismatch; // -mf or -m3; NULL without
+  const mismatch_profile_t *mismatch; // -mf; NULL without
 
   int64_t threadseed;
   size_t reads;

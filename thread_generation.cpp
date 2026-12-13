@@ -24,7 +24,7 @@
 #include "thread_generation.h"
 #include "version.h"
 
-// room for an output name given with -o, -DumpVCF, -DumpVar, -Dumpm3 or -DumpIndel plus its suffix
+// room for an output name given with -o, -DumpVCF, -DumpVar or -DumpIndel plus its suffix
 #define FILE_NAME_MAX 4096
 
 // reads each sampling thread collects before writing them to a sam/bam/cram file
@@ -295,19 +295,6 @@ static void close_outputs(output_files *out){
   free(out->fmt);
 }
 
-// the substitution profile of -mf or -m3 (a metaDMG bdamage.gz file), or NULL; -Dumpm3 writes -m3 converted
-static mismatch_profile_t *load_mismatch_profile(const char *sub_profile,const char *mismatch_matrix,const char *m3_dump){
-  if(sub_profile == NULL && mismatch_matrix == NULL)
-    return NULL;
-  char dump_m3[FILE_NAME_MAX];
-  const char *dump_m3_full = NULL;
-  if(mismatch_matrix != NULL && m3_dump != NULL){
-    file_name(dump_m3,sizeof(dump_m3),m3_dump,".txt");
-    dump_m3_full = dump_m3;
-  }
-  return mismatch_profile_load(sub_profile,mismatch_matrix,dump_m3_full);
-}
-
 // the deamination at the ends of the molecules (-m), added up over the threads
 static void print_threads_end_damage(Parsarg_for_Sampling_thread *args,int nthreads){
   if(!args[0].DoNonBiotin && !args[0].DoBiotin)
@@ -377,7 +364,7 @@ void simulate_reads(arg_struct *mypars){
 
   // the quality profiles -q1 (and -q2 for paired-end), not used with a fixed quality score (-qs), and the
   // substitution profile; before the output files are opened, so a profile that is not valid leaves no files
-  mismatch_profile_t *mismatch = load_mismatch_profile(mypars->sub_profile,mypars->mismatch_matrix,mypars->m3_dump);
+  mismatch_profile_t *mismatch = mypars->sub_profile != NULL ? mismatch_profile_load(mypars->sub_profile) : NULL;
   quality_profile_t *qual[2] = {NULL,NULL};
   if(mypars->qual_profile1 != NULL && mypars->fixed_qual == 0){
     qual[0] = quality_profile_load(mypars->qual_profile1,mypars->qual_offset);

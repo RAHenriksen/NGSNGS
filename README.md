@@ -101,10 +101,9 @@ The following features has been added since its publication in January 2023. See
 * -bed and -bed-complement can be combined with -vcf: the sample's variants are added to the whole chromosomes, and the regions are then cut out of every allele, so a region that overlaps an indel follows it. The read names hold the allele and the coordinates on it, e.g. `MT_HG00096_allele_1:282-311`, as with -flanking.
 * Capture simulation of the regions around the variants of a vcf or bcf file (-vcf -flanking N): only N nucleotides on each side of the sample's variants, with overlapping regions merged so nearby variants are simulated together in phase. (Replaces -cap|--capture and -linkage of earlier versions.)
 * Added -name | --headername option to provide an individuals name when simulating variants from vcf files, with the name defined in vcf header
-* Simulate mismatches from a provided mismatch matrix (-m3 || --mismatchmatrix) created from a metagenomic datasets from metaDMG https://github.com/metaDMG-dev/metaDMG-cpp
-* Store (-Dumpm3) the converted mismatch matrix (provided with -m3) into a NGSNGS format which can be used for mismatch files -mf 
+* -m3/--mismatchmatrix and -Dumpm3 (metaDMG mismatch matrices) have been removed: convert the matrix with `metaDMG-cpp print` and `misc/MetaMisConvert`, and give the result with -mf (see [Misincorporation file](#misincorporation-file)).
 * Added an amplicon simulation mode: simulate sequencing errors, mutations or deamination on your empirical data, while allowing for file conversion, see [NGSNGS - amplicon alteration](#AMPLICON)
-* ngsngs and amplicon share the code of their alterations (-indel, -mf/-m3, -m, qualities and sequencing errors), so the same option does the same in both. amplicon's -m Illumina is now the model of ngsngs (it used the Roche454 model).
+* ngsngs and amplicon share the code of their alterations (-indel, -mf, -m, qualities and sequencing errors), so the same option does the same in both. amplicon's -m Illumina is now the model of ngsngs (it used the Roche454 model).
 * The indels (-indel) are in the CIGAR of sam, bam and cram output, so the reads line up with the reference.
 * With -m, ngsngs and amplicon print the deamination at the ends of the molecules, e.g. `-> Deamination at the first base (5'): C>T 22.43% of 57959 C; at the last base (3'): G>A 22.02% of 57856 G`.
 * amplicon with sam or bam input keeps the tags of the records (NM and MD only of the reads it does not change), and the reads of a pair keep their name, with what was changed in the tag mo.
@@ -237,8 +236,6 @@ Nucleotide Alterations:
 
 	-mf  | --mismatch: 		 Nucleotide substitution frequency file.
 	-ne  | --noerror: 		 Disabling the sequencing error substitutions based on nucleotide qualities from the provided quality profiles -q1 and -q2.
-	-m3  | --mismatchmatrix: 		 Nucleotide mismatch matrix from metagenomic datasets.
-	-Dumpm3: 		 The prefix of an internally converted mismatch matrix from -m3 into a NGSNGS format which can be used for -mf input
 
 Read Specific: 
 
@@ -426,7 +423,7 @@ The folder `data/` holds the example input files used in this README, in the hel
 | `data/reference/` | `mycobacterium_leprae.fa.gz`, `hg19_mt_sub.fa.gz` (two small chromosomes, MT and MT_2) | `-i` |
 | `data/quality/` | `acc_freq_l150_r1.txt.gz`, `acc_freq_l150_r2.txt.gz` (quality profiles); `hiseq2500_l150_r1_counts.txt.gz`, `hiseq2500_l150_r2_counts.txt.gz` (ART profiles, input for `misc/QualConvert`) | `-q1`, `-q2` |
 | `data/length/` | `size_dist.txt.gz` (fragment length distribution) | `-lf` |
-| `data/damage/` | `misincorporation.txt.gz` (misincorporation file); `global_m3.bdamage.gz` (metaDMG mismatch matrix) and `global_m3_print.txt` (the same matrix from `metaDMG-cpp print`) | `-mf`, `-m3` |
+| `data/damage/` | `misincorporation.txt.gz` (misincorporation file); `global_m3_print.txt` (a metaDMG mismatch matrix from `metaDMG-cpp print`, input for `misc/MetaMisConvert`) and `global_m3_misincorporation.txt.gz` (it converted) | `-mf` |
 | `data/variants/` | `mt_{snp,insertion,deletion}_{haploid,diploid}.vcf.gz`, `mt_str.vcf.gz` (short tandem repeat); `mt_capture.bed.gz` (regions) | `-vcf`, `-bed`, `-bed-complement` |
 | `data/amplicon/` | `amplicon_in.fq.gz`, `amplicon_in.fa.gz`, `amplicon_in.bam` (the same 1000 reads in three formats) | `amplicon --amplicon` |
 
@@ -480,7 +477,12 @@ Line46: 0.011151 	0.136731 	0.151450 	1.000000
 .
 Line120: 0.003241 	0.015273 	0.019467 	1.000000
 ~~~~
-A mapDamage 2 misincorporation.txt can be converted to this format with `misc/MisConvert -i misincorporation.txt -o NGSNGS_mis.txt` (build it with `make` in misc/); it sums the counts over chromosomes and strands and keeps the number of positions of the mapDamage table (25 by default). A metaDMG mismatch matrix can be converted with -m3 and -Dumpm3, or, from the text output of `metaDMG-cpp print` for a single reference/taxid (`-r <id>`), with `misc/MetaMisConvert -i print.txt -o NGSNGS_mis.txt`.
+A mapDamage 2 misincorporation.txt can be converted to this format with `misc/MisConvert -i misincorporation.txt -o NGSNGS_mis.txt` (build it with `make` in misc/); it sums the counts over chromosomes and strands and keeps the number of positions of the mapDamage table (25 by default). A metaDMG mismatch matrix (.bdamage.gz) is converted from the text output of `metaDMG-cpp print` for a single reference/taxid (`-r <id>`):
+~~~~bash
+metaDMG-cpp print -r <id> matrix.bdamage.gz > print.txt
+misc/MetaMisConvert -i print.txt -o NGSNGS_mis.txt
+./ngsngs ... -mf NGSNGS_mis.txt
+~~~~
 
 ### Fragment length distribution file
 The CDF of the fragment lengths distribution (-lf) of the DNA sequences from which the sequence reads are generated.

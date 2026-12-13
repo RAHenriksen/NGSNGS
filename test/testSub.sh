@@ -9,7 +9,7 @@ LF=../../data/length/size_dist.txt.gz
 Q1=../../data/quality/acc_freq_l150_r1.txt.gz
 Q2=../../data/quality/acc_freq_l150_r2.txt.gz
 MF=../../data/damage/misincorporation.txt.gz
-M3=../../data/damage/global_m3.bdamage.gz
+M3MF=../../data/damage/global_m3_misincorporation.txt.gz
 # Function to handle errors
 handle_error() {
     if [ $? -ne 0 ]; then
@@ -115,10 +115,9 @@ if [ $? -ne 0 ]; then
 fi
 
 echo "---------------------------------------------------------------------------------------------------------------"
-echo "2) Testing Single-end bdamage - cycle specific mismatch matrix from metagenomic dataset"
+echo "2) Testing Single-end with a metaDMG mismatch matrix, converted to -mf by misc/MetaMisConvert"
 echo "---------------------------------------------------------------------------------------------------------------"
-${PRG} -i ${IN} -r 10000 -t 1 -s 1 -l 100 -seq SE -ne -m3 ${M3} -qs 35 -f fq -o MycoBactM3SE
-#md5sum MycoBactM3SE.fq
+${PRG} -i ${IN} -r 10000 -t 1 -s 1 -l 100 -seq SE -ne -mf ${M3MF} -qs 35 -f fq -o MycoBactM3SE
 handle_error
 
 echo " "

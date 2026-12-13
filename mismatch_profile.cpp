@@ -3,15 +3,12 @@
 #include <cstring>
 #include <vector>
 #include <zlib.h>
-#include <htslib/bgzf.h>
 
 #include "mismatch_profile.h"
 #include "mrand.h"
 #include "NGSNGS_misc.h"
 
 #define LINE_MAX_LEN 4096
-// the most positions per end of a -m3 file; metaDMG writes 15
-#define M3_MAX_CYCLES 1000
 
 // the bases in the order of the blocks of the profile and of the columns of a row
 static const char mf_bases[4] = {'A','T','G','C'};
@@ -57,108 +54,11 @@ static void read_mf_file(mismatch_profile_t *p,const char *filename){
   memcpy(p->freq,freq.data(),freq.size()*sizeof(double));
 }
 
-/*
-  m3_to_freq - Converts the counts of one mismatch matrix of a -m3 file into the rows of the profile.
-  fw and bw have cycles rows of 16 counts, from-base times to-base, both in the order A, C, G, T;
-  fw is the 5' end and bw the 3' end.
-*/
-static void m3_to_freq(double *freq,int cycles,const double *fw,const double *bw){
-  // the index of A, T, G, C in the order A, C, G, T of the counts
-  static const int acgt[4] = {0,3,2,1};
-  for(int end=0;end<2;end++){
-    const double *counts = end == 0 ? fw : bw;
-    for(int from=0;from<4;from++){
-      for(int pos=0;pos<cycles;pos++){
-        const double *c = counts + pos*16 + acgt[from]*4;
-        double total = c[0]+c[1]+c[2]+c[3];
-        double *row = freq + ((end*4+from)*cycles+pos)*4;
-        double cum = 0;
-        for(int to=0;to<4;to++){
-          cum = to == 0 ? c[acgt[to]]/total : cum + c[acgt[to]]/total;
-          row[to] = cum;
-        }
-      }
-    }
-  }
-}
-
-static void read_counts(BGZF *fp,double *out,int n,const char *filename){
-  float tmp[16];
-  for(int i=0;i<n;i++){
-    if(bgzf_read(fp,tmp,sizeof(tmp)) != (ssize_t) sizeof(tmp))
-      die("Unexpected end of file or read error in the mismatch matrix (-m3) '%s'",filename);
-    for(int j=0;j<16;j++)
-      out[i*16+j] = tmp[j];
-  }
-}
-
-/*
-  read_m3_file - Reads a metaDMG-cpp mismatch matrix (.bdamage.gz): the number of positions per end,
-  then for each reference its id, its number of reads and the 5' and 3' counts. The profile is that of
-  the last reference with reads.
-*/
-static void read_m3_file(mismatch_profile_t *p,const char *filename){
-  BGZF *fp = bgzf_open(filename,"r");
-  if(fp == NULL)
-    die("Could not open the mismatch matrix (-m3) '%s'",filename);
-
-  int cycles = 0;
-  if(bgzf_read(fp,&cycles,sizeof(int)) != (ssize_t) sizeof(int))
-    die("Could not read the header of the mismatch matrix (-m3) '%s'",filename);
-  if(cycles <= 0 || cycles > M3_MAX_CYCLES)
-    die("The mismatch matrix (-m3) '%s' has %d positions per end, not 1 to %d",filename,cycles,M3_MAX_CYCLES);
-
-  std::vector<double> fw(16*cycles),bw(16*cycles);
-  p->cycles = cycles;
-  p->freq = new double[32*cycles];
-  size_t nmatrices = 0;
-  int found = 0;
-  int ref_nreads[2];
-  while(1){
-    ssize_t nread = bgzf_read(fp,ref_nreads,sizeof(ref_nreads));
-    if(nread == 0)
-      break;
-    if(nread != (ssize_t) sizeof(ref_nreads))
-      die("Unexpected end of file or read error in the mismatch matrix (-m3) '%s'",filename);
-    read_counts(fp,fw.data(),cycles,filename);
-    read_counts(fp,bw.data(),cycles,filename);
-    nmatrices++;
-    if(ref_nreads[1] == 0)
-      continue;
-    m3_to_freq(p->freq,cycles,fw.data(),bw.data());
-    found = 1;
-  }
-  bgzf_close(fp);
-  fprintf(stderr,"\t-> Done loading binary bdamage.gz file. It contains: %zu\n",nmatrices);
-  fprintf(stderr,"\t-> %zu mismatch matrices read for %d base pairs\n",nmatrices,cycles);
-  if(!found)
-    die("The mismatch matrix (-m3) '%s' has no reference with reads",filename);
-}
-
-static void write_mf_file(const mismatch_profile_t *p,const char *filename){
-  FILE *fp = fopen(filename,"w");
-  if(fp == NULL)
-    die("Could not open '%s' for writing the converted mismatch matrix (-Dumpm3)",filename);
-  for(int r=0;r<8*p->cycles;r++){
-    const double *row = p->freq + r*4;
-    fprintf(fp,"%f\t%f\t%f\t%f\n",row[0],row[1],row[2],row[3]);
-  }
-  fclose(fp);
-}
-
-mismatch_profile_t *mismatch_profile_load(const char *mf_file,const char *m3_file,const char *m3_dump){
-  if((mf_file == NULL) == (m3_file == NULL))
-    die("A substitution profile is either a -mf file or a -m3 file");
+mismatch_profile_t *mismatch_profile_load(const char *filename){
   mismatch_profile_t *p = new mismatch_profile_t;
   p->freq = NULL;
   p->cycles = 0;
-  if(mf_file != NULL)
-    read_mf_file(p,mf_file);
-  else{
-    read_m3_file(p,m3_file);
-    if(m3_dump != NULL)
-      write_mf_file(p,m3_dump);
-  }
+  read_mf_file(p,filename);
   return p;
 }
 
