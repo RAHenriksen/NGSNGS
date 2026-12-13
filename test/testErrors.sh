@@ -186,6 +186,19 @@ for d in 1 2 4; do
     fi
 done
 
+# -r is exact with -dup: the duplicates of the last molecule used to go past it (-r 1 -dup 4 gave 4 reads)
+for r in 1 5; do for seq in SE PE; do
+    rm -f ${OUT}.* ${OUT}_*
+    ${PRG} -i ${IN} -r $r -l 80 -cl 80 -seq $seq -qs 40 -f fq ${MI} -dup 4 -s 1 -o ${OUT} > /dev/null 2>&1
+    f=${OUT}.fq; [ $seq = PE ] && f=${OUT}_R1.fq
+    n=$(awk 'NR % 4 == 1' $f 2>/dev/null | wc -l)
+    if [ "$n" -ne $r ]; then
+        echo "FAILED  -r $r -dup 4 $seq: $n reads"; fails=$((fails+1))
+    else
+        echo "OK      -r $r -dup 4 $seq: $r reads"
+    fi
+done; done
+
 # an option at the end of the command line without its value used to crash both programs
 for cmd in "${PRG} -i ${IN} -seq SE -r" "${PRG} -i ${IN} -seq SE -r 10 -o" "${AMP:-../../amplicon} -a ../../data/amplicon/amplicon_in.fq.gz -f"; do
     ${cmd} > /dev/null 2> ${OUT}.log.txt

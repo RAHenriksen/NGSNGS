@@ -429,8 +429,9 @@ void* Sampling_threads(void *arg) {
       }
     }
 
-    // copy part of the DNA molecule into sequencing reads for both single-end and paired-end
-    for (int FragNo = 0+Groupshift; FragNo < FragTotal; FragNo+=iter){
+    // copy part of the DNA molecule into sequencing reads for both single-end and paired-end;
+    // stop at -r, also within the PCR duplicates (-dup) of the last molecule
+    for (int FragNo = 0+Groupshift; FragNo < FragTotal && current_reads_atom < reads; FragNo+=iter){
       qual_r1[0] = qual_r2[0] = seq_r1[0] = seq_r2[0] = '\0';
 
       // FragRes[FragNo] is the molecule from its 5' to its 3' end, on either strand: read 1 is its
