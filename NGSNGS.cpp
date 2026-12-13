@@ -30,34 +30,26 @@
 #include "fraglen.h"
 
 #include <signal.h>
+#include <unistd.h>
 #define LENS 10000
 #define MAXBINS 100
 
-int VERBOSE = 1;
-int SIG_COND = 1;
-
-int really_kill =3;
-
-void handler(int /*s*/) {
-  if(VERBOSE)
-    fprintf(stderr,"\n\t-> Caught SIGNAL: Will try to exit nicely (no more threads are created.\n\t\t\t  We will wait for the current threads to finish)\n");
-  
-  if(--really_kill!=3)
-    fprintf(stderr,"\n\t-> If you really want ngsngs to exit uncleanly ctrl+c: %d more times\n",really_kill+1);
-  fflush(stderr);
-  if(!really_kill)
-    exit(1);
-  VERBOSE=0;
-  SIG_COND=0;
+// The first signal lets workers flush their buffers. A second forces exit.
+// Only lock-free atomic operations and async-signal-safe calls belong here.
+static_assert(ATOMIC_INT_LOCK_FREE==2,"Signal handling requires lock-free atomic int");
+void handler(int sig){
+  if(caught_signal.exchange(sig,std::memory_order_relaxed))
+    _exit(128+sig);
 }
 
 void catchkill(){
-  struct sigaction sa;
-  sigemptyset (&sa.sa_mask);
-  sa.sa_flags = 0;
+  struct sigaction sa = {};
+  sigemptyset(&sa.sa_mask);
+  sa.sa_flags = SA_RESTART;
   sa.sa_handler = handler;
-  sigaction(SIGPIPE, &sa, 0);
-  sigaction(SIGINT, &sa, 0);  
+  sigaction(SIGPIPE,&sa,NULL);
+  sigaction(SIGINT,&sa,NULL);
+  sigaction(SIGTERM,&sa,NULL);
 }
 
 // number of sequencing cycles in a nucleotide quality profile (-q1/-q2): two header lines,
@@ -445,10 +437,16 @@ int main(int argc,char **argv){
     simulate_reads(mypars);
 
     fai_destroy(seq_ref);
-    fprintf(stderr, "\t[ALL done] cpu-time used =  %.2f sec\n", (float)(clock() - t) / CLOCKS_PER_SEC);
-    fprintf(stderr, "\t[ALL done] walltime used =  %.2f sec\n", (float)(time(NULL) - t2));
+    if(!caught_signal.load()){
+      fprintf(stderr, "\t[ALL done] cpu-time used =  %.2f sec\n", (float)(clock() - t) / CLOCKS_PER_SEC);
+      fprintf(stderr, "\t[ALL done] walltime used =  %.2f sec\n", (float)(time(NULL) - t2));
+    }
   }
 
   arg_struct_destroy(mypars);
+  int sig = caught_signal.load();
+  if(sig)
+    fprintf(stderr,"Interrupted by signal %d. Output may be incomplete.\n",sig);
+  return sig ? 128 + sig : 0;
 }
 

@@ -42,10 +42,14 @@ pthread_mutex_t write_mutex = PTHREAD_MUTEX_INITIALIZER;
 // a read with more than this fraction of N is discarded, e.g. one from a gap in the reference
 #define MAX_N_FRACTION 0.05
 
+static inline bool is_n(char base){
+  return base=='N' || base=='n';
+}
+
 static int too_many_n(const char *seq){
   int len = strlen(seq), n = 0;
   for(int i=0;i<len;i++)
-    n += seq[i]=='N';
+    n += is_n(seq[i]);
   return n > MAX_N_FRACTION*len;
 }
 
@@ -194,7 +198,6 @@ void* Sampling_threads(void *arg) {
 
   char *chr; //this is an unallocated pointer to a chromosome name, eg chr1, chrMT etc
 
-  extern int SIG_COND;
 
   // sample fragments of the original molecule
   double lenpar1 = struct_obj->LengthType==0 ? struct_obj->FixedSize : struct_obj->distparam1;
@@ -208,7 +211,7 @@ void* Sampling_threads(void *arg) {
   size_t reads_at_last_draw = 0;
 
   // sampling DNA molecules and simulate sequencing reads  
-  while (current_reads_atom < reads && SIG_COND){
+  while (current_reads_atom < reads && !caught_signal.load(std::memory_order_relaxed)){
     whileiter++;
     if(current_reads_atom != reads_at_last_draw){
       reads_at_last_draw = current_reads_atom;
@@ -317,7 +320,7 @@ void* Sampling_threads(void *arg) {
     int skipread = 0; // Initialize skipread to 0
 
     // assuming original fragments with N at first and last position is more likely to originate from heterochromatin regions fully consisting of N
-    if(FragmentSequence[0]=='N' && FragmentSequence[(int)strlen(FragmentSequence)-1]=='N'){
+    if(is_n(FragmentSequence[0]) && is_n(FragmentSequence[fragmentLength-1])){
       skipread = 1;
       memset(FragmentSequence,0,strlen(FragmentSequence));
       sampled_skipped++;

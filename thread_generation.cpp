@@ -107,11 +107,8 @@ static void add_variants_from_vcf(fasta_sampler *reffasta,const char *vcf_file,i
                                   const BedEntry *keep,int nkeep){
   time_t t_vcf = time(NULL);
   add_vcf_variants(reffasta,vcf_file,indiv_idx,indiv_name,flankingregion,ref_length,keep,nkeep);
-  if(vcf_dump!=NULL){
-    char dumpfile[FILE_NAME_MAX];
-    file_name(dumpfile,sizeof(dumpfile),vcf_dump,".fa");
-    dump_internal(reffasta,dumpfile);
-  }
+  if(vcf_dump)
+    dump_internal(reffasta,vcf_dump);
   if(flankingregion >= 0){
     // read names in the coordinates of each allele, as for -bed
     fasta_sampler_keep_regions(reffasta);
@@ -152,11 +149,9 @@ static void add_stochastic_variants(fasta_sampler *reffasta,double mutationrate,
   kstring_t dump = {0,0,NULL};
   BGZF *dump_fp = NULL;
   if(variant_dump!=NULL){
-    char vardumpfile[FILE_NAME_MAX];
-    file_name(vardumpfile,sizeof(vardumpfile),variant_dump,".txt");
-    dump_fp = bgzf_open(vardumpfile,"wu");
+    dump_fp = bgzf_open(variant_dump,"wu");
     if (!dump_fp)
-      die("Could not open output file '%s' for writing",vardumpfile);
+      die("Could not open output file '%s' for writing",variant_dump);
     bgzf_mt(dump_fp,2,256);
   }
 
@@ -264,31 +259,44 @@ static void write_sam_header(const char *outfile_nam,samFile *outfile,sam_hdr_t 
     die("Could not write the header to %s",outfile_nam);
 }
 
-/*
-  Open the output files: <prefix>.<ext> for single-end and sam/bam/cram, <prefix>_R1.<ext> and
-  <prefix>_R2.<ext> for paired-end fasta/fastq, and <indel_dump>.txt for -DumpIndel.
-*/
-static void open_outputs(output_files *out,const char *out_name,outputformat_e out_format,seqtype_e seq_type,int threadwriteno,
+// Resolve every name before the first variant dump can truncate a file.
+struct output_paths {
+  char first[FILE_NAME_MAX], second[FILE_NAME_MAX];
+  char vcf[FILE_NAME_MAX], variants[FILE_NAME_MAX], indels[FILE_NAME_MAX];
+  const char *mode;
+  int aligned;
+};
+
+static output_paths plan_outputs(const arg_struct *p){
+  output_paths paths = {};
+  const char *ext;
+  output_format(p->out_format,&ext,&paths.mode,&paths.aligned);
+  if(p->seq_type==PE && !paths.aligned){
+    file_name(paths.first,sizeof(paths.first),p->out_name,("_R1"+std::string(ext)).c_str());
+    file_name(paths.second,sizeof(paths.second),p->out_name,("_R2"+std::string(ext)).c_str());
+  }else
+    file_name(paths.first,sizeof(paths.first),p->out_name,ext);
+  if(p->vcf_file && p->vcf_dump)
+    file_name(paths.vcf,sizeof(paths.vcf),p->vcf_dump,".fa");
+  if((p->mutation_rate>0 || p->ref_variations>0) && p->variant_dump)
+    file_name(paths.variants,sizeof(paths.variants),p->variant_dump,".txt");
+  if(p->indel_dump)
+    file_name(paths.indels,sizeof(paths.indels),p->indel_dump,".txt");
+  check_file_paths({p->reference,p->vcf_file,p->bed_file,p->length_file,p->qual_profile1,p->qual_profile2,p->sub_profile},
+                   {paths.first,paths.second,paths.vcf,paths.variants,paths.indels});
+  return paths;
+}
+
+static void open_outputs(output_files *out,const output_paths &paths,int threadwriteno,
                          const char *ref_file,fasta_sampler *reffasta,char command[LENS],const char *version,int circular){
   memset(out,0,sizeof(*out));
-  const char *ext, *mode;
-  int aligned;
-  output_format(out_format,&ext,&mode,&aligned);
-
-  char suffix[32];
-  snprintf(suffix,sizeof(suffix),"%s%s",(seq_type==PE && !aligned) ? "_R1" : "",ext);
-  char file1[FILE_NAME_MAX];
-  file_name(file1,sizeof(file1),out_name,suffix);
+  const char *file1 = paths.first, *mode = paths.mode;
   fprintf(stderr,"\t-> File output name is %s\n",file1);
 
-  if(!aligned){
+  if(!paths.aligned){
     out->fp[0] = open_bgzf(file1,mode,threadwriteno);
-    if(PE==seq_type){
-      char file2[FILE_NAME_MAX];
-      snprintf(suffix,sizeof(suffix),"_R2%s",ext);
-      file_name(file2,sizeof(file2),out_name,suffix);
-      out->fp[1] = open_bgzf(file2,mode,threadwriteno);
-    }
+    if(paths.second[0])
+      out->fp[1] = open_bgzf(paths.second,mode,threadwriteno);
     return;
   }
 
@@ -368,6 +376,7 @@ static void set_reads_from_coverage(arg_struct *mypars,size_t ref_length){
 }
 
 void simulate_reads(arg_struct *mypars){
+  const output_paths paths = plan_outputs(mypars);
   // 1) the reference, with the variants of -vcf and the random ones of -mr/-v
   int bedfilesample = 0;
   fasta_sampler *reffasta = load_reference(mypars->reference,mypars->chromosomes,mypars->bed_file,mypars->mask_bed,&bedfilesample);
@@ -379,13 +388,13 @@ void simulate_reads(arg_struct *mypars){
     int nkeep = 0;
     if(mypars->bed_file)
       reffasta = whole_chromosomes_of_regions(reffasta,mypars->reference,&keep,&nkeep);
-    add_variants_from_vcf(reffasta,mypars->vcf_file,mypars->indiv_idx,mypars->indiv_name,mypars->vcf_dump,mypars->flanking_region,&bedfilesample,&ref_length,keep,nkeep);
+    add_variants_from_vcf(reffasta,mypars->vcf_file,mypars->indiv_idx,mypars->indiv_name,paths.vcf[0] ? paths.vcf : NULL,mypars->flanking_region,&bedfilesample,&ref_length,keep,nkeep);
     free(keep);
   }
   if(mypars->coverage > 0.0)
     set_reads_from_coverage(mypars,ref_length);
   if(mypars->mutation_rate > 0.0 || mypars->ref_variations > 0)
-    add_stochastic_variants(reffasta,mypars->mutation_rate,mypars->ref_variations,mypars->generations,mypars->seed,mypars->rng_type,mypars->variant_dump);
+    add_stochastic_variants(reffasta,mypars->mutation_rate,mypars->ref_variations,mypars->generations,mypars->seed,mypars->rng_type,paths.variants[0] ? paths.variants : NULL);
   if (reffasta->seqs == NULL){
     fasta_sampler_destroy(reffasta);
     return;
@@ -414,7 +423,7 @@ void simulate_reads(arg_struct *mypars){
   if(mypars->out_format==samT || mypars->out_format==bamT || mypars->out_format==cramT)
     check_read_name_length(reffasta,bedfilesample,mypars->threads);
   output_files out;
-  open_outputs(&out,mypars->out_name,mypars->out_format,mypars->seq_type,mypars->compress_threads,mypars->reference,reffasta,mypars->command,NGSNGS_VERSION,sim_mode);
+  open_outputs(&out,paths,mypars->compress_threads,mypars->reference,reffasta,mypars->command,NGSNGS_VERSION,sim_mode);
 
   int no_elem = -1;
   double *frag_freq = NULL;
@@ -429,11 +438,8 @@ void simulate_reads(arg_struct *mypars){
   char polynucleotide = (mypars->poly != NULL && strlen(mypars->poly) == 1) ? mypars->poly[0] : 'F';
 
 
-  if(mypars->indel_dump!=NULL){
-    char indel_file[FILE_NAME_MAX];
-    file_name(indel_file,sizeof(indel_file),mypars->indel_dump,".txt");
-    out.fp[2] = open_bgzf(indel_file,"wu",mypars->compress_threads);
-  }
+  if(paths.indels[0])
+    out.fp[2] = open_bgzf(paths.indels,"wu",mypars->compress_threads);
 
   // 3) the sampling threads; the reads are split evenly, the last thread takes the rest
   int nthreads = mypars->threads;

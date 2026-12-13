@@ -19,6 +19,14 @@
 #include <cerrno>
 #include <cmath>
 #include <unistd.h>
+#include <sys/stat.h>
+
+std::atomic<int> caught_signal{0};
+
+static int failure_status(){
+  int sig = caught_signal.load();
+  return sig ? 128 + sig : 1;
+}
 
 /*
   draw_seed - The seed used when -s is not given: the time in nanoseconds and the PID, mixed with
@@ -599,7 +607,7 @@ void write_bgzf_or_die(BGZF *fp, const char *data, size_t length){
   */
   if(bgzf_write(fp,data,length) < 0){
     fprintf(stderr,"\t-> Error writing output file\n");
-    exit(1);
+    exit(failure_status());
   }
 }
 
@@ -613,7 +621,7 @@ void write_sam_or_die(samFile *fp, const sam_hdr_t *hdr, const bam1_t *rec){
   */
   if(sam_write1(fp,hdr,rec) < 0){
     fprintf(stderr,"\t-> Error writing alignment output file\n");
-    exit(1);
+    exit(failure_status());
   }
 }
 
@@ -662,6 +670,38 @@ void check_indel_params(const float p[4]){
   }
 }
 
+static bool same_inode(const char *a,const char *b){
+  struct stat x, y;
+  return stat(a,&x)==0 && stat(b,&y)==0 && x.st_dev==y.st_dev && x.st_ino==y.st_ino;
+}
+
+// New files have no inode yet. Compare the directory and basename too, so that
+// e.g. out/x and out/./x (or a symlink to the directory) cannot be opened twice.
+static bool same_file(const std::string &a,const std::string &b){
+  if(a==b || same_inode(a.c_str(),b.c_str()))
+    return true;
+  size_t i = a.find_last_of('/') + 1, j = b.find_last_of('/') + 1;
+  return a.substr(i)==b.substr(j) &&
+         same_inode(i ? a.substr(0,i).c_str() : ".",j ? b.substr(0,j).c_str() : ".");
+}
+
+void check_file_paths(const std::vector<const char*> &inputs,const std::vector<std::string> &outputs){
+  for(size_t i=0;i<outputs.size();i++){
+    const std::string &out = outputs[i];
+    if(out.empty())
+      continue;
+    struct stat st;
+    if(lstat(out.c_str(),&st)==0 && S_ISLNK(st.st_mode) && stat(out.c_str(),&st)!=0)
+      die("Cannot resolve output symlink '%s'",out.c_str());
+    for(const char *in : inputs)
+      if(in && same_file(out,in))
+        die("The output file '%s' is the input file '%s': choose another prefix",out.c_str(),in);
+    for(size_t j=0;j<i;j++)
+      if(!outputs[j].empty() && same_file(out,outputs[j]))
+        die("Two outputs refer to the same file: '%s' and '%s'",outputs[j].c_str(),out.c_str());
+  }
+}
+
 void file_name(char *out,size_t size,const char *prefix,const char *suffix){
   int n = snprintf(out,size,"%s%s",prefix,suffix);
   if(n < 0 || (size_t)n >= size)
@@ -675,7 +715,7 @@ void die(const char *fmt,...){
   vfprintf(stderr,fmt,ap);
   fprintf(stderr,"\nsee helppage (-h)\n");
   va_end(ap);
-  exit(1);
+  exit(failure_status());
 }
 
 void warn(const char *fmt,...){

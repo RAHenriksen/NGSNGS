@@ -20,7 +20,7 @@
 #include <string>
 #include <unordered_map>
 #include <unistd.h>
-#include <sys/stat.h>
+#include <htslib/hfile.h>
 #include <iostream>
 
 #include <htslib/faidx.h>
@@ -77,16 +77,26 @@ static void amplicon_keep_mate(const bam1_t *b,hts_pos_t template_pos){
   pthread_mutex_unlock(&amplicon_mates_mutex);
 }
 
+// Keep the temporary file open across both passes. Unlink it immediately
+// so errors and interrupts cannot leave a named file behind.
+static samFile *mate_stream(int fd,const char *name,const char *mode){
+  hFILE *stream = hdopen(fd,mode[0]=='w' ? "wS" : "r");
+  samFile *fp = stream ? hts_hopen(stream,name,mode) : NULL;
+  if(!fp)
+    die("Could not open temporary mate data for %s",name);
+  return fp;
+}
+
 /*
-  fix_mate_fields - copies tmp_name to out_name with the mate fields of every paired read set from its
+  fix_mate_fields - copies temporary records to out_name with the mate fields of every paired read set from its
   mate as amplicon wrote it: RNEXT, PNEXT, the mate strand and unmapped flags, MC, and TLEN (from the
   leftmost to the rightmost aligned base of the pair, positive for the leftmost read, 0 unless both
   are mapped to the same sequence). An unmapped read placed with its mapped mate moves with it.
 */
-static void fix_mate_fields(const char *tmp_name,const char *out_name,const char *mode,const std::vector<hts_pos_t> &circular_lengths){
-  samFile *in = sam_open(tmp_name,"r");
-  if(in == NULL)
-    die("Could not open %s to set the mate fields",tmp_name);
+static void fix_mate_fields(int fd,const char *out_name,const char *mode,const std::vector<hts_pos_t> &circular_lengths){
+  if(lseek(fd,0,SEEK_SET)<0)
+    die("Could not rewind temporary mate data for %s",out_name);
+  samFile *in = mate_stream(fd,out_name,"r");
   sam_hdr_t *hdr = sam_hdr_read(in);
   samFile *out = sam_open(out_name,mode);
   if(hdr == NULL || out == NULL || sam_hdr_write(out,hdr) < 0)
@@ -136,14 +146,12 @@ static void fix_mate_fields(const char *tmp_name,const char *out_name,const char
     write_sam_or_die(out,hdr,b);
   }
   if(ret < -1)
-    die("Could not read %s to set the mate fields",tmp_name);
+    die("Could not read temporary mate data for %s",out_name);
   bam_destroy1(b);
   sam_hdr_destroy(hdr);
   sam_close(in);
   if(sam_close(out) < 0)
     die("Could not finish writing the output file: the disk may be full, or a file size limit reached");
-  if(unlink(tmp_name) != 0)
-    warn("Could not remove the temporary file %s",tmp_name);
 }
 static kseq_t *amplicon_kseq = NULL; // fasta and fastq input
 static size_t amplicon_next_read = 0;
@@ -259,20 +267,8 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
   // copied to the output with the mate fields set (fix_mate_fields)
   amplicon_fix_mates = Indel != NULL && filetype >= 2 && (OutFormat == samT || OutFormat == bamT);
   amplicon_mates.clear();
-  std::string fileout_final = fileout;
-  if(amplicon_fix_mates)
-    fileout += ".tmp";
-
-  // the output must not be the input: opening it for writing emptied the input before it was read
-  {
-    struct stat in_st, out_st;
-    if(stat(Amplicon_in_fp,&in_st) == 0){
-      const char *outs[2] = {fileout.c_str(),fileout_final.c_str()};
-      for(int i=0;i<2;i++)
-        if(stat(outs[i],&out_st) == 0 && out_st.st_dev == in_st.st_dev && out_st.st_ino == in_st.st_ino)
-          die("The output file %s is the input file (-a): give another prefix with -o",outs[i]);
-    }
-  }
+  int mate_fd = -1;
+  check_file_paths({Amplicon_in_fp,Subprofile,QualProfile},{fileout});
   const char* filename_out = fileout.c_str();
 
   // the quality profile (-q), for fasta input only: fastq and sam/bam input have qualities
@@ -319,9 +315,14 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
   }
 
   if(OutFormat == samT || OutFormat == bamT){
-    //allocate memory for the htslib structure
-    htsFormat *fmt_hts =(htsFormat*) calloc(1,sizeof(htsFormat));
-    amplicon_out_sam = sam_open_format(filename_out, mode, fmt_hts);
+    if(amplicon_fix_mates){
+      std::string tmp = fileout + ".tmp.XXXXXX";
+      mate_fd = mkstemp(&tmp[0]);
+      if(mate_fd<0 || unlink(tmp.c_str())!=0)
+        die("Could not create private temporary file for %s",filename_out);
+      amplicon_out_sam = mate_stream(mate_fd,filename_out,mode);
+    }else
+      amplicon_out_sam = sam_open(filename_out,mode);
     if(amplicon_out_sam == NULL)
       die("Could not open the output file %s",filename_out);
 
@@ -471,7 +472,7 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
   if(close_failed)
     die("Could not finish writing the output file: the disk may be full, or a file size limit reached");
   if(amplicon_fix_mates){
-    fix_mate_fields(filename_out,fileout_final.c_str(),mode,circular_lengths);
+    fix_mate_fields(mate_fd,filename_out,mode,circular_lengths);
     amplicon_mates.clear();
   }
   // close input files

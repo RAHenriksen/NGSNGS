@@ -8,7 +8,12 @@
 #include <htslib/bgzf.h>
 #include <cstdint>
 #include <set>
+#include <vector>
+#include <atomic>
 #include <string>
+
+extern std::atomic<int> caught_signal;
+void check_file_paths(const std::vector<const char*> &inputs,const std::vector<std::string> &outputs);
 
 void ReversComplement(char* seq);
 
