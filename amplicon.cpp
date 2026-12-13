@@ -284,6 +284,16 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
     //allocate memory for the htslib structure
     htsFormat *fmt_hts =(htsFormat*) calloc(1,sizeof(htsFormat));
     amplicon_out_sam = sam_open_format(filename_out, mode, fmt_hts);
+    if(amplicon_out_sam == NULL)
+      die("Could not open the output file %s",filename_out);
+
+    // fasta and fastq input have no reference: the reads are written unmapped, under a header of only
+    // @HD and @PG (this used to fail with "Error writing header")
+    if(hdr == NULL){
+      hdr = sam_hdr_init();
+      if(hdr == NULL || sam_hdr_add_line(hdr,"HD","VN","1.6","SO","unsorted",NULL) < 0)
+        die("Could not make the header of %s",filename_out);
+    }
 
     //the header of the input with a @PG line for this run, which has the seed and the generator
     if (hdr != NULL && sam_hdr_add_pg(hdr,"NGSNGS","VN",NGSNGS_VERSION,"CL",command,NULL) < 0) {
@@ -291,15 +301,8 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
       exit(1);
     }
     //Write header information to sam output file
-    if (sam_hdr_write(amplicon_out_sam, hdr) < 0) {
-      fprintf(stderr, "Error writing header to BAM file %s\n", filename_out);
-      if(filetype<2){
-        fprintf(stderr, "Unable to perform aplicon simulation with output format as sam/bam, without an input file in a sam/bam format\n");
-      }
-      bam_hdr_destroy(hdr);
-      sam_close(amplicon_out_sam);
-      exit(1);
-    }
+    if (sam_hdr_write(amplicon_out_sam, hdr) < 0)
+      die("Could not write the header of %s",filename_out);
   }
   else{
     // if not sam/bam
@@ -416,9 +419,10 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
     bgzf_close(amplicon_in);  
   }
   else{
-    sam_hdr_destroy(hdr);
     sam_close(amplicon_in_sam);
   }
+  if(hdr != NULL)
+    sam_hdr_destroy(hdr);
   return NULL;
 }
 
@@ -461,7 +465,6 @@ void* ProcessFAFQ(void* args){
   struct_for_amplicon_threads* amp_thread_struct = (struct_for_amplicon_threads*)args;
 
   BGZF* amplicon_out_fp = amp_thread_struct->amplicon_out_fp;
-  int threadid = amp_thread_struct->threadid;
 
   int filetype = amp_thread_struct->filetype;
   int64_t Seed = amp_thread_struct->Seed;
@@ -598,18 +601,45 @@ void* ProcessFAFQ(void* args){
       }
     }
     else if (amp_thread_struct->OutFormat==samT || amp_thread_struct->OutFormat==bamT){
-      //consider adding bam format to simply store the sequence information
-
-      die("NGSNGS amplicon mode on fasta or fastq files without alignment information. NGSNGS are unable to store the sequence reads in a Sequence Alignment/Map format, try using fa,fasta,fasta.gz,fa.gz,fq,fastq,fq.gz,fastq.gz output format");
+      // no reference: an unmapped record (flag 4) named as in fastq, with the qualities of fastq input,
+      // those made with -q or -qs for fasta input, or none ('*') for fasta input without them
+      std::vector<char> quals; // without the offset of 33
+      const char *qual = NULL;
+      if(filetype == 1 && rec.qual.l == rec.seq.l){
+        quals.resize(rec.seq.l);
+        for(size_t i=0;i<rec.seq.l;i++)
+          quals[i] = rec.qual.s[i]-33;
+        qual = quals.data();
+      }
+      else if(filetype == 0 && (amp_thread_struct->fixqual > 0 || amp_thread_struct->DoSeqErrDist > 0)){
+        quals.resize(rec.seq.l+1);
+        if(amp_thread_struct->fixqual > 0)
+          seq_err = sample_fixed_quality(rec.seq.s,quals.data(),amp_thread_struct->fixqual,rec.seq.l,mr,amp_thread_struct->DoSeqErr,0);
+        else{
+          seq_err = sample_qualities(rec.seq.s,quals.data(),rec.seq.l,amp_thread_struct->QualProfile,mr,amp_thread_struct->DoSeqErr);
+          for(size_t i=0;i<rec.seq.l;i++)
+            quals[i] -= 33; // the profile was loaded with the offset of fastq
+        }
+        qual = quals.data();
+      }
+      kstring_t name = {0,0,NULL};
+      ksprintf(&name,"%s_mod%d%d%d%d",rec.name.s,ReadDeam,FragMisMatch,has_indels,seq_err);
+      bam1_t *b = bam_init1();
+      if(bam_set1(b,name.l,name.s,BAM_FUNMAP,-1,-1,0,0,NULL,-1,-1,0,rec.seq.l,rec.seq.s,qual,0) < 0)
+        die("Could not make the output record of read %s",rec.name.s);
+      pthread_mutex_lock(&amplicon_write_mutex);
+      write_sam_or_die(amp_thread_struct->amplicon_out_sam,amp_thread_struct->hdr,b);
+      pthread_mutex_unlock(&amplicon_write_mutex);
+      bam_destroy1(b);
+      free(name.s);
     }
     
     //save altered sequence reads
-    pthread_mutex_lock(&amplicon_write_mutex);
-    if (bgzf_write(amplicon_out_fp, thread_out.s, thread_out.l) < 0) {
-      fprintf(stderr, "Error writing to output file in thread %d\n", threadid);
+    if(thread_out.l > 0){
+      pthread_mutex_lock(&amplicon_write_mutex);
+      write_bgzf_or_die(amplicon_out_fp, thread_out.s, thread_out.l);
+      pthread_mutex_unlock(&amplicon_write_mutex);
     }
-    //assert(bgzf_write(amplicon_out_fp, thread_out.s, thread_out.l) != 0);
-    pthread_mutex_unlock(&amplicon_write_mutex);
 
     free(thread_out.s);
   }
@@ -634,7 +664,6 @@ void* ProcessBAM(void* args){
   samFile* amplicon_out_sam = amp_thread_struct->amplicon_out_sam; 
   bam_hdr_t *hdr = amp_thread_struct->hdr;
 
-  int threadid = amp_thread_struct->threadid;
 
   int64_t Seed = amp_thread_struct->Seed;
   
@@ -846,10 +875,7 @@ void* ProcessBAM(void* args){
       }
       //fprintf(stderr,"TID%d_line%d_%s\t%s\t+\t%s\n", threadid, startLine,seq->name.s, seq->seq.s, seq->qual.s);
       pthread_mutex_lock(&amplicon_write_mutex);
-      if (bgzf_write(amplicon_out_fp, thread_out.s, thread_out.l) < 0) {
-        fprintf(stderr, "Error writing to output file in thread %d\n", threadid);
-      }
-      //assert(bgzf_write(amplicon_out_fp, thread_out.s, thread_out.l) != 0);
+      write_bgzf_or_die(amplicon_out_fp, thread_out.s, thread_out.l); // a write error used to be only a message
       pthread_mutex_unlock(&amplicon_write_mutex);
 
       free(thread_out.s);
@@ -1002,11 +1028,18 @@ int main(int argc,char **argv){
 
     if(mypars->OutFormat == faT){fprintf(stderr,"\t-> Amplicon mode is chosen with a fasta output file\n");}
     else if(mypars->OutFormat == fagzT){fprintf(stderr,"\t-> Amplicon mode is chosen with a compressed fasta output file\n");}
-    else if(mypars->OutFormat == fqT){fprintf(stderr,"\t-> Amplicon mode is chosen with a compressed fastq output file\n");}
+    else if(mypars->OutFormat == fqT){fprintf(stderr,"\t-> Amplicon mode is chosen with a fastq output file\n");}
     else if(mypars->OutFormat == fqgzT){fprintf(stderr,"\t-> Amplicon mode is chosen with a compressed fastq output file\n");}
     else if(mypars->OutFormat == samT || mypars->OutFormat == bamT){fprintf(stderr,"\t-> Amplicon mode is chosen with a Sequence Alignment/Map format output file\n");}
     //exit(1);
     int DoSeqErrDist = 0;
+
+    // the qualities: a profile (-q) or a fixed quality (-qs), and fastq output of fasta input needs one.
+    // Fasta to fastq without either used to stop with "Conflicting parameters with both ..."
+    if(mypars->QualProfile != NULL && mypars->fixqual > 0)
+      die("Give either a quality profile (-q) or a fixed quality score (-qs), not both");
+    if(filetype == 0 && (mypars->OutFormat == fqT || mypars->OutFormat == fqgzT) && mypars->QualProfile == NULL && mypars->fixqual == 0)
+      die("Fasta input has no qualities: fastq output needs a quality profile (-q) or a fixed quality score (-qs)");
 
     if (filetype < 2){
       // fasta or fastq

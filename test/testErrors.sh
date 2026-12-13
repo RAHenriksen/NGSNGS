@@ -299,6 +299,21 @@ rm -f ErrQualColumns.txt
 for q in 0 94 -5 abc; do
     MSG="from 1 to 93" expect_fail "-qs $q" -i ${IN} -r 10 -l 50 -t 1 -s 1 -seq SE -qs $q -f fq
 done
+# fasta to fastq needs -q or -qs (it used to stop with "Conflicting parameters with both")
+PRG=${AMP:-../../amplicon} MSG="Fasta input has no qualities" expect_fail "amplicon fasta to fastq without qualities" -a ../../data/amplicon/amplicon_in.fa.gz -f fq
+# fasta and fastq to sam/bam: unmapped records (it used to fail with "Error writing header")
+for in in fa fq; do
+    rm -f ${OUT}.*
+    ${AMP:-../../amplicon} -a ../../data/amplicon/amplicon_in.${in}.gz -f bam -s 1 $( [ $in = fa ] && echo "-qs 30" ) -o ${OUT} > /dev/null 2>&1
+    e=$?
+    n=$(samtools view -c -f 4 ${OUT}.bam 2>/dev/null)
+    q=$(samtools view ${OUT}.bam 2>/dev/null | awk -F '\t' '$11 !~ /^[?I]+$/' | wc -l)
+    if [ $e -ne 0 ] || [ "$n" != 1000 ] || [ "$q" -ne 0 ]; then
+        echo "FAILED  amplicon ${in} to bam: exit $e, $n unmapped records, $q with other qualities"; fails=$((fails+1))
+    else
+        echo "OK      amplicon ${in} to bam: 1000 unmapped records"
+    fi
+done
 PRG=${AMP:-../../amplicon} MSG="from 1 to 93" expect_fail "amplicon -qs 94" -a ../../data/amplicon/amplicon_in.fa.gz -f fq -qs 94
 
 # without -cl, -q1 sets the read length of both reads; a -q2 with fewer cycles used to crash (or stop
