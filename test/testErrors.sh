@@ -37,6 +37,8 @@ expect_fail(){
 # length files that must be rejected
 printf '50\t0.2\n80\n' > ErrLF_MissingColumn.txt
 printf '50\t0.6\n80\t0.2\n' > ErrLF_Decreasing.txt
+printf '30\t0.25\n90\t0.50\n' > ErrLF_Incomplete.txt
+printf '30\t0\n' > ErrLF_Zero.txt
 awk 'BEGIN{for(i=1;i<=4100;i++) print i"\t"i/4100}' > ErrLF_TooLong.txt
 # quality profiles (30 positions) whose lines are not cumulative / do not reach 1
 awk 'BEGIN{print "10\t40"; print "0.1\t0.0001"; for(i=1;i<=150;i++) print (i==40 ? "0.6\t0.3" : "0.5\t1.0")}' > ErrQ_Decreasing.txt
@@ -67,6 +69,8 @@ MSG="gives no fragment of at least 30" expect_fail "-ld Uni all below -ll" -i ${
 expect_fail "-lf file missing"             -i ${IN} -lf nofile.txt $B
 expect_fail "-lf missing column"           -i ${IN} -lf ErrLF_MissingColumn.txt $B
 expect_fail "-lf not cumulative"           -i ${IN} -lf ErrLF_Decreasing.txt $B
+MSG="must end at 1" expect_fail "-lf incomplete CDF with -c" -i ${IN} -lf ErrLF_Incomplete.txt -c 1 -seq SE -f fa
+MSG="must end at 1" expect_fail "-lf zero CDF with -r" -i ${IN} -lf ErrLF_Zero.txt $B
 expect_fail "-lf too many lines"           -i ${IN} -lf ErrLF_TooLong.txt $B
 # negative lengths used to loop for ever, and atoi/atol read "-1" and "abc" as numbers
 printf '%s\t1\n' -40 > ErrLF_Negative.txt

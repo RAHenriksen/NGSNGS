@@ -39,6 +39,8 @@ printf 'MT\t100\t400\nchrNotThere\t1\t100\nchrNotThere\t200\t300\n' > CovRegions
 expect_reads "-c with -bed"                 60    -i ${MT} -c 10 -l 50 -seq SE -bed CovRegions.bed
 expect_reads "-c with -bed, paired-end"     60    -i ${MT} -c 10 -l 50 -seq PE -bed CovRegions.bed
 expect_reads "-c with -chr"                 100   -i ${MT} -c 10 -l 50 -seq SE -chr MT
+printf '30\t0.5\n70\t0.999999\n' > CovLenRounded.txt
+expect_reads "-lf rounded CDF endpoint"     100   -i ${MT} -c 10 -lf CovLenRounded.txt -seq SE -chr MT
 expect_reads "-c with -bed-complement"      124   -i ${MT} -c 10 -l 50 -seq SE -bed-complement CovRegions.bed
 expect_reads "-c with the whole reference"  184   -i ${MT} -c 10 -l 50 -seq SE
 # -vcf counts each reference nucleotide once, not once per allele

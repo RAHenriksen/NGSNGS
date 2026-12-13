@@ -31,7 +31,6 @@ static int fraglen_bin(const double* SearchArray,int low,int high,double key){
     else
       high = mid - 1;
   }
-  // a key above the last cumulative frequency (file not summing to 1) maps to the last bin
   return bin_idx < top ? bin_idx + 1 : top;
 }
 
@@ -89,6 +88,15 @@ void fraglen_read_file(int& number,int*& Length,double*& Frequency,const char* f
     n++;
   }
   gzclose(gz);
+  // Coverage and sampling must use the same complete CDF. Allow rounding
+  // in the last entry, but reject a missing tail rather than guessing it.
+  if(n > 1){
+    if(Frequency[n-1] < 1.0 - 1e-6){
+      fprintf(stderr,"\t-> The cumulative frequencies in the fragment length file (-lf) '%s' must end at 1; the last value is %.10g\n",filename,Frequency[n-1]);
+      exit(1);
+    }
+    Frequency[n-1] = 1.0;
+  }
   number = n;
 }
 

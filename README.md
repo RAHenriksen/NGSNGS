@@ -492,7 +492,9 @@ misc/MetaMisConvert -i print.txt -o NGSNGS_mis.txt
 ~~~~
 
 ### Fragment length distribution file
-The CDF of the fragment lengths distribution (-lf) of the DNA sequences from which the sequence reads are generated.
+Each row of a `-lf` file gives a fragment length and its cumulative probability.
+Probabilities must be non-decreasing and end at 1. To allow for rounding,
+NGSNGS treats a final value between 0.999999 and 1 (inclusive) as 1.
 ~~~~bash
 35	0.00540914
 36	0.01326621
