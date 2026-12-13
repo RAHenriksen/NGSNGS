@@ -110,3 +110,18 @@ for fmt in "-f fa" "-qs 30 -f fq"; do
     cmp -s IndelWhole_lens.txt IndelWhole_lens_0.txt || fail "whole fragment ${fmt}: -indel 0,0,0,0 changed the read lengths"
     echo "OK      whole fragment ${fmt}: -indel 0,0,0,0 keeps the read lengths"
 done
+
+# amplicon -indel on pairs: the indels move reads and change the reference they cover, and the mate
+# fields (RNEXT, PNEXT, TLEN, the mate flags, MC) used to be left as in the input. They must now be as
+# samtools fixmate makes them
+${PRG} -i ${IN} -r 2000 -t 1 -s 3 -l 200 -cl 80 -seq PE -qs 30 -f bam -o IndelPairs > /dev/null 2>&1 || fail "IndelPairs: exit $?"
+samtools sort -n -o IndelPairs_n.bam IndelPairs.bam && samtools fixmate IndelPairs_n.bam IndelPairs_in.bam || fail "IndelPairs: samtools"
+for t in 1 4; do
+    ${AMP} -a IndelPairs_in.bam -indel 0.02,0.02,0.3,0.3 -s 1 -t $t -f bam -o AmpPairs > /dev/null 2>&1 || fail "amplicon pairs -t $t: exit $?"
+    [ ! -e AmpPairs.bam.tmp ] || fail "amplicon pairs -t $t: the temporary file is left"
+    samtools sort -n -o AmpPairs_n.bam AmpPairs.bam && samtools fixmate AmpPairs_n.bam AmpPairs_fm.bam || fail "amplicon pairs: samtools"
+    moved=$(samtools view AmpPairs_n.bam | cut -f6 | grep -c '[ID]')
+    d=$(paste <(samtools view AmpPairs_n.bam | cut -f1,2,7-9) <(samtools view AmpPairs_fm.bam | cut -f1,2,7-9) | awk -F '\t' '$1!=$6||$2!=$7||$3!=$8||$4!=$9||$5!=$10' | wc -l)
+    [ "$d" -eq 0 ] && [ "$moved" -gt 0 ] || fail "amplicon pairs -t $t: $d records with mate fields other than samtools fixmate's ($moved with indels)"
+    echo "OK      amplicon pairs -t $t: the mate fields of all records are as samtools fixmate makes them ($moved with indels)"
+done

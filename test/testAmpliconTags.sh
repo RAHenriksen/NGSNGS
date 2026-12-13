@@ -31,7 +31,7 @@ samtools sort -n TagsIn.bam 2>/dev/null | samtools fixmate -m - - 2>/dev/null | 
 check_tags(){
     name=$1; shift
     ${AMP} -a TagsTagged.bam -f bam -s 1 -t 1 "$@" -o TagsOut > /dev/null 2>&1 || fail "amplicon $name"
-    samtools view TagsOut.bam | awk -F '\t' -v name="$name" -v indel="$(echo "$@" | grep -c indel)" '
+    samtools view TagsOut.bam | awk -F '\t' -v name="$name" '
     {
         delete has
         mo = ""
@@ -40,7 +40,7 @@ check_tags(){
         names[$1]++
         n++
         wrong = !has["RG"] || !has["MQ"] || !has["ms"] || mo !~ /^[0-3][0-3][0-3][01]$/ || $1 ~ /_mod[0-3][0-3][0-3][01]$/
-        wrong = wrong || has["MC"] == indel                          # MC goes with -indel only
+        wrong = wrong || !has["MC"]                                  # MC is kept, and set again after -indel
         wrong = wrong || has["NM"] == changed || has["MD"] == changed  # NM and MD go with the changed reads
         bad += wrong
         nchanged += changed

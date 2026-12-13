@@ -18,6 +18,8 @@
 #include <cstdint>
 #include <cmath>
 #include <string>
+#include <unordered_map>
+#include <unistd.h>
 #include <iostream>
 
 #include <htslib/faidx.h>
@@ -39,6 +41,102 @@ KSEQ_INIT(BGZF*, bgzf_read);
 // seeded with the seed and that number: a seed gives the same reads for any number of threads (-t), only
 // the order of the output differs.
 static pthread_mutex_t amplicon_read_mutex = PTHREAD_MUTEX_INITIALIZER;
+
+// -indel on paired sam/bam input: the indels can move a read (POS) and change the reference it covers
+// (CIGAR), but the mate fields of its mate (PNEXT, TLEN, MC) were left as in the input. The reads are
+// changed one by one (a mate may be in another thread), so each primary paired read is kept here, and
+// fix_mate_fields sets the mate fields from it once all reads are written
+struct amplicon_mate_t{ int32_t tid; hts_pos_t pos; int reverse, unmapped; std::string cigar; };
+static std::unordered_map<std::string,amplicon_mate_t> amplicon_mates;
+static pthread_mutex_t amplicon_mates_mutex = PTHREAD_MUTEX_INITIALIZER;
+static int amplicon_fix_mates = 0;
+
+static std::string amplicon_mate_key(const bam1_t *b,int mate){
+  // the read (mate 0) or its mate (mate 1): the name and which read of the pair it is
+  int read1 = (b->core.flag & BAM_FREAD1) != 0;
+  return std::string(bam_get_qname(b)) + ((read1 != mate) ? "/1" : "/2");
+}
+
+static void amplicon_keep_mate(const bam1_t *b){
+  if(!(b->core.flag & BAM_FPAIRED) || (b->core.flag & (BAM_FSECONDARY|BAM_FSUPPLEMENTARY)))
+    return;
+  amplicon_mate_t m;
+  m.tid = b->core.tid;
+  m.pos = b->core.pos;
+  m.reverse = (b->core.flag & BAM_FREVERSE) != 0;
+  m.unmapped = (b->core.flag & BAM_FUNMAP) != 0;
+  kstring_t c = {0,0,NULL};
+  for(uint32_t i=0;i<b->core.n_cigar;i++)
+    ksprintf(&c,"%u%c",bam_cigar_oplen(bam_get_cigar(b)[i]),bam_cigar_opchr(bam_get_cigar(b)[i]));
+  m.cigar = c.s ? c.s : "";
+  free(c.s);
+  pthread_mutex_lock(&amplicon_mates_mutex);
+  amplicon_mates[amplicon_mate_key(b,0)] = m;
+  pthread_mutex_unlock(&amplicon_mates_mutex);
+}
+
+/*
+  fix_mate_fields - copies tmp_name to out_name with the mate fields of every paired read set from its
+  mate as amplicon wrote it: RNEXT, PNEXT, the mate strand and unmapped flags, MC, and TLEN (from the
+  leftmost to the rightmost aligned base of the pair, positive for the leftmost read, 0 unless both
+  are mapped to the same sequence). An unmapped read placed with its mapped mate moves with it.
+*/
+static void fix_mate_fields(const char *tmp_name,const char *out_name,const char *mode){
+  samFile *in = sam_open(tmp_name,"r");
+  if(in == NULL)
+    die("Could not open %s to set the mate fields",tmp_name);
+  sam_hdr_t *hdr = sam_hdr_read(in);
+  samFile *out = sam_open(out_name,mode);
+  if(hdr == NULL || out == NULL || sam_hdr_write(out,hdr) < 0)
+    die("Could not write the header of %s",out_name);
+  bam1_t *b = bam_init1();
+  int ret;
+  while((ret = sam_read1(in,hdr,b)) >= 0){
+    if(b->core.flag & BAM_FPAIRED){
+      auto it = amplicon_mates.find(amplicon_mate_key(b,1));
+      if(it != amplicon_mates.end()){
+        const amplicon_mate_t &m = it->second;
+        int unmapped = (b->core.flag & BAM_FUNMAP) != 0;
+        if(unmapped && !m.unmapped){
+          b->core.tid = m.tid;
+          b->core.pos = m.pos;
+        }
+        b->core.mtid = m.tid;
+        b->core.mpos = m.pos;
+        if(m.unmapped && !unmapped){ // an unmapped mate is placed with this read
+          b->core.mtid = b->core.tid;
+          b->core.mpos = b->core.pos;
+        }
+        b->core.flag = (b->core.flag & ~(BAM_FMREVERSE|BAM_FMUNMAP)) | (m.reverse ? BAM_FMREVERSE : 0) | (m.unmapped ? BAM_FMUNMAP : 0);
+        b->core.isize = 0;
+        if(!unmapped && !m.unmapped && b->core.tid == m.tid){
+          uint32_t *mc = NULL; size_t mc_m = 0;
+          ssize_t n_mc = sam_parse_cigar(m.cigar.c_str(),NULL,&mc,&mc_m);
+          hts_pos_t mend = m.pos + (n_mc > 0 ? bam_cigar2rlen(n_mc,mc) : 1);
+          free(mc);
+          hts_pos_t end = bam_endpos(b);
+          hts_pos_t left = std::min(b->core.pos,m.pos), right = std::max(end,mend);
+          int leftmost = b->core.pos < m.pos || (b->core.pos == m.pos && (b->core.flag & BAM_FREAD1));
+          b->core.isize = leftmost ? right-left : -(right-left);
+        }
+        uint8_t *tag = bam_aux_get(b,"MC");
+        if(tag != NULL) bam_aux_del(b,tag);
+        if(!m.unmapped && !m.cigar.empty() && bam_aux_append(b,"MC",'Z',(int)m.cigar.size()+1,(const uint8_t*)m.cigar.c_str()) < 0)
+          die("Could not add the tag MC to read %s",bam_get_qname(b));
+      }
+    }
+    write_sam_or_die(out,hdr,b);
+  }
+  if(ret < -1)
+    die("Could not read %s to set the mate fields",tmp_name);
+  bam_destroy1(b);
+  sam_hdr_destroy(hdr);
+  sam_close(in);
+  if(sam_close(out) < 0)
+    die("Could not finish writing the output file: the disk may be full, or a file size limit reached");
+  if(unlink(tmp_name) != 0)
+    warn("Could not remove the temporary file %s",tmp_name);
+}
 static kseq_t *amplicon_kseq = NULL; // fasta and fastq input
 static size_t amplicon_next_read = 0;
 
@@ -130,6 +228,13 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
       die("Unknown output format for amplicon");
   }
   std::string fileout = std::string(Amplicon_out_fp) + suffix;
+  // -indel on sam/bam input to sam/bam: the reads are first written to a temporary file, and then
+  // copied to the output with the mate fields set (fix_mate_fields)
+  amplicon_fix_mates = Indel != NULL && filetype >= 2 && (OutFormat == samT || OutFormat == bamT);
+  amplicon_mates.clear();
+  std::string fileout_final = fileout;
+  if(amplicon_fix_mates)
+    fileout += ".tmp";
   const char* filename_out = fileout.c_str();
 
   // the quality profile (-q), for fasta input only: fastq and sam/bam input have qualities
@@ -301,6 +406,10 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
   }
   if(close_failed)
     die("Could not finish writing the output file: the disk may be full, or a file size limit reached");
+  if(amplicon_fix_mates){
+    fix_mate_fields(filename_out,fileout_final.c_str(),mode);
+    amplicon_mates.clear();
+  }
   // close input files
   if(filetype<2){
     // input fa or fastq
@@ -698,7 +807,7 @@ void* ProcessBAM(void* args){
 
       // the tags of the input record. NM and MD describe the read against the reference as it was, so
       // they go if the read was changed (samtools calmd makes them again); MC, the CIGAR of the mate,
-      // goes with -indel, as the indels may have changed it
+      // goes with -indel, as the indels may have changed it, and fix_mate_fields sets it again
       memcpy(aln_out->data+aln_out->l_data,bam_get_aux(aln),l_aux);
       aln_out->l_data += l_aux;
       if(ReadDeam || FragMisMatch || has_indels || seq_err){
@@ -717,6 +826,8 @@ void* ProcessBAM(void* args){
           die("Could not add the tag mo to read %s",qname);
       }
 
+      if(amplicon_fix_mates)
+        amplicon_keep_mate(aln_out);
       pthread_mutex_lock(&amplicon_write_mutex);
       write_sam_or_die(amplicon_out_sam, hdr, aln_out);
       pthread_mutex_unlock(&amplicon_write_mutex);
