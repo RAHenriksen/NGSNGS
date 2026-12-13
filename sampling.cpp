@@ -49,6 +49,10 @@ static int too_many_n(const char *seq){
   return n > MAX_N_FRACTION*len;
 }
 
+// fragments a thread draws in a row without a read before it stops: a reference or regions of only N
+// give none, as fragments with N at both ends and reads with too many N are discarded
+#define MAX_DRAWS_WITHOUT_READ 100000
+
 // first size of the per-thread sequence buffers; they double from here when a longer fragment comes
 #define INITIAL_BUFFER_SIZE 1024
 
@@ -191,10 +195,18 @@ void* Sampling_threads(void *arg) {
   int sampled_skipped = 0;
   int whileiter=0;
   int too_short_in_a_row = 0; // consecutive draws where the region was shorter than the fragment
+  int draws_without_read = 0;  // consecutive draws that gave no read
+  size_t reads_at_last_draw = 0;
 
   // sampling DNA molecules and simulate sequencing reads  
   while (current_reads_atom < reads && SIG_COND){
     whileiter++;
+    if(current_reads_atom != reads_at_last_draw){
+      reads_at_last_draw = current_reads_atom;
+      draws_without_read = 0;
+    }
+    else if(++draws_without_read >= MAX_DRAWS_WITHOUT_READ)
+      die("No read in %d fragments in a row: the reference (or the regions of -bed) is all or nearly all N. Fragments with N at both ends and reads with more than %.0f%% N are discarded.",MAX_DRAWS_WITHOUT_READ,MAX_N_FRACTION*100);
 
     //sample fragmentlength
     int fraglength = 0;
