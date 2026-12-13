@@ -189,6 +189,23 @@ rm -f IndelRate.*
 ${PRG} -i ${IN} -r 5000 -t 1 -s 1 -l 500 -seq SE -f fa -indel 0,0.3,0,0 -o IndelRate > /dev/null 2>&1 || fail "-indel 0,0.3,0,0: exit $?"
 awk '!/^>/{s+=length($0);n++} END{r=(500-s/n)/499; if(r < 0.295 || r > 0.305){printf "FAILED  -indel 0,0.3,0,0: %.4f of the bases deleted, expected 0.3\n", r; exit 1} printf "OK      -indel 0,0.3,0,0: %.4f of the bases deleted (0.3 expected)\n", r}' IndelRate.fa || exit 1
 
+# One dump row per pair, with fragment lengths before cycle clipping.
+# Both event lists must contain NA when neither type occurred.
+"${PRG}" -i "${IN}" -r 12 -t 1 -s 5 -l 100 -cl 40 -seq PE -qs 30 -f sam \
+    -indel 0,0,0,0 -DumpIndel NoEvents -o NoEvents > NoEvents.log 2>&1 || fail "NoEvents"
+awk -F '\t' '
+    NR==FNR {
+        if (NF!=7 || $2!=0 || $3!="NA" || $4!=0 || $5!="NA" || $6!=100 || $7!=100 || seen[$1]++) bad++
+        rows++
+        next
+    }
+    !/^@/ { if (!($1 in seen) || length($10)!=40) bad++; mates[$1]++ }
+    END {
+        for (id in seen) if (mates[id]!=2) bad++
+        exit (bad || rows!=12)
+    }' NoEvents.txt NoEvents.sam || fail "-DumpIndel: empty lists or paired-end fragment lengths"
+echo "OK      -DumpIndel: one row per pair and NA for both empty lists"
+
 # -DumpIndel: [position in the fragment,position in the read:length] (0-based) of every insertion and
 # deletion. Every base of the read that is not inserted must be the base of the fragment at the
 # position the dump gives it, and every position in the dump must follow from those before it. The

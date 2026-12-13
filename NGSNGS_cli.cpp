@@ -421,7 +421,7 @@ void arg_struct_destroy(arg_struct *mypars){
 
 int help_page(FILE *fp){
   fprintf(fp,"Next Generation Simulator for Next Generation Sequencing Data version %s: %s\n\n",NGSNGS_RELEASE,NGSNGS_VERSION);
-  fprintf(fp,"Usage\n./ngsngs [options] -i <input_reference.fa> -r/-c <Number of reads or depth of coverage> -l/-lf/-ld <fixed length, length file or length distribution> -seq <SE/PE> -f <output format> -o <output name prefix>\n");
+  fprintf(fp,"Usage\n./ngsngs [options] -i <input_reference.fa> -r/-c <SE reads, PE pairs or mean depth> -l/-lf/-ld <fixed length, length file or length distribution> -seq <SE/PE> -f <output format> -o <output name prefix>\n");
   fprintf(fp,"\nExample \n./ngsngs -i data/reference/mycobacterium_leprae.fa.gz -r 100000 -t 2 -s 1 -lf data/length/size_dist.txt.gz -seq SE -m Illumina,0.024,0.36,0.68,0.0097 -q1 data/quality/acc_freq_l150_r1.txt.gz -f bam -o MycoBactBamSEOut\n");
   fprintf(fp,"\n./ngsngs -i data/reference/mycobacterium_leprae.fa.gz -c 3 -t 2 -s 1 -l 100 -seq PE -ne -a1 AGATCGGAAGAGCACACGTCTGAACTCCAGTCACCGATTCGATCTCGTATGCCGTCTTCTGCTTG -a2 AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGTAGATCTCGGTGGTCGCCGTATCATTT -q1 data/quality/acc_freq_l150_r1.txt.gz -q2 data/quality/acc_freq_l150_r2.txt.gz -f fq -o MycoBactFqPEOut\n");  
   fprintf(fp,"\n./ngsngs -i data/reference/mycobacterium_leprae.fa.gz -r 100000 -t 1 -s 1 -ld Pois,78 -seq SE -mf data/damage/misincorporation.txt.gz -f fa -o MycoBactFaSEOut\n");  
@@ -430,10 +430,10 @@ int help_page(FILE *fp){
   fprintf(fp,"\n-h   | --help: \t\t\t Print help page.\n");
   fprintf(fp,"\n-v   | --version: \t\t\t Print NGSNGS version, git commit and htslib library.\n");
   fprintf(fp,"\n----- Required ----- \n\n");
-  fprintf(fp,"\t-i   | --input: \t\t Reference file in fasta format (.fa,.fasta) to sample reads.\n");
+  fprintf(fp,"\t-i   | --input: \t\t FASTA reference. Linear fragments must fit within the selected contig or region.\n");
   fprintf(fp,"\nSequence reads: \n\n");
-  fprintf(fp,"\t-r   | --reads: \t\t Number of reads to simulate, conflicts with -c option.\n");
-  fprintf(fp,"\t-c   | --coverage: \t\t Depth of Coverage to simulate, conflicts with -r option.\n");
+  fprintf(fp,"\t-r   | --reads: \t\t Number of single-end reads or paired-end pairs. Use either -r or -c.\n");
+  fprintf(fp,"\t-c   | --coverage: \t\t Target mean depth over the selected reference. Overlapping mates count twice.\n");
   fprintf(fp,"\nFragment Length: \n\n");
   fprintf(fp,"\t-l   | --length: \t\t Fixed length of simulated fragments, conflicts with -lf & -ld option.\n");
   fprintf(fp,"\t-lf  | --lengthfile: \t\t CDF of a length distribution, conflicts with -l & -ld option.\n");
@@ -451,14 +451,14 @@ int help_page(FILE *fp){
   fprintf(fp,"\t\t Nucleotide sequence w. different compression levels. \n\t\t <fa||fasta> \n\t\t <fa.gz||fasta.gz>\t\n"); 
   fprintf(fp,"\t\t Nucleotide sequence with corresponding quality score w. different compression levels. \n\t\t <fq||fastq> \n\t\t <fq.gz||fastq.gz>\t\n"); 
   fprintf(fp,"\t\t Sequence Alignment Map w. different compression levels. \n\t\t <sam||bam||cram>\n"); 
-  fprintf(fp,"\t-o   | --output: \t\t Prefix of output file name.\n");
+  fprintf(fp,"\t-o   | --output: \t\t Output prefix. Read files and dumps must be distinct from each other and all inputs.\n");
   fprintf(fp,"\nFormat specific: \n\n");
-  fprintf(fp,"\t-q1  | --quality1: \t\t Read Quality profile for single-end reads (SE) or first read pair (PE) for fastq or sequence alignment map formats.\n");
-  fprintf(fp,"\t-q2  | --quality2: \t\t Read Quality profile for for second read pair (PE) for fastq or sequence alignment map formats.\n");
-  fprintf(fp,"\t-qs  | --qualityscore: \t\t Fixed quality score, for both read pairs in fastq or sequence alignment map formats. It overwrites the quality profiles, from 1 to 93.\n");
+  fprintf(fp,"\t-q1  | --quality1: \t\t Quality profile for single-end reads or read 1 of a pair in FASTQ, SAM, BAM or CRAM.\n");
+  fprintf(fp,"\t-q2  | --quality2: \t\t Quality profile for the second read of a pair in FASTQ, SAM, BAM or CRAM.\n");
+  fprintf(fp,"\t-qs  | --qualityscore: \t\t Fixed quality score (1 to 93) for all reads. Use instead of -q1 and -q2.\n");
   fprintf(fp,"\n----- Optional ----- \n");
   fprintf(fp,"\nSimulation mode: \n\n");
-  fprintf(fp,"\t-circ  | --circular: \t\t Circular simulations - Creating breakpoint reads crossing end coordinate of the reference genome for bacterial or mitochondrial simulation. Whole chromosomes only: regions of -bed, -bed-complement and -flanking stay linear.\n");
+  fprintf(fp,"\t-circ  | --circular: \t\t Allow fragments to wrap around whole chromosomes. Mapped POS and mate positions stay within 1..LN. Regions from -bed, -bed-complement and -flanking stay linear.\n");
   fprintf(fp,"\t-chr | --chromosomes: \t\t Specific chromosomes from input reference file to simulate from.\n\n");
   fprintf(fp,"\t-bed | --bed: \t\t\t Simulate sequencing reads solely from the regions in the input bed file.\n\n");
   fprintf(fp,"\t-bed-complement | --bed-complement: Simulate sequencing reads from everything except the regions in the input bed file.\n");
@@ -469,7 +469,7 @@ int help_page(FILE *fp){
   fprintf(fp,"\t-v | --variations: \t\t\t Adding a fixed number of stochastic variations to the reference genome (-i), conflicts with mutation rate (-mr), default = 0\n");
   fprintf(fp,"\t-DumpVar: \t\t\t The prefix of an internally generated txt file (<prefix>.txt), containing the stochastic variations added to the reference genome with -mr or -v.\n");
   fprintf(fp,"\nGenetic Variations: \n\n");
-  fprintf(fp,"\t-bcf | -vcf: \t\t\t Variant Calling Format (.vcf) or binary format (.bcf)\n");
+  fprintf(fp,"\t-bcf | -vcf: \t\t\t VCF or BCF input. Skip unsupported ALT alleles with a warning. A REF mismatch stops the run.\n");
   fprintf(fp,"\t-id  | --indiv: \t\t Integer value (0 - index) for the number of a specific individual defined in bcf header from -vcf/-bcf input file; -vcf needs either -id or -name.\n");
   fprintf(fp,"\t\t e.g -id 0\t\t First individual in the provided vcf file.\n");
   fprintf(fp,"\t-name  | --headername: \t\t The name of an individual defined in bcf header from -vcf/-bcf input file, conflicts with -id.\n");
@@ -481,11 +481,11 @@ int help_page(FILE *fp){
   fprintf(fp,"\nStochastic Variations: \n\n");
   fprintf(fp,"\t-indel: \t\t\t Input probabilities and lambda values for a geometric distribution randomly generating insertions and deletions of a random length.\n");
   fprintf(fp,"\t\t <InsProb,DelProb,InsParam,DelParam> \t \n");
-  fprintf(fp,"\t\t InsProb and DelProb are rates per base; the lengths are geometric with InsParam and DelParam. All four are from 0 to 1. sam/bam output has the indels in the CIGAR.\n");
+  fprintf(fp,"\t\t InsProb and DelProb are rates per base; the lengths are geometric with InsParam and DelParam. All four are from 0 to 1. SAM/BAM/CRAM records with no aligned bases are marked unmapped. Other reads include indels in the CIGAR.\n");
   fprintf(fp,"\t\t Insertions and deletions \t-indel 0.05,0.1,0.1,0.2 \n");
   fprintf(fp,"\t\t Only Insertions \t\t-indel 0.05,0.0,0.1,0.0 \n");
   fprintf(fp,"\t\t Only Deletions \t\t-indel 0.0,0.5,0.0,0.9 \n");
-  fprintf(fp,"\t-DumpIndel: \t\t The prefix of a txt file (<prefix>.txt) with one line per read: the read id, the number of insertions, the insertions, the number of deletions, the deletions (NA for none), and the read length before and after. Each indel is [position in the fragment,position in the read:length], 0-based.\n");
+  fprintf(fp,"\t-DumpIndel: \t\t Write <prefix>.txt with one row per SE read or PE pair. Fields are ID, insertion count and list, deletion count and list, fragment lengths before and after indels. Lists use 0-based [original position,modified position:length] or NA.\n");
   fprintf(fp,"\nPostmortem damage (PMD) - Deamination: \n\n");
   fprintf(fp,"\t-m   | --model: \t\t Choice of deamination model.\n");
   fprintf(fp,"\t\t <Illumina,nv,Lambda,Delta_s,Delta_d> || <nonbiotin,nv,Lambda,Delta_s,Delta_d> \t Parameters for the damage patterns using the Briggs model altered to suit modern day library preparation.\n");
@@ -497,10 +497,10 @@ int help_page(FILE *fp){
   fprintf(fp,"\t\t <1,2,4> \t\t 1 (default) one of them, 2 the two of one strand, 4 all four.\n");
   fprintf(fp,"\nNucleotide Alterations: \n\n");
   fprintf(fp,"\t-mf  | --mismatch: \t\t Nucleotide substitution frequency file.\n");
-  fprintf(fp,"\t-ne  | --noerror: \t\t Disabling the sequencing error substitutions based on nucleotide qualities from the provided quality profiles -q1 and -q2.\n");
+  fprintf(fp,"\t-ne  | --noerror: \t\t Disable sequencing errors from -q1/-q2 or -qs while retaining quality scores.\n");
   fprintf(fp,"\nRead Specific: \n\n");
   fprintf(fp,"\t-na  | --noalign: \t\t Using the SAM output as a sequence container without alignment information.\n");
-  fprintf(fp,"\t-cl  | --cycle: \t\t Read cycle length, the maximum length of sequence reads, if not provided the cycle length will be inferred from quality profiles (q1,q2).\n");
+  fprintf(fp,"\t-cl  | --cycle: \t\t Read cycle limit. Defaults to the length of -q1 or the full fragment with -qs. FASTA always uses the full fragment.\n");
   fprintf(fp,"\t-ll  | --lowerlimit: \t\t Lower fragment length limit, 30 or more, default = 30. A shorter fragment is drawn again with -ld, and set to the limit with -l or -lf.\n");
   fprintf(fp,"\t-bl  | --bufferlength: \t\t Buffer length for generated sequence reads stored in the output files, default = 30000000.\n");
   fprintf(fp,"\t-a1  | --adapter1: \t\t Adapter sequence to add for simulated reads (SE) or first read pair (PE), up to the read cycle length.\n");
@@ -510,16 +510,16 @@ int help_page(FILE *fp){
   fprintf(fp,"\t\t e.g. Illumina TruSeq Adapter 2: AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGTAGATCTCGGTGGTCGCCGTATCATTT \n\n");
   fprintf(fp,"\t-p   | --poly: \t\t\t Create Poly(X) tails for reads, containing adapters with lengths below the inferred readcycle length. \n \t\t e.g -p G or -p A \n");
   fprintf(fp,"\nSimulation Specific: \n\n");
-  fprintf(fp,"\t-t   | --threads: \t\t Number of sampling threads, default = 1.\n");
+  fprintf(fp,"\t-t   | --threads: \t\t Sampling threads (default 1). Keep -t fixed to reproduce the same reads.\n");
   fprintf(fp,"\t-t2  | --threads2: \t\t Number of compression threads, default = the number of sampling threads (-t), at most 12.\n");
   fprintf(fp,"\t-s   | --seed: \t\t\t Random seed, default = drawn from the time and the process ID; it is printed and put in the @PG line.\n");
   fprintf(fp,"\t-rng | --rand: \t\t\t Pseudo-random number generator, default = 5 (xoshiro256+).\n");
   fprintf(fp,"\t\t <0,1,2,3,4,5> \n"); 
-  fprintf(fp,"\t\t 0 :  \t\t\t drand48_r, default for linux or unix, not available for MacOS.\n"); 
+  fprintf(fp,"\t\t 0 :  \t\t\t drand48_r (falls back to erand48 on macOS).\n");
   fprintf(fp,"\t\t 1 :  \t\t\t std::default_random_engine, depends on the C++ library.\n"); 
   fprintf(fp,"\t\t 2 :  \t\t\t rand_r\n"); 
-  fprintf(fp,"\t\t 3 :  \t\t\t erand48, default for MacOS.\n"); 
+  fprintf(fp,"\t\t 3 :  \t\t\t erand48.\n");
   fprintf(fp,"\t\t 4 :  \t\t\t Ran from Numerical Recipes.\n"); 
-  fprintf(fp,"\t\t 5 :  \t\t\t xoshiro256+, the fastest, and the same on every platform.\n"); 
+  fprintf(fp,"\t\t 5 :  \t\t\t xoshiro256+ (default on all platforms).\n");
   return 0;
 }

@@ -20,6 +20,15 @@ NGSNGS is a new program, therefore we are very interested in feedback to solve p
 
 [Tutorial](#QUICK-TUTORIAL)
 
+[Fragment sampling and coverage](#fragment-sampling-and-coverage)
+- [Variants and alignments](#variants-and-alignments)
+- [Indel dump](#indel-dump)
+- [Options, output files and interruptions](#options-output-files-and-interruptions)
+
+[Reproducibility](#seed-and-random-number-generator)
+
+[Read ID](#read-id)
+
 [Example data](#Example-data)
 
 [Input file structure](#Input-file-structure)
@@ -102,11 +111,11 @@ The following features has been added since its publication in January 2023. See
 * There is no upper limit on the fragment length, also with deamination (earlier versions had 10000, and deaminated no 3' end above 1024). Fragments are at least -ll long, 30 by default.
 * Added an amplicon simulation mode: simulate sequencing errors, mutations or deamination on your empirical data, while allowing for file conversion, see [NGSNGS - amplicon alteration](#AMPLICON)
 * ngsngs and amplicon share the code of their alterations (-indel, -mf, -m, qualities and sequencing errors), so the same option does the same in both. amplicon's -m Illumina is now the model of ngsngs (it used the Roche454 model).
-* The indels (-indel) are in the CIGAR of sam, bam and cram output, so the reads line up with the reference.
+* In SAM, BAM and CRAM, mapped reads include indels in the CIGAR. NGSNGS marks reads with no aligned bases as unmapped.
 * With -m, ngsngs and amplicon print the deamination at the ends of the molecules, e.g. `-> Deamination at the first base (5'): C>T 22.43% of 57959 C; at the last base (3'): G>A 22.02% of 57856 G`.
 * amplicon with sam or bam input keeps the tags of the records (NM and MD only of the reads it does not change), and the reads of a pair keep their name, with what was changed in the tag mo.
 * amplicon with -indel on sam or bam input sets the mate fields of pairs (RNEXT, PNEXT, TLEN, MC) as samtools fixmate does, and fasta or fastq input can be written to sam or bam as unmapped records.
-* -indel InsProb and DelProb are rates per base: each base gets at most one insertion before it, and every base can be deleted (earlier versions gave InsProb/(1-InsProb) insertions and DelProb/(1+DelProb) deletions per base). -DumpIndel gives both insertions and deletions as [position in the fragment,position in the read:length], 0-based.
+* `-indel` uses per-base insertion and deletion probabilities. See [Indel dump](#indel-dump) for the event coordinates and fragment lengths written by `-DumpIndel`.
 * amplicon reads the input format from the content of the file (fasta, fastq, sam or bam, also gzipped), not from its name, and will not write over its input. With sam or bam input it leaves out secondary and supplementary records (each read is altered once, as its primary record), keeps IUPAC codes of reverse reads, makes = and X in the CIGAR of a changed read M, sets SO:unsorted when the order changes (-t above 1, -indel), and keeps QUAL * in sam/bam (fastq output takes -qs). The reads of a pair keep one name in fasta and fastq, with what was changed as a comment (mo:0000).
 * The continuous length distributions of -ld (Norm, LogNorm, Exp, Gam) are rounded to the nearest length (earlier versions cut the decimals, 0.5 nt shorter on average), and the parameters of -ld must be numbers (integers for Uni).
 * The sequencing errors of a quality profile (-q1, -q2) have the error probabilities of its line 2.
@@ -120,7 +129,7 @@ Next Generation Simulator for Next Generation Sequencing Data version v0.9.3
 Next Generation Simulator for Next Generation Sequencing Data version v0.9.3
 
 Usage
-./ngsngs [options] -i <input_reference.fa> -r/-c <Number of reads or depth of coverage> -l/-lf/-ld <fixed length, length file or length distribution> -seq <SE/PE> -f <output format> -o <output name prefix>
+./ngsngs [options] -i <input_reference.fa> -r/-c <SE reads, PE pairs or mean depth> -l/-lf/-ld <fixed length, length file or length distribution> -seq <SE/PE> -f <output format> -o <output name prefix>
 
 Example 
 ./ngsngs -i data/reference/mycobacterium_leprae.fa.gz -r 100000 -t 2 -s 1 -lf data/length/size_dist.txt.gz -seq SE -m Illumina,0.024,0.36,0.68,0.0097 -q1 data/quality/acc_freq_l150_r1.txt.gz -f bam -o MycoBactBamSEOut
@@ -139,12 +148,12 @@ Example
 
 ----- Required ----- 
 
-	-i   | --input: 		 Reference file in fasta format (.fa,.fasta) to sample reads.
+	-i   | --input: 		 FASTA reference. Linear fragments must fit within the selected contig or region.
 
 Sequence reads: 
 
-	-r   | --reads: 		 Number of reads to simulate, conflicts with -c option.
-	-c   | --coverage: 		 Depth of Coverage to simulate, conflicts with -r option.
+	-r   | --reads: 		 Number of single-end reads or paired-end pairs. Use either -r or -c.
+	-c   | --coverage: 		 Target mean depth over the selected reference. Overlapping mates count twice.
 
 Fragment Length: 
 
@@ -172,19 +181,19 @@ Output characteristics:
 		 <fq.gz||fastq.gz>	
 		 Sequence Alignment Map w. different compression levels. 
 		 <sam||bam||cram>
-	-o   | --output: 		 Prefix of output file name.
+	-o   | --output: 		 Output prefix. Read files and dumps must be distinct from each other and all inputs.
 
 Format specific: 
 
-	-q1  | --quality1: 		 Read Quality profile for single-end reads (SE) or first read pair (PE) for fastq or sequence alignment map formats.
-	-q2  | --quality2: 		 Read Quality profile for for second read pair (PE) for fastq or sequence alignment map formats.
-	-qs  | --qualityscore: 		 Fixed quality score, for both read pairs in fastq or sequence alignment map formats. It overwrites the quality profiles, from 1 to 93.
+	-q1  | --quality1: 		 Quality profile for single-end reads or read 1 of a pair in FASTQ, SAM, BAM or CRAM.
+	-q2  | --quality2: 		 Quality profile for the second read of a pair in FASTQ, SAM, BAM or CRAM.
+	-qs  | --qualityscore: 		 Fixed quality score (1 to 93) for all reads. Use instead of -q1 and -q2.
 
 ----- Optional ----- 
 
 Simulation mode: 
 
-	-circ  | --circular: 		 Circular simulations - Creating breakpoint reads crossing end coordinate of the reference genome for bacterial or mitochondrial simulation. Whole chromosomes only: regions of -bed, -bed-complement and -flanking stay linear.
+	-circ  | --circular: 		 Allow fragments to wrap around whole chromosomes. Mapped POS and mate positions stay within 1..LN. Regions from -bed, -bed-complement and -flanking stay linear.
 	-chr | --chromosomes: 		 Specific chromosomes from input reference file to simulate from.
 
 	-bed | --bed: 			 Simulate sequencing reads solely from the regions in the input bed file.
@@ -202,7 +211,7 @@ Reference Variations:
 
 Genetic Variations: 
 
-	-bcf | -vcf: 			 Variant Calling Format (.vcf) or binary format (.bcf)
+	-bcf | -vcf: 			 VCF or BCF input. Skip unsupported ALT alleles with a warning. A REF mismatch stops the run.
 	-id  | --indiv: 		 Integer value (0 - index) for the number of a specific individual defined in bcf header from -vcf/-bcf input file; -vcf needs either -id or -name.
 		 e.g -id 0		 First individual in the provided vcf file.
 	-name  | --headername: 		 The name of an individual defined in bcf header from -vcf/-bcf input file, conflicts with -id.
@@ -216,11 +225,11 @@ Stochastic Variations:
 
 	-indel: 			 Input probabilities and lambda values for a geometric distribution randomly generating insertions and deletions of a random length.
 		 <InsProb,DelProb,InsParam,DelParam> 	 
-		 InsProb and DelProb are rates per base; the lengths are geometric with InsParam and DelParam. All four are from 0 to 1. sam/bam output has the indels in the CIGAR.
+		 InsProb and DelProb are rates per base; the lengths are geometric with InsParam and DelParam. All four are from 0 to 1. SAM/BAM/CRAM records with no aligned bases are marked unmapped. Other reads include indels in the CIGAR.
 		 Insertions and deletions 	-indel 0.05,0.1,0.1,0.2 
 		 Only Insertions 		-indel 0.05,0.0,0.1,0.0 
 		 Only Deletions 		-indel 0.0,0.5,0.0,0.9 
-	-DumpIndel: 		 The prefix of a txt file (<prefix>.txt) with one line per read: the read id, the number of insertions, the insertions, the number of deletions, the deletions (NA for none), and the read length before and after. Each indel is [position in the fragment,position in the read:length], 0-based.
+	-DumpIndel: 		 Write <prefix>.txt with one row per SE read or PE pair. Fields are ID, insertion count and list, deletion count and list, fragment lengths before and after indels. Lists use 0-based [original position,modified position:length] or NA.
 
 Postmortem damage (PMD) - Deamination: 
 
@@ -240,12 +249,12 @@ Postmortem damage (PMD) - Deamination:
 Nucleotide Alterations: 
 
 	-mf  | --mismatch: 		 Nucleotide substitution frequency file.
-	-ne  | --noerror: 		 Disabling the sequencing error substitutions based on nucleotide qualities from the provided quality profiles -q1 and -q2.
+	-ne  | --noerror: 		 Disable sequencing errors from -q1/-q2 or -qs while retaining quality scores.
 
 Read Specific: 
 
 	-na  | --noalign: 		 Using the SAM output as a sequence container without alignment information.
-	-cl  | --cycle: 		 Read cycle length, the maximum length of sequence reads, if not provided the cycle length will be inferred from quality profiles (q1,q2).
+	-cl  | --cycle: 		 Read cycle limit. Defaults to the length of -q1 or the full fragment with -qs. FASTA always uses the full fragment.
 	-ll  | --lowerlimit: 		 Lower fragment length limit, 30 or more, default = 30. A shorter fragment is drawn again with -ld, and set to the limit with -l or -lf.
 	-bl  | --bufferlength: 		 Buffer length for generated sequence reads stored in the output files, default = 30000000.
 	-a1  | --adapter1: 		 Adapter sequence to add for simulated reads (SE) or first read pair (PE), up to the read cycle length.
@@ -260,17 +269,17 @@ Read Specific:
 
 Simulation Specific: 
 
-	-t   | --threads: 		 Number of sampling threads, default = 1.
+	-t   | --threads: 		 Sampling threads (default 1). Keep -t fixed to reproduce the same reads.
 	-t2  | --threads2: 		 Number of compression threads, default = the number of sampling threads (-t), at most 12.
 	-s   | --seed: 			 Random seed, default = drawn from the time and the process ID; it is printed and put in the @PG line.
 	-rng | --rand: 			 Pseudo-random number generator, default = 5 (xoshiro256+).
 		 <0,1,2,3,4,5> 
-		 0 :  			 drand48_r, default for linux or unix, not available for MacOS.
+		 0 :  			 drand48_r (falls back to erand48 on macOS).
 		 1 :  			 std::default_random_engine, depends on the C++ library.
 		 2 :  			 rand_r
-		 3 :  			 erand48, default for MacOS.
+		 3 :  			 erand48.
 		 4 :  			 Ran from Numerical Recipes.
-		 5 :  			 xoshiro256+, the fastest, and the same on every platform.
+		 5 :  			 xoshiro256+ (default on all platforms).
 ~~~~
 ### AMPLICON
 ~~~~bash
@@ -282,7 +291,7 @@ Usage
 
 Required: 
 -a | --amplicon: 	 Input file of reads: fasta or fastq (also gzipped), sam or bam.
--o | --output: 		 Prefix for the output sequence file with nucleotide alterations.
+-o | --output: 		 Output prefix. The output must be distinct from all inputs.
 
 Optional: 
 -f   | --format: 	 File format of the simulated amplicon file which can be used for file conversion, default = the format of the input file
@@ -298,12 +307,12 @@ Optional:
 -s   | --seed: 		 Random seed, default = drawn from the time and the process ID; it is printed and put in the @PG line of sam/bam output.
 -rng | --rand: 		 Pseudo-random number generator, default = 5 (xoshiro256+).
 	 <0,1,2,3,4,5> 
-	 0 :  	 drand48_r, default for linux or unix, not available for MacOS.
+	 0 :  	 drand48_r (falls back to erand48 on macOS).
 	 1 :  	 std::default_random_engine, depends on the C++ library.
 	 2 :  	 rand_r
-	 3 :  	 erand48, default for MacOS.
+	 3 :  	 erand48.
 	 4 :  	 Ran from Numerical Recipes.
-	 5 :  	 xoshiro256+, the fastest, and the same on every platform.
+	 5 :  	 xoshiro256+ (default on all platforms).
 
 Sequencing errors: 
 
@@ -351,12 +360,13 @@ share it: in sam and bam output the flags are in the tag mo (mo:Z:1000), in fast
 they are a comment after the name (@read mo:1000).
 
 ## QUICK TUTORIAL
-Examples of which parameters to include depending on the desired simulations
-### simulate 1000 reads (-r) from human hg19.fa (-i), generate compressed fq.gz (-f), single end (-seq), make program use one threads (-t)
+The first six examples assume you have a reference named `hg19.fa`. They
+reuse the output prefix `HgSim`. Choose different prefixes to keep all outputs.
+### Generate 1,000 single-end reads in compressed FASTQ with one sampling thread
 ~~~~bash
 ./ngsngs -i hg19.fa -r 1000 -f fq.gz -l 100 -seq SE -t 1 -q1 data/quality/acc_freq_l150_r1.txt.gz -o HgSim
 ~~~~
-### simulate 1000 reads (-r) from human hg19.fa (-i), generate fq (-f), single end (-seq), with a fixed quality score (-qs) and lower fragment limit of 50 (-ll)
+### Use a fixed quality score and a minimum fragment length of 50 bases
 ~~~~bash
 ./ngsngs -i hg19.fa -r 1000 -f fq -lf data/length/size_dist.txt.gz -ll 50 -seq SE -t 1 -qs 40 -o HgSim
 ~~~~
@@ -368,15 +378,21 @@ Examples of which parameters to include depending on the desired simulations
 ~~~~bash
 ./ngsngs -i hg19.fa -r 1000 -f fq -s 4 -ne -lf data/length/size_dist.txt.gz -seq SE -m Roche454,0.024,0.36,0.68,0.0097 -q1 data/quality/acc_freq_l150_r1.txt.gz -o HgSim
 ~~~~
-### Paired end reads, inferred cycle length from the distribution of quality profile (-q1) to be 150, fragment length (-l) 400, inner distance of 100 (400-150*2), while adding adapters
+### Paired-end reads with adapters
+The profiles specify 150 cycles. Each mate reads the entire 120-base fragment
+and then the first 30 bases of its adapter. Use `-ne` to see the adapter sequences
+without sequencing errors.
 ~~~~bash
-./ngsngs -i hg19.fa -r 1000 -f fq -l 400 -seq PE -q1 data/quality/acc_freq_l150_r1.txt.gz -q2 data/quality/acc_freq_l150_r2.txt.gz -a1 AGATCGGAAGAGCACACGTCTGAACTCCAGTCACCGATTCGATCTCGTATGCCGTCTTCTGCTTG -a2 AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGTAGATCTCGGTGGTCGCCGTATCATTT -o HgSim
+./ngsngs -i hg19.fa -r 1000 -f fq -l 120 -seq PE -ne -q1 data/quality/acc_freq_l150_r1.txt.gz -q2 data/quality/acc_freq_l150_r2.txt.gz -a1 AGATCGGAAGAGCACACGTCTGAACTCCAGTCACCGATTCGATCTCGTATGCCGTCTTCTGCTTG -a2 AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGTAGATCTCGGTGGTCGCCGTATCATTT -o HgSim
 ~~~~
 ### Single end reads, adapter sequence (-a1) and poly-G tail (-p)
 ~~~~bash
 ./ngsngs -i hg19.fa -r 1000 -f fq -l 80 -seq SE -q1 data/quality/acc_freq_l150_r1.txt.gz -a1 AGATCGGAAGAGCACACGTCTGAACTCCAGTCACCGATTCGATCTCGTATGCCGTCTTCTGCTTG -p G -o HgSim
 ~~~~
-NB! the adapter sequences are only concatenated to the reads, if the inferred cycle length from quality profiles is greater than the fragment length, the poly-X tail is only added if the sequence with adapter length is still below the cycle length (Cycle length - fragment length - adapter length = 150 - 80 - 65 = 5).
+The 80-base fragment and 65-base adapter leave five cycles for the poly-G tail.
+Adapters fill unused cycles only when the fragment is shorter than the cycle
+limit. Set the limit with `-cl` or use the length of `-q1`. With `-qs`, adapters
+and poly-X tails require an explicit `-cl`.
 
 ### Examples with the files in data/ (run from the NGSNGS directory)
 Deaminated ancient DNA, single-end reads in a sam file storing the genomic origin of each read
@@ -396,18 +412,135 @@ Modern paired-end data with overlapping reads and stochastic indels (-indel), wi
 ./ngsngs -i data/reference/mycobacterium_leprae.fa.gz -indel 0.005,0.001,0.1,0.2 -c 0.5 -ne -ld Uni,180,250 -seq PE -q1 data/quality/acc_freq_l150_r1.txt.gz -q2 data/quality/acc_freq_l150_r2.txt.gz -f fq -o PEreadOverlapIndel
 ~~~~
 
+## Fragment sampling and coverage
+
+### Choosing a start position
+
+For a linear contig or region of length `L` and a fragment of length `F`,
+NGSNGS samples uniformly from the zero-based starts `0` through `L - F`,
+inclusive. A 40-base fragment on a 100-base contig has 61 possible starts.
+Only one covers the first base, while 40 cover the middle base. Even with
+uniform starts, expected fragment coverage is lower near the ends.
+
+With `-circ`, a whole chromosome has `L` possible starts and fragments can wrap
+around its end. Regions selected with `-bed`, `-bed-complement` or `-flanking`
+stay linear. In both modes, if the selected sequence is shorter than the
+fragment, NGSNGS draws again.
+
+NGSNGS rejects fragments with N at both ends and reads with **more than 5% N**.
+Both `N` and `n` count. In paired-end mode, either mate failing the read filter
+discards the pair.
+
+### Read count and mean depth
+
+Use `-r` for an exact number of single-end reads or paired-end pairs.
+For example, `-r 1000 -seq PE` produces 1,000 pairs (2,000 reads).
+Use `-c` instead to request a target mean depth. Given depth `C`, selected
+reference length `G` and expected reference bases per read `E`, NGSNGS uses
+
+| Mode | Output count |
+|---|---|
+| Single-end | `floor(C * G / E)` reads |
+| Paired-end | `floor(C * G / (2 * E))` pairs |
+
+For example, at 10× depth over 30,000 bases with 150 bases per read,
+NGSNGS generates 2,000 single-end reads or 1,000 pairs. Overlapping mates
+count twice in their overlap. A count that rounds down to zero is an error.
+
+* **Reference length.** `G` counts the reference bases selected by `-chr`,
+  `-bed` or `-bed-complement`. With `-flanking`, it counts the merged regions
+  around variants in reference coordinates. With `-vcf`, the target depth
+  is summed over alleles. A diploid sample at 10× targets 10× in total.
+* **Read length.** For each fragment, count the smaller of its length and
+  the cycle limit (`-cl`, otherwise the length of `-q1`). FASTA and `-qs`
+  without `-cl` use the whole fragment. Adapters and tails contribute no
+  reference bases. NGSNGS computes the mean exactly for `-l` and `-lf`.
+  For `-ld` it estimates the mean from one million draws with a separate
+  seed. The same lower limit (`-ll`) applies as in the simulation.
+* **Observed depth.** The count is set before sampling. Length variation,
+  rejected fragments, indels and unmapped reads can change the observed
+  depth. Individual positions can differ from the mean.
+
+### Variants and alignments
+
+For `-vcf` or `-bcf`, NGSNGS accepts literal ALT sequences made of A, C, G,
+T and N in either case. It warns and skips unsupported alleles, including
+breakends, `<DEL>` and `*`. Other supported alleles in the same record can
+still be used. Before applying a variant, NGSNGS compares its entire REF
+allele with the original FASTA sequence, ignoring case. A mismatch stops the
+run and reports the chromosome, 1-based position and both sequences.
+
+In SAM, BAM and CRAM, `-circ` marks whole chromosomes with `TP:circular`.
+Mapped starts and mapped mate positions (POS and PNEXT) stay within
+`1..LN` even when the alignment extends across the origin.
+
+If an insertion fills a read and leaves no aligned bases, NGSNGS retains
+the read as unmapped with CIGAR `*` and MAPQ 0. If its mate maps, the
+unmapped read is placed at that mate's position. Both records have TLEN 0
+and the proper-pair flag cleared. Explicit `-na` output uses MAPQ 255.
+
+### Indel dump
+
+With `-indel`, `-DumpIndel events` writes `events.txt` with one tab-separated
+row per single-end read or paired-end pair. The seven columns are
+
+1. Read ID shared by the mates
+2. Insertion count
+3. Insertion list
+4. Deletion count
+5. Deletion list
+6. Fragment length before indels
+7. Fragment length after indels
+
+Each event is `[original position,modified position:length]`. Positions are
+zero-based offsets on the fragment before and after the edits, in reference
+orientation, before clipping to the cycle limit. Each empty list is `NA`.
+For a 100-base fragment without indels, the last six fields are
+`0  NA  0  NA  100  100`, even when each mate reads only 40 bases.
+
+### Options, output files and interruptions
+
+Give each option once, including its aliases. For example, `-r` and `--reads`
+are the same option. NGSNGS rejects conflicting choices such as `-r` with
+`-c` or multiple length sources (`-l`, `-lf`, `-ld`).
+
+Both programs check output paths against inputs, including hard links and
+symbolic links. NGSNGS also checks its read files and dumps against each
+other before writing. For example, `-DumpVar x` and `-DumpIndel x` would both
+write `x.txt`. Existing unrelated output files can still be overwritten.
+
+An interrupted `ngsngs` run can leave partial files. Check the exit status
+before using them. SIGINT (Ctrl-C) returns 130, SIGPIPE 141 and SIGTERM 143.
+A second signal forces immediate exit.
+
 ## Seed and random number generator
-A run is given by its options, the seed (-s) and the random number generator (-rng); the same three give the same reads (with more than one thread (-t) in another order). Without -s the seed is drawn from the time and the process ID, so runs started at the same time, e.g. the jobs of an array, get different seeds. The seed and the generator are printed, and put in the command of the @PG line of sam, bam and cram output, so a run can be repeated from its log or its output file:
+
+To reproduce a run, keep the same program version, input files, options,
+seed (`-s`) and generator (`-rng`). For `ngsngs`, also keep the **same number
+of sampling threads** (`-t`). Each thread has its own random stream, so changing
+`-t` can change which reads are generated. With multiple threads, output order
+can vary between runs. In `amplicon`, random draws are tied to the input read,
+so changing the thread count can change the order while preserving the reads.
+
+Both programs default to `-rng 5` (xoshiro256+) on all platforms. Earlier
+versions used `-rng 0` on Linux and `-rng 3` on macOS. Selecting an older
+generator alone cannot reproduce a run if the simulation algorithm has
+changed. On macOS, `-rng 0` falls back to `-rng 3`.
+
+In earlier project benchmarks, generator 5 was about twice as fast as the
+previous defaults with quality profiles and performed similarly for FASTA.
+Timing depends on the workload and platform.
+
+Without `-s`, the program derives a seed from the time and process ID.
+The log and the command in the SAM/BAM/CRAM `@PG` header record the seed
+and generator. Save the command and version with the results. For example,
+
 ~~~~bash
-	-> Seed and random number generator: -s 2784558268990760 -rng 5 (seed drawn from the time and the process ID; repeat the run with these options)
-~~~~
-The default generator is 5 (xoshiro256+): it gives the same reads on every platform and is faster than the generators that were the default before (0, drand48_r, on Linux and 3, erand48, on MacOS): about twice as fast with quality profiles (-q1, -q2), which draw several numbers per base, and the same for fasta output. Runs of earlier versions can be repeated with their generator, e.g. -rng 0 on Linux; with the same seed the generators give other reads, with the same distributions.
-~~~~bash
-./ngsngs -i data/reference/mycobacterium_leprae.fa.gz -c 1 -ld Norm,300,20 -cl 150 -seq PE -q1 data/quality/acc_freq_l150_r1.txt.gz -q2 data/quality/acc_freq_l150_r2.txt.gz -s 1 -rng 0 -f fq -o OldRng
+./ngsngs -i data/reference/mycobacterium_leprae.fa.gz -c 1 -ld Norm,300,20 -cl 150 -seq PE -q1 data/quality/acc_freq_l150_r1.txt.gz -q2 data/quality/acc_freq_l150_r2.txt.gz -s 1 -rng 5 -t 1 -f fq -o Repeatable
 ~~~~
 
 ## Read ID
-All formats shares a similar read ID structure
+All NGSNGS formats share a similar read ID structure.
 ~~~~bash
 T<ThreadNumber>_RID<FragmentID>_S<Read1StrandInfo>_<Chromosome>:<Start>-<End>
 _length:<Fragmentlength>_<modVal1Val2Val3Val4>_F<FragmentNumber> R<PairNumber>
@@ -437,7 +570,9 @@ The folder `data/` holds the example input files used in this README, in the hel
 
 ## Input file structure
 ### Nucleotide quality scores
-Simulating a .fq or .sam format requires a provided nucleotide quality profile (-q1, -q2) with one example (data/quality/acc_freq_l150_r1.txt.gz) and its structure: 
+For FASTQ, SAM, BAM or CRAM, choose a fixed score (`-qs`) or quality profiles
+(`-q1` for single-end, both `-q1` and `-q2` for paired-end). Omit quality
+options for FASTA. The example below uses `data/quality/acc_freq_l150_r1.txt.gz`.
 ~~~~bash
 Line1: 3		7		16		23		28		34		38		41
 Line2: 0.501187		0.199526	0.025119	0.005012	0.001585	0.000398	0.000158	0.000079
@@ -455,9 +590,8 @@ Line752: 1.000000e+00 	0.000000e+00 	0.000000e+00 	0.000000e+00 	0.000000e+00 	0
 * The remaining lines are separated into 5 equal regions, i.e 750/5 -> 150. Signifying the number of positions for which a read can have simulated nucleotide quality scores. The first 150 lines -> A, next T, then G, then C, and finally N. The line used for a base is chosen by the base in the read and its position.
 * Each of these lines is cumulative: the value in a column is the probability that the quality score is at most that column's score, so the values increase to 1. The probability of one score is the difference to the previous column. Line 3 (A, position 1) gives Q7 0.06%, Q16 2.1%, Q23 0.5%, Q28 9.4% and Q34 87.9%. Once a line reaches 1, the remaining columns may be written as 0 (or 1): those scores are never simulated. NGSNGS stops with an error if a line never reaches 1.
 * Each position of a read is drawn independently from its line; qualities of neighbouring positions or of the same read are not correlated.
-* When quality profiles are provided (-q1,-q2), NGSNGS infers the cycle length given the number of positions with corresponding quality scores (number of lines) and creates a read length limitation (e.g. (752-2)/5 = 150) independent of the fragment length options (-l,-lf,-ld). 
-* fastq, sam, bam and cram output need quality profiles (-q1, and -q2 for paired-end) or a fixed quality score (-qs).
-* From the error probability depending on the simulated quality score, sequencing errors will be simulated by equally substituting between the remaining three nucleotides. When providing the '-ne' option sequencing error substitution is disabled.
+* Unless you set `-cl`, the cycle limit for both mates comes from `-q1`. A 752-line profile gives (752 − 2) / 5 = 150 cycles. Each profile must cover the requested cycles.
+* `-ne` keeps quality scores and disables sequencing errors for both profiles and fixed scores. Other requested changes such as indels and deamination still apply.
 ### Misincorporation file 
 The misincorporation file (-mf) gives, for each of the first and last N positions of a fragment and each reference nucleotide, the probability that the nucleotide becomes A, T, G or C (staying the same included). N is inferred from the number of lines, 8 x N; the example data/damage/misincorporation.txt.gz has N = 15 and 120 lines.
 

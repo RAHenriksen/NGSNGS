@@ -168,13 +168,8 @@ void apply_indels(mrand_t *mr,kstring_t *seq,kstring_t *qual,int qual_offset,con
   if(dump){
     kstring_t *info = &dump->info;
     info->l = 0;
-    // as it always was: NA for no insertions, else NA for no deletions
-    if(ops[0] == 0)
-      ksprintf(info,"%d\tNA\t%d\t%s\t%d\t%d",ops[0],ops[1],d->del.s,lenbefore,end);
-    else if(ops[1] == 0)
-      ksprintf(info,"%d\t%s\t%d\tNA\t%d\t%d",ops[0],d->ins.s,ops[1],lenbefore,end);
-    else
-      ksprintf(info,"%d\t%s\t%d\t%s\t%d\t%d",ops[0],d->ins.s,ops[1],d->del.s,lenbefore,end);
+    ksprintf(info,"%d\t%s\t%d\t%s\t%d\t%d",
+             ops[0],ops[0] ? d->ins.s : "NA",ops[1],ops[1] ? d->del.s : "NA",lenbefore,end);
   }
   else{
     free(scratch.ins.s);

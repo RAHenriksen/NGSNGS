@@ -54,7 +54,7 @@ argStruct *amplicongetpars(int argc,char ** argv){
       if(strcasecmp("bam",tok)==0)
 	      mypars->OutFormat = bamT;
       if(mypars->OutFormat==unknownT){
-        die("Output format not recognized, provide -f | --format : <fa, fa.gz, fq, fq.gz, sam, bam, cram>.");
+        die("Output format not recognized, provide -f | --format : <fa, fa.gz, fq, fq.gz, sam, bam>.");
       }
     }
     else if(options.match(*argv,"-a","--amplicon")){
@@ -144,7 +144,7 @@ int amplicon_help_page(FILE *fp){
   fprintf(fp,"-h | --help: \t Print help page.\n");
   fprintf(fp,"\nRequired: \n");
   fprintf(fp,"-a | --amplicon: \t Input file of reads: fasta or fastq (also gzipped), sam or bam.\n");
-  fprintf(fp,"-o | --output: \t\t Prefix for the output sequence file with nucleotide alterations.\n");
+  fprintf(fp,"-o | --output: \t\t Output prefix. The output must be distinct from all inputs.\n");
   fprintf(fp,"\nOptional: \n");
   fprintf(fp,"-f   | --format: \t File format of the simulated amplicon file which can be used for file conversion, default = the format of the input file\n");
   fprintf(fp,"\t Nucleotide sequence w. different compression levels. \n\t\t <fa||fasta> \n\t\t <fa.gz||fasta.gz>\t\n"); 
@@ -154,12 +154,12 @@ int amplicon_help_page(FILE *fp){
   fprintf(fp,"-s   | --seed: \t\t Random seed, default = drawn from the time and the process ID; it is printed and put in the @PG line of sam/bam output.\n");
   fprintf(fp,"-rng | --rand: \t\t Pseudo-random number generator, default = 5 (xoshiro256+).\n");
   fprintf(fp,"\t <0,1,2,3,4,5> \n"); 
-  fprintf(fp,"\t 0 :  \t drand48_r, default for linux or unix, not available for MacOS.\n"); 
+  fprintf(fp,"\t 0 :  \t drand48_r (falls back to erand48 on macOS).\n");
   fprintf(fp,"\t 1 :  \t std::default_random_engine, depends on the C++ library.\n"); 
   fprintf(fp,"\t 2 :  \t rand_r\n"); 
-  fprintf(fp,"\t 3 :  \t erand48, default for MacOS.\n"); 
+  fprintf(fp,"\t 3 :  \t erand48.\n");
   fprintf(fp,"\t 4 :  \t Ran from Numerical Recipes.\n"); 
-  fprintf(fp,"\t 5 :  \t xoshiro256+, the fastest, and the same on every platform.\n"); 
+  fprintf(fp,"\t 5 :  \t xoshiro256+ (default on all platforms).\n");
   fprintf(fp,"\nSequencing errors: \n\n");
   fprintf(fp,"\t-q  | --quality: \t\t Read Quality profile to simulate nucleotide quality scores for fasta input file to generate fastq output.\n");
   fprintf(fp,"\t-qs | --qualityscore: \t\t Simulate a fixed nucleotide quality score for fasta input file to generate fastq output, from 1 to 93; also the quality of sam/bam reads without qualities (QUAL *) in fastq output.\n");
