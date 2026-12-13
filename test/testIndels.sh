@@ -148,7 +148,7 @@ rm -f IndelDump.* IndelDumpD.*
 ${PRG} -i ${IN} -r 2000 -t 1 -s 1 -l 100 -seq SE -f fa -indel 0.05,0.05,0.5,0.5 -DumpIndel IndelDumpD -o IndelDump > /dev/null 2>&1 || fail "-DumpIndel: exit $?"
 gzip -dcf IndelDumpD.txt* | awk -F '\t' -v ref=${REF} '
 function rc(s,  i, r, c) { r = ""; for (i = length(s); i > 0; i--) { c = substr(s, i, 1); r = r (c == "A" ? "T" : c == "C" ? "G" : c == "G" ? "C" : c == "T" ? "A" : c) } return r }
-function events(list, kind,  n, a, i, f) { if (list == "NA") return; n = split(list, a, "],"); for (i = 1; i <= n; i++) { if (a[i] == "") continue; gsub(/[\[\]]/, "", a[i]); split(a[i], f, /[,:]/); ne++; eo[ne] = f[1]; en[ne] = f[2]; el[ne] = f[3]; ek[ne] = kind } }
+function events(list, kind,  n, a, i, f) { if (list == "NA") return; n = split(list, a, "],"); for (i = 1; i <= n; i++) { if (a[i] == "") continue; gsub(/\[/, "", a[i]); gsub(/\]/, "", a[i]); split(a[i], f, /[,:]/); ne++; eo[ne] = f[1]; en[ne] = f[2]; el[ne] = f[3]; ek[ne] = kind } }
 BEGIN { while ((getline line < ref) > 0) { if (line ~ /^>/) { name = substr(line, 2); sub(/[ \t].*/, "", name) } else seq[name] = seq[name] line } }
 FNR == NR { dump[$1] = $0; next }
 /^>/ { id = substr($0, 2); sub(/ .*/, "", id); next }
@@ -158,7 +158,7 @@ FNR == NR { dump[$1] = $0; next }
     c = id; sub(/^T[0-9]+_RID[0-9]+_S[01]_/, "", c); s = c; sub(/:[0-9]+-[0-9]+_length:.*/, "", c)
     sub(/_length:.*/, "", s); sub(/^.*:/, "", s); split(s, se, "-")
     frag = substr(seq[c], se[1], se[2] - se[1] + 1)
-    read = id ~ /_S1_/ ? rc($0) : $0
+    if (id ~ /_S1_/) read = rc($0); else read = $0
     ne = 0; events(d[3], "I"); events(d[5], "D")
     # by position in the read; a deletion before an insertion at the same position (it is drawn first)
     for (i = 1; i <= ne; i++) for (j = i + 1; j <= ne; j++)
@@ -166,7 +166,7 @@ FNR == NR { dump[$1] = $0; next }
     # walk fragment (o) and read (n) together: the bases between two events are equal
     err = ""; o = 0; n = 0
     for (i = 1; i <= ne + 1; i++) {
-        to = i <= ne ? eo[i] : length(frag); tn = i <= ne ? en[i] : length(read)
+        if (i <= ne) { to = eo[i]; tn = en[i] } else { to = length(frag); tn = length(read) }
         if (to - o != tn - n) { err = err sprintf(" %s[%d,%d:%d] should be at %d in the fragment", ek[i], eo[i], en[i], el[i], o + tn - n); break }
         if (substr(read, n + 1, tn - n) != substr(frag, o + 1, to - o)) { err = err sprintf(" bases %d-%d", n, tn - 1); break }
         if (i > ne) break

@@ -350,7 +350,12 @@ ok "-chr with a name not in the reference and one twice" test "$(grep -c '^@SQ' 
 # -vcf: a record without GT is skipped, and the ploidy may go up along a chromosome (haploid, then
 # diploid); both used to fail an assertion
 printf '##fileformat=VCFv4.2\n##contig=<ID=MT,length=500>\n##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Depth">\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\ts0\n' > VcfPloidy.vcf
-gzip -dc ${MT} | awk '/^>/{n=$1} n==">MT" && !/^>/{s=s $0} END{printf "MT\t10\t.\t%s\t%s\t.\t.\t.\tDP\t3\n", substr(s,10,1), substr(s,10,1)=="A"?"C":"A"; printf "MT\t20\t.\t%s\t%s\t.\t.\t.\tGT\t1\n", substr(s,20,1), substr(s,20,1)=="A"?"C":"A"; printf "MT\t30\t.\t%s\t%s\t.\t.\t.\tGT\t0|1\n", substr(s,30,1), substr(s,30,1)=="A"?"C":"A"}' >> VcfPloidy.vcf
+# (a function for the ALT: the awk of macOS does not take an unparenthesized ?: in printf arguments)
+gzip -dc ${MT} | awk 'function alt(b) { if (b == "A") return "C"; return "A" }
+    /^>/{n=$1} n==">MT" && !/^>/{s=s $0}
+    END{printf "MT\t10\t.\t%s\t%s\t.\t.\t.\tDP\t3\n", substr(s,10,1), alt(substr(s,10,1))
+        printf "MT\t20\t.\t%s\t%s\t.\t.\t.\tGT\t1\n", substr(s,20,1), alt(substr(s,20,1))
+        printf "MT\t30\t.\t%s\t%s\t.\t.\t.\tGT\t0|1\n", substr(s,30,1), alt(substr(s,30,1))}' >> VcfPloidy.vcf
 rm -f VcfPloidy.fa VcfPloidyDump.fa*
 ${PRG} -i ${MT} -r 50 -l 50 -seq SE -f fa -t 1 -s 1 -chr MT -vcf VcfPloidy.vcf -id 0 -DumpVCF VcfPloidyDump -o VcfPloidy > VcfPloidy.log 2>&1
 ok "-vcf without GT and with the ploidy going up" test $? -eq 0 -a "$(gzip -dcf VcfPloidyDump.fa* 2>/dev/null | grep -c '^>MT_s0_allele_')" = 2
