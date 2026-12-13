@@ -252,7 +252,9 @@ arg_struct *getpars(int argc,char ** argv){
       strcasecmp("N",mypars->poly)!=0){die("Nucleotide for poly(x) homopolymers not recognized, provide -p : <A,G,C,T,N>.");}
     }
     else if(strcasecmp("-id",*argv)==0 || strcasecmp("--indiv",*argv)==0){
-      mypars->indiv_idx = atoi(option_value(argv));
+      long long v = parse_integer("-id",option_value(argv));
+      if (v < 0 || v > INT_MAX){die("-id/--indiv must be the index of an individual of the vcf file, from 0, not %lld",v);}
+      mypars->indiv_idx = (int) v;
     }
     else if(strcasecmp("-name",*argv)==0 || strcasecmp("--headername",*argv)==0){
       mypars->indiv_name = strdup(option_value(argv));;
@@ -272,13 +274,18 @@ arg_struct *getpars(int argc,char ** argv){
       mypars->indel_dump = strdup(option_value(argv));
     }
     else if(strcasecmp("-mr",*argv)==0 || strcasecmp("--mutationrate",*argv)==0){
-      mypars->mutation_rate = atof(option_value(argv));
+      mypars->mutation_rate = parse_number("-mr",option_value(argv));
+      if (mypars->mutation_rate < 0 || mypars->mutation_rate > 1){die("-mr/--mutationrate must be a rate per nucleotide from 0 to 1, not %g",mypars->mutation_rate);}
     }
     else if(strcasecmp("-g",*argv)==0 || strcasecmp("--generations",*argv)==0){
-      mypars->generations = atoi(option_value(argv));
+      long long v = parse_integer("-g",option_value(argv));
+      if (v < 1 || v > INT_MAX){die("-g/--generations must be a number of generations from 1, not %lld",v);}
+      mypars->generations = (int) v;
     }
     else if(strcasecmp("-v",*argv)==0 || strcasecmp("--variations",*argv)==0){
-      mypars->ref_variations = atol(option_value(argv));
+      long long v = parse_integer("-v",option_value(argv));
+      if (v < 1){die("-v/--variations must be a number of variations from 1, not %lld",v);}
+      mypars->ref_variations = (size_t) v;
     }
     else if(strcasecmp("-DumpVar",*argv)==0){
       mypars->variant_dump = strdup(option_value(argv));
@@ -287,7 +294,9 @@ arg_struct *getpars(int argc,char ** argv){
       mypars->sim_mode = 1;
     }
     else if(strcasecmp("-flanking",*argv)==0 || strcasecmp("--flanking",*argv)==0){
-      mypars->flanking_region = atol(option_value(argv));
+      long long v = parse_integer("-flanking",option_value(argv));
+      if (v < -1 || v > LONG_MAX){die("-flanking must be -1 (the whole genome) or a number of nucleotides >= 0, not %lld",v);}
+      mypars->flanking_region = (long) v;
       flanking_given = 1;
     }
     else if(strcasecmp("-bed",*argv)==0 || strcasecmp("--bed",*argv)==0){
