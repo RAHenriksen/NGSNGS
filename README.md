@@ -98,8 +98,7 @@ Use a different output prefix for each run to keep earlier results.
 
 **Simulate ancient DNA.** Add `-m` to model postmortem deamination and
 replace `-l 100` with `-lf data/length/size_dist.txt.gz` to sample shorter
-fragments (median 64 bases). With `-qs 30` and no cycle limit, each read
-spans the entire fragment.
+fragments (median 64 bases).
 
 ```bash
 ./ngsngs -i data/reference/hg19_mt_sub.fa.gz -r 1000 -seq SE -f fq -qs 30 \
