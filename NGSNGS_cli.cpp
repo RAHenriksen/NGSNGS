@@ -46,7 +46,7 @@ arg_struct *getpars(int argc,char ** argv){
   mypars->flanking_region = -1; // -1: the whole genome; N >= 0 with -vcf: only N nt on each side of the variants
   mypars->mask_bed = 0;
 
-  // Sequence alteration models
+  // Sequence modification models
   // 1) nucleotide quality score and sequencing errors,  
   mypars->qual_profile1 = NULL;
   mypars->qual_profile2 = NULL;
@@ -463,12 +463,12 @@ int help_page(FILE *fp){
   fprintf(fp,"\t-bed | --bed: \t\t\t Simulate sequencing reads solely from the regions in the input bed file.\n\n");
   fprintf(fp,"\t-bed-complement | --bed-complement: Simulate sequencing reads from everything except the regions in the input bed file.\n");
   fprintf(fp,"\t\t\t\t\t The bed regions are used as they are; to add flanks, widen them first (e.g. bedtools slop).\n\n");
-  fprintf(fp,"\nReference Variations: \n\n");
-  fprintf(fp,"\t-mr | --mutationrate: \t\t\t Adding stochastic variations to the reference genome (-i) from a fixed mutation rate, conflicts with number of variations (-v), default = 0.0\n");
-  fprintf(fp,"\t-g | --generations: \t\t\t Adding stochastic variations to the reference genome (-i) according to the fixed mutation rate (-mr) across numerous generations, default = 1\n");
-  fprintf(fp,"\t-v | --variations: \t\t\t Adding a fixed number of stochastic variations to the reference genome (-i), conflicts with mutation rate (-mr), default = 0\n");
-  fprintf(fp,"\t-DumpVar: \t\t\t The prefix of an internally generated txt file (<prefix>.txt), containing the stochastic variations added to the reference genome with -mr or -v.\n");
-  fprintf(fp,"\nGenetic Variations: \n\n");
+  fprintf(fp,"\nRandom reference mutations:\n\n");
+  fprintf(fp,"\t-mr | --mutationrate: \t\t\t Mutation rate for random reference mutations (default 0.0). Cannot be combined with -v.\n");
+  fprintf(fp,"\t-g | --generations: \t\t\t Number of generations to simulate with -mr (default 1).\n");
+  fprintf(fp,"\t-v | --variations: \t\t\t Number of random reference mutations (default 0). Cannot be combined with -mr.\n");
+  fprintf(fp,"\t-DumpVar: \t\t\t Write the reference mutations introduced by -mr or -v to <prefix>.txt.\n");
+  fprintf(fp,"\nVariants from VCF or BCF:\n\n");
   fprintf(fp,"\t-bcf | -vcf: \t\t\t VCF or BCF input. Skip unsupported ALT alleles with a warning. A REF mismatch stops the run.\n");
   fprintf(fp,"\t-id  | --indiv: \t\t Integer value (0 - index) for the number of a specific individual defined in bcf header from -vcf/-bcf input file; -vcf needs either -id or -name.\n");
   fprintf(fp,"\t\t e.g -id 0\t\t First individual in the provided vcf file.\n");
@@ -478,7 +478,7 @@ int help_page(FILE *fp){
   fprintf(fp,"\t-flanking | --flanking: \t Simulate sequencing reads solely from the regions this many nucleotides on each side of the sample's variants (-vcf);\n");
   fprintf(fp,"\t\t\t\t\t regions that overlap are merged, so nearby variants stay on the same read in phase. Read names use the coordinates\n");
   fprintf(fp,"\t\t\t\t\t of each allele, as in the -DumpVCF file. Default = -1, the whole genome.\n");
-  fprintf(fp,"\nStochastic Variations: \n\n");
+  fprintf(fp,"\nInsertions and deletions:\n\n");
   fprintf(fp,"\t-indel: \t\t\t Input probabilities and lambda values for a geometric distribution randomly generating insertions and deletions of a random length.\n");
   fprintf(fp,"\t\t <InsProb,DelProb,InsParam,DelParam> \t \n");
   fprintf(fp,"\t\t InsProb and DelProb are rates per base; the lengths are geometric with InsParam and DelParam. All four are from 0 to 1. SAM/BAM/CRAM records with no aligned bases are marked unmapped. Other reads include indels in the CIGAR.\n");
@@ -495,7 +495,7 @@ int help_page(FILE *fp){
   fprintf(fp,"\t\t e.g -m Illumina,0.024,0.36,0.68,0.0097\n\n");
   fprintf(fp,"\t-dup | --duplicates: \t\t Reads per molecule with -m Illumina, from its four products (F0-F3):\n");
   fprintf(fp,"\t\t <1,2,4> \t\t 1 (default) one of them, 2 the two of one strand, 4 all four.\n");
-  fprintf(fp,"\nNucleotide Alterations: \n\n");
+  fprintf(fp,"\nSequence modifications:\n\n");
   fprintf(fp,"\t-mf  | --mismatch: \t\t Nucleotide substitution frequency file.\n");
   fprintf(fp,"\t-ne  | --noerror: \t\t Disable sequencing errors from -q1/-q2 or -qs while retaining quality scores.\n");
   fprintf(fp,"\nRead Specific: \n\n");

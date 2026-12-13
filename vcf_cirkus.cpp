@@ -293,7 +293,7 @@ int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int id,const char
   if(bcffilename==NULL)
     return 0;
 
-  // store the original fasta file entries, as the number is altered during sequence alteration and duplication
+  // Save the original FASTA entry count before creating copies for each allele
   int OrigFastaEntry = fs->nref;
 
   // Open VCF file, read the header and pick the sample

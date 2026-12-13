@@ -199,7 +199,7 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
   size_t moduloread,size_t totalLines,size_t linesPerThread) {
   
   /*
-  AmpliconThreadInitialize - Initializes the amplicon processing of empirical data based on input and output formats, quality profiles, and other alteration models.
+  AmpliconThreadInitialize - Initializes the amplicon processing of empirical data based on input and output formats, quality profiles, and other sequence modification models.
 
   @param OutFormat: An enumeration value specifying the output format for the amplicon data. Possible values include:
       - faT: FASTA format.
@@ -520,7 +520,7 @@ static int amplicon_damage(char *seq,int len,int illumina,const float *Param,mra
 
 void* ProcessFAFQ(void* args){
   /*
-  ProcessFAFQ - Processes input sequence data from a FASTA/FASTQ file, applies various nucleotide alteration mdoels and store the altered sequenced reads to desired output format
+  ProcessFAFQ - Processes input sequence data from a FASTA/FASTQ file, applies sequence modifications and writes the reads in the requested format.
   */
 
   // The input paramter struct
@@ -591,7 +591,7 @@ void* ProcessFAFQ(void* args){
       mrand_destroy(mr);
     mr = mrand_alloc(amp_thread_struct->rng_type,amplicon_read_seed(Seed,readno));
 
-    // Flags to indicate which sequence alteration has been performed for each specific read
+    // Flags recording the modifications made to this read
     int FragMisMatch = 0;
     int has_indels = 0;
     int ReadDeam=0;
@@ -609,7 +609,7 @@ void* ProcessFAFQ(void* args){
       //fprintf(stderr,"FragMisMatch val %d \n",FragMisMatch);
     }
 
-    // Stochastic structural variation model    
+    // Simulate insertions and deletions
     if(amp_thread_struct->Indel != NULL){
       // the rates are per base, as in ngsngs, and every read is kept: the read used to be dropped
       // when a first draw for the whole read failed with only one of the two rates above 0
@@ -715,7 +715,7 @@ void* ProcessFAFQ(void* args){
 
 void* ProcessBAM(void* args){
   /*
-  ProcessBAM - Processes input sequence data from a Sequence Alignment Map Format file (SAM/BAM), applies various nucleotide alteration mdoels and store the altered sequenced reads to desired output format
+  ProcessBAM - Processes input sequence data from a Sequence Alignment Map Format file (SAM/BAM), applies sequence modifications and writes the reads in the requested format.
   */
 
   // The input paramter struct
@@ -851,7 +851,7 @@ void* ProcessBAM(void* args){
 
     amplicon_progress(readno,moduloread);
 
-    // Flags to indicate which sequence alteration has been performed for each specific read
+    // Flags recording the modifications made to this read
     int FragMisMatch = 0;
     int has_indels = 0;
     int ReadDeam=0;
@@ -869,7 +869,7 @@ void* ProcessBAM(void* args){
       //fprintf(stderr,"FragMisMatch val %d \n",FragMisMatch);
     }
 
-    // Stochastic structural variation model    
+    // Simulate insertions and deletions
     if(amp_thread_struct->Indel != NULL){
       // the rates are per base, as in ngsngs, and every read is kept (see ProcessFq)
       double pars[4] = {IndelFuncParam[0],IndelFuncParam[1],IndelFuncParam[2],IndelFuncParam[3]};

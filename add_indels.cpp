@@ -8,7 +8,7 @@
 const char *bas = "ACGTN";
 // inserted bases; not N, as a read with an N is discarded by Sampling_threads
 static const char *ins_bases = "ACGT";
-const char *bas2 = "QWERY"; //bases used for testing to see alterations
+const char *bas2 = "QWERY"; // Test bases for tracking sequence modifications
 
 void indel_dump_free(indel_dump_t *d){
   free(d->info.s);

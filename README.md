@@ -12,11 +12,11 @@ NGSNGS is a new program, therefore we are very interested in feedback to solve p
 [Installation](#installation-requirements)
 - [Running the tests](#Running-the-tests)
 
-[Additions, Improvements, Alterations](#additions-improvements-alterations)
+[Changes since publication](#changes-since-publication)
 
 [Help page](#GENERAL)
 - [NGSNGS - reference based simulation](#NGSNGS)
-- [NGSNGS - amplicon alteration](#AMPLICON)
+- [Amplicon simulation](#amplicon-simulation)
 
 [Tutorial](#QUICK-TUTORIAL)
 
@@ -83,7 +83,7 @@ cd NGSNGS; make
 ### What make builds
 `make` builds three things:
 * `ngsngs`, the simulator
-* `amplicon`, the amplicon simulation tool, see [NGSNGS - amplicon alteration](#AMPLICON)
+* `amplicon` for [amplicon simulation](#amplicon-simulation)
 * the helper tools in `misc/` (e.g. `misc/QualConvert` to convert quality profiles)
 
 To build only one of them, use `make ngsngs`, `make amplicon` or `make misc` (with `HTSSRC=../htslib` when using a local HTSlib). `make clean` removes everything that was built.
@@ -96,21 +96,20 @@ make test
 ```
 runs the test scripts in `test/` (`samtools` and `md5sum` must be installed). Everything the tests write goes to `test/out/`. `make cleantest` removes `test/out/` and the index files the tests create next to the references in `data/reference/`.
 
-## ADDITIONS, IMPROVEMENTS, ALTERATIONS
-The following features has been added since its publication in January 2023. See helppage for usage [Help page](#GENERAL)
+## Changes since publication
+This section summarizes changes to NGSNGS since the original publication in January 2023. See the [help page](#general) for usage.
 
 * Fixed quality score (-qs): creating one fixed quality score with identical sequencing error for each nucleotide.
 * Circular simulation mode (-circ): enable the possibility of simulating sequencing reads crossing the reference genome end coordinate - to simulate bacterial or mitochondria amongst others
-* Stochastic mutation rate (-mr) : adding stochastic variation to the input reference genome (-i)
-* Fixed number of stochastic SNP's (-v): adds a fixed number of random mutations to the input reference genome (-i)
+* Random reference mutations can be specified by rate (`-mr`) or count (`-v`).
 * Simulate reads solely from regions of interest across the genome (-bed): the regions are given in a bed file. This can be used for CAPTURE sequencing simulation. (Called -incl in earlier versions, which also added 30 flanking nucleotides by default; widen the regions in the bed file instead, e.g. `bedtools slop -b 30`.)
 * Simulate reads from everything except the regions in a bed file (-bed-complement). (Called -excl in earlier versions.)
 * -bed and -bed-complement can be combined with -vcf: the sample's variants are added to the whole chromosomes, and the regions are then cut out of every allele, so a region that overlaps an indel follows it. The read names hold the allele and the coordinates on it, e.g. `MT_HG00096_allele_1:282-311`, as with -flanking.
 * Capture simulation of the regions around the variants of a vcf or bcf file (-vcf -flanking N): only N nucleotides on each side of the sample's variants, with overlapping regions merged so nearby variants are simulated together in phase. (Replaces -cap|--capture and -linkage of earlier versions.)
 * Added -name | --headername option to provide an individuals name when simulating variants from vcf files, with the name defined in vcf header
 * There is no upper limit on the fragment length, also with deamination (earlier versions had 10000, and deaminated no 3' end above 1024). Fragments are at least -ll long, 30 by default.
-* Added an amplicon simulation mode: simulate sequencing errors, mutations or deamination on your empirical data, while allowing for file conversion, see [NGSNGS - amplicon alteration](#AMPLICON)
-* ngsngs and amplicon share the code of their alterations (-indel, -mf, -m, qualities and sequencing errors), so the same option does the same in both. amplicon's -m Illumina is now the model of ngsngs (it used the Roche454 model).
+* Added an amplicon simulation mode: simulate sequencing errors, mutations or deamination on your empirical data, while allowing for file conversion, see [Amplicon simulation](#amplicon-simulation)
+* ngsngs and amplicon share the code for sequence modifications (-indel, -mf, -m, qualities and sequencing errors), so the same option does the same in both. amplicon's -m Illumina is now the model of ngsngs (it used the Roche454 model).
 * In SAM, BAM and CRAM, mapped reads include indels in the CIGAR. NGSNGS marks reads with no aligned bases as unmapped.
 * With -m, ngsngs and amplicon print the deamination at the ends of the molecules, e.g. `-> Deamination at the first base (5'): C>T 22.43% of 57959 C; at the last base (3'): G>A 22.02% of 57856 G`.
 * amplicon with sam or bam input keeps the tags of the records (NM and MD only of the reads it does not change), and the reads of a pair keep their name, with what was changed in the tag mo.
@@ -202,14 +201,14 @@ Simulation mode:
 					 The bed regions are used as they are; to add flanks, widen them first (e.g. bedtools slop).
 
 
-Reference Variations: 
+Random reference mutations:
 
-	-mr | --mutationrate: 			 Adding stochastic variations to the reference genome (-i) from a fixed mutation rate, conflicts with number of variations (-v), default = 0.0
-	-g | --generations: 			 Adding stochastic variations to the reference genome (-i) according to the fixed mutation rate (-mr) across numerous generations, default = 1
-	-v | --variations: 			 Adding a fixed number of stochastic variations to the reference genome (-i), conflicts with mutation rate (-mr), default = 0
-	-DumpVar: 			 The prefix of an internally generated txt file (<prefix>.txt), containing the stochastic variations added to the reference genome with -mr or -v.
+	-mr | --mutationrate: 			 Mutation rate for random reference mutations (default 0.0). Cannot be combined with -v.
+	-g | --generations: 			 Number of generations to simulate with -mr (default 1).
+	-v | --variations: 			 Number of random reference mutations (default 0). Cannot be combined with -mr.
+	-DumpVar: 			 Write the reference mutations introduced by -mr or -v to <prefix>.txt.
 
-Genetic Variations: 
+Variants from VCF or BCF:
 
 	-bcf | -vcf: 			 VCF or BCF input. Skip unsupported ALT alleles with a warning. A REF mismatch stops the run.
 	-id  | --indiv: 		 Integer value (0 - index) for the number of a specific individual defined in bcf header from -vcf/-bcf input file; -vcf needs either -id or -name.
@@ -221,7 +220,7 @@ Genetic Variations:
 					 regions that overlap are merged, so nearby variants stay on the same read in phase. Read names use the coordinates
 					 of each allele, as in the -DumpVCF file. Default = -1, the whole genome.
 
-Stochastic Variations: 
+Insertions and deletions:
 
 	-indel: 			 Input probabilities and lambda values for a geometric distribution randomly generating insertions and deletions of a random length.
 		 <InsProb,DelProb,InsParam,DelParam> 	 
@@ -246,7 +245,7 @@ Postmortem damage (PMD) - Deamination:
 	-dup | --duplicates: 		 Reads per molecule with -m Illumina, from its four products (F0-F3):
 		 <1,2,4> 		 1 (default) one of them, 2 the two of one strand, 4 all four.
 
-Nucleotide Alterations: 
+Sequence modifications:
 
 	-mf  | --mismatch: 		 Nucleotide substitution frequency file.
 	-ne  | --noerror: 		 Disable sequencing errors from -q1/-q2 or -qs while retaining quality scores.
@@ -281,9 +280,9 @@ Simulation Specific:
 		 4 :  			 Ran from Numerical Recipes.
 		 5 :  			 xoshiro256+ (default on all platforms).
 ~~~~
-### AMPLICON
+### Amplicon simulation
 ~~~~bash
-Next Generation Simulator for Next Generation Sequencing Data Amplicon simulation - adding nucleotide alterations to existing empirical data
+NGSNGS amplicon simulation - apply sequence modifications to existing reads
 
 Usage
 ./amplicon [options] --amplicon <InputSequenceFile> --output <AmpliconOutput>
@@ -333,7 +332,7 @@ Postmortem damage (PMD) - Deamination:
 	 e.g -m Illumina,0.024,0.36,0.68,0.0097
 
 
-Stochastic Variations: 
+Insertions and deletions:
 
 -indel: 		 Input probabilities and lambda values for a geometric distribution randomly generating insertions and deletions of a random length.
 	 <InsProb,DelProb,InsParam,DelParam> 	 
@@ -342,7 +341,7 @@ Stochastic Variations:
 	 Insertions 	-indel 0.05,0.0,0.1,0.0 
 	 Deletions 	-indel 0.0,0.5,0.0,0.9 
 
-Nucleotide Alterations: 
+Sequence modifications:
 
 -mf  | --mismatch: 	 Nucleotide substitution frequency file.
 
@@ -553,7 +552,7 @@ RID49 is the 50th fragment simulated by thread T0 (RID counts from 0 in each thr
 ### Modification vector modVal1Val2Val3Val4
 * Val1 signifies deamination of the simulated fragment, 0 = no deamination, 1 = deamination.
 * Val2 signifies mismatches from file (-mf) of the simulated fragment, 0 = no mismatch, 1 = 5' mismatch, 2 = 3' mismatch, 3 = mismatch in both ends.
-* Val3 signifies stochastic structural variations in the sequenced reads, 0 = no variation, 1 = insertions, 2 = deletions, 3 = insertions and deletions. 
+* Val3 records indels in the fragment. 0 = none, 1 = insertions, 2 = deletions, 3 = both.
 * Val4 signifies sequencing error (dependent on -q1,-q2 or -qs) in the sequenced reads, 0 = no sequencing error, 1 = sequencing error (in either read of a pair).
 
 ## Example data

@@ -337,13 +337,13 @@ void* Sampling_threads(void *arg) {
 
     int strandR1 = mrand_pop(rand_alloc)>0.5?0:1;
 
-    // Sequence alteration integers
+    // Sequence modification flags
     int FragMisMatch = 0;
     int has_seqerr = 0;    
     int has_indels = 0;
 
     IndelCols.l = 0;
-    // Stochastic structural variation model    
+    // Simulate insertions and deletions
     if(struct_obj->DoIndel){
       double pars[4] = {struct_obj->IndelFuncParam[0],struct_obj->IndelFuncParam[1],struct_obj->IndelFuncParam[2],struct_obj->IndelFuncParam[3]};
 
@@ -392,7 +392,7 @@ void* Sampling_threads(void *arg) {
 
     char *FragRes[4];
 
-    //Simulate PMD nucleotide alteration method
+    //Simulate postmortem damage
     int ReadDeam = 0;
     char undamaged_first[4], undamaged_last[4]; // the ends of each product before the damage
     int Groupshift = 0;

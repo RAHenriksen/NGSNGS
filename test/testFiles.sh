@@ -202,7 +202,7 @@ handle_error
 #should only have one md tag equal to cycle length if positions are correct as we're not altering any nucleotides
 MDcheck3=$(samtools view L1000SESortMD.bam |cut -f14|sort|uniq -c|wc -l)
 if [ $MDcheck3 -ne 1 ]; then 
-    echo "Warning issue with too many MD tags, suggesting wrong positions stored within bam with no nucleotide alterations" $MDcheck3; exit 1;
+    echo "Unexpected MD tags in BAM output without sequence modifications. Check alignment positions." $MDcheck3; exit 1;
 fi
 
 samtools view L1000SESortMD.bam > L1000SESortMD.txt
@@ -216,7 +216,7 @@ handle_error
 
 MDcheck4=$(samtools view L1000PESortMD.bam |cut -f14|sort|uniq -c|wc -l)
 if [ $MDcheck4 -ne 1 ]; then 
-    echo "Warning issue with too many MD tags, suggesting wrong positions stored within bam with no nucleotide alterations" $MDcheck4; exit 1;
+    echo "Unexpected MD tags in BAM output without sequence modifications. Check alignment positions." $MDcheck4; exit 1;
 fi
 
 samtools view L1000PESortMD.bam > L1000PESortMD.txt
