@@ -59,6 +59,48 @@ for seq in SE PE; do
         check_aligned "ngsngs -seq ${seq} -indel ${ind}" IndelSam.sam ${n}
     done
 done
+# A long insertion can fill the entire read. With this profile, compare
+# non-constant qualities as well as bases to the same simulation with -na.
+printf '>x\n%s\n' "$(printf 'ACGT%.0s' {1..25})" > ClipRef.fa
+for seq in SE PE; do
+    args=(-i ClipRef.fa -r 1000 -l 40 -seq "$seq" -cl 25 -s 5 -t 1 -f sam
+          -indel 0.1,0,0.05,0 -q1 ../../data/quality/acc_freq_l150_r1.txt.gz)
+    [ "$seq" = PE ] && args+=(-q2 ../../data/quality/acc_freq_l150_r2.txt.gz)
+    for mode in aligned raw; do
+        extra=()
+        [ "$mode" = raw ] && extra=(-na)
+        out=Clip${seq}_$mode
+        "$PRG" "${args[@]}" "${extra[@]}" -o "$out" > "$out.log" 2>&1 || fail "$out"
+        samtools fastq -n "$out.sam" > "$out.fq" 2>> "$out.log" || fail "$out fastq"
+    done
+    cmp "Clip${seq}_aligned.fq" "Clip${seq}_raw.fq" || fail "$seq changed reads or qualities"
+    awk -v seq="$seq" '
+        /^@/ { next }
+        {
+            n++
+            if ($6 != "*" && $6 !~ /[M=X]/) bad++
+            if ($6 == "*" && ($5 != 0 || $9 != 0)) bad++
+            if (seq == "SE") {
+                if ($6 == "*") {
+                    single++
+                    if ($2 != 4 || $3 != "*" || $4 != 0 || $7 != "*" || $8 != 0) bad++
+                }
+                next
+            }
+            if (n % 2) { name=$1; f=$2; pos=$4; cigar=$6; r=$3; mate=$7; pnext=$8; tlen=$9; q=$5; next }
+            if (cigar != "*" && $6 != "*") next
+            # The insertion is at the forward end. Its reverse mate stays mapped.
+            if (cigar == "*") { first++; if (f != 101 || $2 != 153 || $5 != 60) bad++ }
+            else { second++; if (f != 89 || $2 != 165 || q != 60) bad++ }
+            if (name != $1 || r != "x" || $3 != r || mate != "=" || $7 != "=" ||
+                pos < 1 || pos > 100 || pos != $4 || pnext != $4 || $8 != pos || tlen || $9) bad++
+        }
+        END {
+            if (bad || (seq == "SE" ? n != 1000 || !single : n != 2000 || !first || !second)) exit 1
+            printf "OK      %s: %d insertion-only reads unmapped, bases and qualities preserved\n", seq, single+first+second
+        }' "Clip${seq}_aligned.sam" || fail "$seq insertion-only reads"
+done
+
 # short fragments: the adapters are soft clipped, at the start of the record for a reverse read
 ${PRG} -i ${IN} -r 2000 -ld Norm,90,30 -seq PE -ne -qs 40 -cl 100 -a1 ${A1} -a2 ${A2} -indel 0.03,0.03,0.4,0.4 -s 8 -t 1 -f bam -o IndelAdapt >/dev/null 2>&1 \
     || fail "ngsngs -indel with adapters"

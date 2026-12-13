@@ -652,6 +652,7 @@ void* Sampling_threads(void *arg) {
           // indels the aligned part comes from the columns of the fragment: a forward read has the
           // first bases of the fragment (in reference orientation), a reverse read the last.
           std::vector<uint32_t> AlignCigar[2];
+          bool unmapped[2] = {false,false};
           hts_pos_t ref_offset[2] = {0,0}; // reference bases before the first aligned base, from the fragment start
 
           if (struct_obj->Align){
@@ -672,13 +673,16 @@ void* Sampling_threads(void *arg) {
                 else
                   AlignCigar[r].push_back(clip);
               }
+              // clip_cigar_ends coalesces an insertion-only read into one soft clip.
+              // Keep its sequence and qualities in sequencing orientation.
+              unmapped[r] = AlignCigar[r].size()==1 && bam_cigar_op(AlignCigar[r][0])==BAM_CSOFT_CLIP;
             }
-            if(SamFlags[0] & BAM_FREVERSE){
+            if(!unmapped[0] && (SamFlags[0] & BAM_FREVERSE)){
               // change reads orientation
               ReversComplement(seq_r1);
               reverseChar(qual_r1,strlen(seq_r1));
             }
-            if (PE==struct_obj->SeqType && (SamFlags[1] & BAM_FREVERSE)){
+            if (PE==struct_obj->SeqType && !unmapped[1] && (SamFlags[1] & BAM_FREVERSE)){
               ReversComplement(seq_r2);
               reverseChar(qual_r2,strlen(seq_r2));
             }
@@ -713,19 +717,21 @@ void* Sampling_threads(void *arg) {
             size_t l_aux);
           */
 
-          if (struct_obj->Align == 0){
-            // -na: unmapped records, with the reads as sequenced. Read 1 and 2 of a pair are flagged
+          if (!struct_obj->Align || (unmapped[0] && (SE==struct_obj->SeqType || unmapped[1]))){
+            // Preserve MAPQ 255 for explicit -na, use 0 for reads with no alignment.
+            mapq = struct_obj->Align ? 0 : 255;
+            // Unplaced records, with the reads as sequenced. Read 1 and 2 of a pair are flagged
             // 77 (paired, unmapped, mate unmapped, first) and 141 (... last); RNAME, RNEXT and
             // CIGAR are '*', and POS, PNEXT and TLEN are 0, as the SAM format has it for unmapped reads
             bam_set1_or_die(struct_obj->list_of_reads[struct_obj->LengthData++],
               strlen(READ_ID),READ_ID,
               (PE==struct_obj->SeqType) ? (BAM_FPAIRED|BAM_FUNMAP|BAM_FMUNMAP|BAM_FREAD1) : BAM_FUNMAP,
-              -1,-1,255,0,NULL,-1,-1,0,
+              -1,-1,mapq,0,NULL,-1,-1,0,
               strlen(seq_r1),seq_r1,qual_r1,l_aux);
             if (PE==struct_obj->SeqType)
               bam_set1_or_die(struct_obj->list_of_reads[struct_obj->LengthData++],
                 strlen(READ_ID),READ_ID,BAM_FPAIRED|BAM_FUNMAP|BAM_FMUNMAP|BAM_FREAD2,
-                -1,-1,255,0,NULL,-1,-1,0,
+                -1,-1,mapq,0,NULL,-1,-1,0,
                 strlen(seq_r2),seq_r2,qual_r2,l_aux);
           }
 
@@ -740,7 +746,18 @@ void* Sampling_threads(void *arg) {
                 pos[r] = (SamFlags[r] & BAM_FREVERSE) ? max_end-naligned[r] : min_beg;
               if(pos[r] < 0) pos[r] = 0;
             }
-            if(IndelCols.l > 0 && PE==struct_obj->SeqType){
+            if(unmapped[0] || unmapped[1]){
+              // One unmapped mate: place it at the mapped mate's position for sorting.
+              // Neither record has a template span or belongs to a proper pair.
+              int u = unmapped[0] ? 0 : 1;
+              int m = 1-u;
+              SamFlags[u] = (SamFlags[u] | BAM_FUNMAP) & ~(BAM_FPROPER_PAIR | BAM_FREVERSE);
+              SamFlags[m] = (SamFlags[m] | BAM_FMUNMAP) & ~(BAM_FPROPER_PAIR | BAM_FMREVERSE);
+              pos[u] = pos[m];
+              AlignCigar[u].clear();
+              insert_mate = 0;
+            }
+            else if(IndelCols.l > 0 && PE==struct_obj->SeqType){
               // the template runs from the leftmost aligned base to the rightmost one of the pair
               hts_pos_t end0 = pos[0]+bam_cigar2rlen(AlignCigar[0].size(),AlignCigar[0].data());
               hts_pos_t end1 = pos[1]+bam_cigar2rlen(AlignCigar[1].size(),AlignCigar[1].data());
@@ -769,14 +786,14 @@ void* Sampling_threads(void *arg) {
               hts_pos_t tlen1 = (SamFlags[0] & BAM_FREVERSE) ? -insert_mate : insert_mate;
               bam_set1_or_die(struct_obj->list_of_reads[struct_obj->LengthData++],
                 strlen(READ_ID),READ_ID,
-                SamFlags[0],chr_idx,pos[0],mapq,
+                SamFlags[0],chr_idx,pos[0],unmapped[0] ? 0 : mapq,
                 AlignCigar[0].size(),AlignCigar[0].data(),
                 chr_idx_read,pos[1],tlen1,
                 strlen(seq_r1),seq_r1,qual_r1,
                 l_aux);
               bam_set1_or_die(struct_obj->list_of_reads[struct_obj->LengthData++],
                 strlen(READ_ID),READ_ID,
-                SamFlags[1],chr_idx,pos[1],mapq,
+                SamFlags[1],chr_idx,pos[1],unmapped[1] ? 0 : mapq,
                 AlignCigar[1].size(),AlignCigar[1].data(),
                 chr_idx_read,pos[0],-tlen1,
                 strlen(seq_r2),seq_r2,qual_r2,l_aux);
