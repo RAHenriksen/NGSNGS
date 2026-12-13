@@ -86,7 +86,12 @@ argStruct *amplicongetpars(int argc,char ** argv){
       free(ModelString);
     }
     else if(strcasecmp("-t",*argv)==0 || strcasecmp("--threads",*argv)==0){
-      mypars->Threads = atoi(option_value(argv));
+      const char *val = option_value(argv);
+      char *end = NULL;
+      long t = strtol(val,&end,10);
+      if(end == val || *end != '\0' || t < 1 || t > 1000)
+        die("-t/--threads must be a number of threads from 1 to 1000, not '%s'",val);
+      mypars->Threads = (int) t;
     }
     else if(strcasecmp("-s",*argv)==0 || strcasecmp("--seed",*argv)==0){
       mypars->SeedArg = parse_seed(option_value(argv));
@@ -132,17 +137,18 @@ void amplicongetpars_destroy(argStruct *mypars){
 }
 
 int amplicon_help_page(FILE *fp){
-  fprintf(fp,"Next Generation Simulator for Next Generator Sequencing Data Amplicon simulation - adding nucleotide alterations to existing empirical data\n\n");
+  fprintf(fp,"Next Generation Simulator for Next Generation Sequencing Data Amplicon simulation - adding nucleotide alterations to existing empirical data\n\n");
   fprintf(fp,"Usage\n./amplicon [options] --amplicon <InputSequenceFile> --output <AmpliconOutput>\n");
   fprintf(fp,"-h | --help: \t Print help page.\n");
   fprintf(fp,"\nRequired: \n");
   fprintf(fp,"-a | --amplicon: \t Input file of reads: fasta or fastq (also gzipped), sam or bam.\n");
   fprintf(fp,"-o | --output: \t\t Prefix for the output sequence file with nucleotide alterations.\n");
   fprintf(fp,"\nOptional: \n");
-  fprintf(fp,"-f   | --format: \t File format of the simulated amplicon file which can be used for file conversion\n");
+  fprintf(fp,"-f   | --format: \t File format of the simulated amplicon file which can be used for file conversion, default = the format of the input file\n");
   fprintf(fp,"\t Nucleotide sequence w. different compression levels. \n\t\t <fa||fasta> \n\t\t <fa.gz||fasta.gz>\t\n"); 
   fprintf(fp,"\t Nucleotide sequence with corresponding quality score w. different compression levels. \n\t\t <fq||fastq> \n\t\t <fq.gz||fastq.gz>\t\n"); 
   fprintf(fp,"\t Sequence Alignment Map w. different compression levels. \n\t\t <sam||bam>\n"); 
+  fprintf(fp,"-t   | --threads: \t Number of threads, default = 1. The reads are the same for any number of threads; with more than one they can come out in another order.\n");
   fprintf(fp,"-s   | --seed: \t\t Random seed, default = drawn from the time and the process ID; it is printed and put in the @PG line of sam/bam output.\n");
   fprintf(fp,"-rng | --rand: \t\t Pseudo-random number generator, default = 5 (xoshiro256+).\n");
   fprintf(fp,"\t <0,1,2,3,4,5> \n"); 
@@ -178,6 +184,5 @@ int amplicon_help_page(FILE *fp){
   fprintf(fp,"./amplicon --amplicon data/amplicon/amplicon_in.fq.gz -indel 0.05,0.1,0.1,0.2 --output Amplicon_indel\n");
   fprintf(fp,"./amplicon --amplicon data/amplicon/amplicon_in.fa.gz --format fq -q data/quality/acc_freq_l150_r1.txt.gz --output Amplicon_seqerr\n");
   fprintf(fp,"./amplicon --amplicon data/amplicon/amplicon_in.bam -mf data/damage/misincorporation.txt.gz --format fa.gz --output Amplicon_deamination\n");
-  //./Amplicon --amplicon Amplicon_in.fq -mf ../data/damage/misincorporation.txt.gz --output Amplicon_mismatch.fq\n");
   return 0;
 }

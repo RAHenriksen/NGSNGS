@@ -185,6 +185,10 @@ PRG=${AMP} expect_fail "amplicon unknown -m"             -a ${AIN} -f fq -m Foo,
 PRG=${AMP} expect_fail "amplicon -m too few numbers"     -a ${AIN} -f fq -m Illumina,0.024,0.36
 PRG=${AMP} MSG="Lambda must be above 0 and at most 1" expect_fail "amplicon -m Lambda above 1" -a ${AIN} -f fq -m Illumina,0.04,2.2475,0.0432,0.0194
 PRG=${AMP} expect_fail "amplicon -indel too few numbers" -a ${AIN} -f fq -indel 0.05,0.1
+# -t 0, a negative number or no number used to crash amplicon (division by zero, abort)
+for t in 0 -2 abc; do
+    PRG=${AMP} MSG="must be a number of threads" expect_fail "amplicon -t $t" -a ${AIN} -f fq -t $t
+done
 
 # a read longer than the quality profile (-q) used to crash amplicon; it is an error now. The error
 # comes at that read, so the output file is there: only the exit status and the message are checked

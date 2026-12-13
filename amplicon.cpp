@@ -82,7 +82,7 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
       - 2: SAM/BAM file.
   @param Amplicon_out_fp: A constant character pointer to the output file path where processed amplicon sequences or alignments will be written.
   @param Subprofile: A constant character pointer to a file or profile name used for mismatch error rates.
-  @param threads: An integer specifying the number of threads to use for parallel processing. As of 27-08-2024 the threading doesn't work properly but the structure of the code is made - for potential future improvements
+  @param threads: The number of threads (-t); they share one reader of the input file, see amplicon_read_mutex.
   @param Briggs: A character pointer used to specify Briggs-related parameters.
   @param Indel: A character pointer specifying the indel (insertion/deletion) parameters or profile.
   @param seed: The seed of -s times 1000, used to seed the random number generator for reproducibility.

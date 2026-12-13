@@ -266,7 +266,7 @@ Simulation Specific:
 ~~~~
 ### AMPLICON
 ~~~~bash
-Next Generation Simulator for Next Generator Sequencing Data Amplicon simulation - adding nucleotide alterations to existing empirical data
+Next Generation Simulator for Next Generation Sequencing Data Amplicon simulation - adding nucleotide alterations to existing empirical data
 
 Usage
 ./amplicon [options] --amplicon <InputSequenceFile> --output <AmpliconOutput>
@@ -277,7 +277,7 @@ Required:
 -o | --output: 		 Prefix for the output sequence file with nucleotide alterations.
 
 Optional: 
--f   | --format: 	 File format of the simulated amplicon file which can be used for file conversion
+-f   | --format: 	 File format of the simulated amplicon file which can be used for file conversion, default = the format of the input file
 	 Nucleotide sequence w. different compression levels. 
 		 <fa||fasta> 
 		 <fa.gz||fasta.gz>	
@@ -286,6 +286,7 @@ Optional:
 		 <fq.gz||fastq.gz>	
 	 Sequence Alignment Map w. different compression levels. 
 		 <sam||bam>
+-t   | --threads: 	 Number of threads, default = 1. The reads are the same for any number of threads; with more than one they can come out in another order.
 -s   | --seed: 		 Random seed, default = drawn from the time and the process ID; it is printed and put in the @PG line of sam/bam output.
 -rng | --rand: 		 Pseudo-random number generator, default = 5 (xoshiro256+).
 	 <0,1,2,3,4,5> 
