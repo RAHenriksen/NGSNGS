@@ -503,7 +503,9 @@ int extend_fasta_sampler(fasta_sampler *fs,int fs_chr_idx,int ploidy,const char*
       fs->seqs_names[fs->nref+i-1] = strdup(buf);
       fs->seqs_l[fs->nref+i-1] = fs->seqs_l[fs_chr_idx];
       fs->char2idx[fs->seqs_names[fs->nref+i-1]] =fs->nref+i-1;
-      fs->realnameidx[fs->nref+i-1] = fs_chr_idx;
+      // the copy is its own @SQ line (the header lists every sequence of fs): its reads used to get the
+      // RNAME of the first copy, at the coordinates of their own
+      fs->realnameidx[fs->nref+i-1] = fs->nref+i-1;
       pldmap[i] = fs->nref+i-1;
     }
     fs->pldmap[fs_chr_idx]  = pldmap;

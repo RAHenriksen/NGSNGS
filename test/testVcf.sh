@@ -118,6 +118,29 @@ done
 if run VcfBedCompl -i ${REF} ${SIM} -vcf ${VCF} -id 0 -bed-complement VcfBed.bed -DumpVCF VcfBedComplDump -o VcfBedCompl; then
     reads_ok "-bed-complement -id 0 reads" VcfBedComplDump.fa VcfBedCompl.fa
 fi
+# sam: every read is on its own allele (RNAME), at the position of its name, and is that allele there
+# (-DumpVCF). The reads of allele 1 used to get the RNAME of allele 0, at the coordinates of allele 1
+printf 'MT\t35\t80\nMT\t303\t360\nMT_2\t100\t200\n' > VcfSamBed.bed
+for m in "" "-bed VcfSamBed.bed" "-flanking 20"; do
+    rm -f VcfSam.sam VcfSamDump.fa*
+    ${PRG} -i ${REF} -r 1000 -t 1 -s 1 -l 30 -seq PE -ne -qs 30 -f sam -vcf ${VCF} -id 0 ${m} -DumpVCF VcfSamDump -o VcfSam > VcfSam.log 2>&1
+    res=$(gzip -dcf VcfSamDump.fa* | awk -F '\t' '
+        FNR == NR { if (/^>/) { name = substr($1, 2); sub(/[ \t].*/, "", name) } else seq[name] = seq[name] $0; next }
+        /^@/ { next }
+        {
+            nr++
+            # T0_RID0_S0_<allele>:<start>-<end>_length:...
+            id = $1; sub(/^T[0-9]+_RID[0-9]+_S[01]_/, "", id); sub(/_length:.*/, "", id)
+            c = id; sub(/:[0-9]+-[0-9]+$/, "", c); st = id; sub(/^.*:/, "", st); sub(/-.*/, "", st)
+            rname = $3; off = 0
+            if (rname ~ /:[0-9]+-[0-9]+$/) { off = rname; sub(/^.*:/, "", off); sub(/-.*/, "", off); off -= 1; sub(/:[0-9]+-[0-9]+$/, "", rname) }
+            if (rname != c || off + $4 < st || substr(seq[c], off + $4, length($10)) != $10) { bad++; if (bad <= 3) print "wrong: " $1 " " $3 " " $4 }
+        }
+        END { printf "%d records, %d not on their allele\n", nr, bad; exit (bad > 0 || nr != 2000) }' - VcfSam.sam 2>&1)
+    if [ $? -eq 0 ]; then ok "-vcf sam ${m:-whole genome}: $(echo "$res" | tail -1)"
+    else fail "-vcf sam ${m:-whole genome}: $(echo "$res" | tail -1)"; echo "$res" | head -3; fi
+done
+
 # -bed-complement with a BED entry past the end of MT_2 (420 bp): the piece before it ends at the end
 # of the chromosome. It used to end at the BED start, so LN was longer than the sequence (and with -vcf
 # reads were cut short at its end)
