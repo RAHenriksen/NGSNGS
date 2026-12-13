@@ -391,6 +391,15 @@ void simulate_reads(arg_struct *mypars){
       qual[1] = quality_profile_load(mypars->qual_profile2,mypars->qual_offset);
   }
 
+  // -circ joins the end of a chromosome to its start. The regions of -bed, -bed-complement and
+  // -flanking are pieces of a chromosome: joining the end of one to its own start made reads that
+  // are not in the genome, so they are simulated from as linear sequences
+  int sim_mode = mypars->sim_mode;
+  if(sim_mode == 1 && bedfilesample){
+    warn("-circ is for whole chromosomes: the regions of -bed, -bed-complement or -flanking are simulated from as linear sequences, and no read runs past the end of a region");
+    sim_mode = 0;
+  }
+
   // 2) the output files and what the sampling threads read
   if(mypars->out_format==samT || mypars->out_format==bamT || mypars->out_format==cramT)
     check_read_name_length(reffasta,bedfilesample,mypars->threads);
@@ -444,7 +453,7 @@ void simulate_reads(arg_struct *mypars){
     a->totalThreads = nthreads;
     a->threadseed = mypars->seed;
     a->rng_type = mypars->rng_type;
-    a->simmode = mypars->sim_mode;
+    a->simmode = sim_mode;
     a->bedfilesample = bedfilesample;
 
     // quality scores and sequencing errors

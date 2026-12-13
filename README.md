@@ -177,7 +177,7 @@ Format specific:
 
 Simulation mode: 
 
-	-circ  | --circular: 		 Circular simulations - Creating breakpoint reads crossing end coordinate of the reference genome for bacterial or mitochondrial simulation.
+	-circ  | --circular: 		 Circular simulations - Creating breakpoint reads crossing end coordinate of the reference genome for bacterial or mitochondrial simulation. Whole chromosomes only: regions of -bed, -bed-complement and -flanking stay linear.
 	-chr | --chromosomes: 		 Specific chromosomes from input reference file to simulate from.
 
 	-bed | --bed: 			 Simulate sequencing reads solely from the regions in the input bed file.

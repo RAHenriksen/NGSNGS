@@ -72,3 +72,21 @@ END {
     printf "OK: all %d circular starts within tolerance; %d forward and %d reverse reads wrap correctly\n",
         n, wrapped[0], wrapped[1]
 }' "$out/reads.fa"
+
+# -circ with -bed: a region is a piece of the chromosome, so no read runs past its end (the end of a
+# region used to be joined to its own start, which made reads that are not in the genome)
+printf 'synthetic\t30\t70\n' > "$out/region.bed"
+"$PRG" -i "$out/reference.fa" -r 2000 -l 20 -seq SE -s 5 -t 1 -f fa --circular -bed "$out/region.bed" \
+    -o "$out/region_reads" > "$out/ngsngs_region.log" 2>&1
+awk -v ref="$reference" '
+function rc(s,  i, r, c) { r = ""; for (i = length(s); i > 0; i--) { c = substr(s, i, 1); r = r (c == "A" ? "T" : c == "C" ? "G" : c == "G" ? "C" : "A") } return r }
+/^>/ { match($0, /_S[01]_/); strand = substr($0, RSTART + 2, 1); match($0, /:[0-9]+-[0-9]+_/); split(substr($0, RSTART + 1, RLENGTH - 2), p, "-"); next }
+{
+    n++
+    s = strand == "1" ? rc($0) : $0
+    if (p[1] < 31 || p[2] > 70 || s != substr(ref, p[1], p[2] - p[1] + 1)) bad++
+}
+END {
+    if (n != 2000 || bad) { printf "FAILED: -circ with -bed: %d of %d reads outside the region or not in the reference\n", bad, n; exit 1 }
+    printf "OK: -circ with -bed: all %d reads inside the region and in the reference\n", n
+}' "$out/region_reads.fa"
