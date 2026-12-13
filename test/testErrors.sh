@@ -44,6 +44,9 @@ awk 'BEGIN{print "10\t40"; print "0.1\t0.0001"; for(i=1;i<=150;i++) print (i==40
 # a quality profile with 10 cycles (reads under 20 nt are discarded), and one with a line too many
 awk 'BEGIN{print "10\t40"; print "0.1\t0.0001"; for(i=1;i<=50;i++) print "0.5\t1.0"}' > ErrQ_TenCycles.txt
 awk 'BEGIN{print "10\t40"; print "0.1\t0.0001"; for(i=1;i<=151;i++) print "0.5\t1.0"}' > ErrQ_LineCount.txt
+# an empty line used to crash (strtok gave NULL to atof), a quality of 94 was written as character 127
+awk 'BEGIN{print "10\t40"; print "0.1\t0.0001"; for(i=1;i<=150;i++) print (i==7 ? "" : "0.5\t1.0")}' > ErrQ_EmptyLine.txt
+awk 'BEGIN{print "10\t94"; print "0.1\t0.0001"; for(i=1;i<=150;i++) print "0.5\t1.0"}' > ErrQ_Q94.txt
 
 B="-r 10 -t 1 -s 1 -seq SE -qs 30 -f fq"
 
@@ -79,11 +82,13 @@ MSG="from 1 to 1000" expect_fail "-t 0"                   -i ${IN} -l 100 -r 10 
 MSG="must be an integer" expect_fail "-l 50.5"            -i ${IN} -l 50.5 $B
 MSG="use integers above 0" expect_fail "-cl 0"            -i ${IN} -l 100 -cl 0 $B
 MSG="must be above 0" expect_fail "-bl 0"                 -i ${IN} -l 100 -bl 0 $B
-MSG="does not reach 1" expect_fail "-q1 not cumulative" -i ${IN} -l 50 -r 10 -t 1 -s 1 -seq SE -f fq -q1 ErrQ_Decreasing.txt
+MSG="decreases (0.3 after 0.6)" expect_fail "-q1 not cumulative" -i ${IN} -l 50 -r 10 -t 1 -s 1 -seq SE -f fq -q1 ErrQ_Decreasing.txt
 MSG="shorter than 20 nt are discarded" expect_fail "-q1 with 10 cycles" -i ${IN} -l 50 -r 10 -t 1 -s 1 -seq SE -f fq -q1 ErrQ_TenCycles.txt
 MSG="shorter than 20 nt are discarded" expect_fail "-cl below 20" -i ${IN} -l 100 -cl 15 $B
 MSG="it must have 2 + 5 x" expect_fail "-q1 wrong number of lines" -i ${IN} -l 50 -r 10 -t 1 -s 1 -seq SE -f fq -q1 ErrQ_LineCount.txt
 MSG="does not reach 1" expect_fail "-q1 line not reaching 1" -i ${IN} -l 50 -r 10 -t 1 -s 1 -seq SE -f fq -q1 ErrQ_NotOne.txt
+MSG="Line 9 of the quality profile 'ErrQ_EmptyLine.txt' is empty" expect_fail "-q1 with an empty line" -i ${IN} -l 50 -r 10 -t 1 -s 1 -seq SE -f fq -q1 ErrQ_EmptyLine.txt
+MSG="integers from 0 to 93" expect_fail "-q1 with quality 94" -i ${IN} -l 50 -r 10 -t 1 -s 1 -seq SE -f fq -q1 ErrQ_Q94.txt
 expect_fail "unknown -m"                   -i ${IN} -l 100 -m Foo,1 $B
 expect_fail "-m too few numbers"            -i ${IN} -l 100 -m Illumina,0.024,0.36 $B
 expect_fail "-m too many numbers"           -i ${IN} -l 100 -m Illumina,0.024,0.36,0.68,0.0097,5 $B
@@ -107,6 +112,12 @@ gzip -dc ../../data/damage/misincorporation.txt.gz | head -n 119 > ErrMF_Lines.t
 gzip -dc ../../data/damage/misincorporation.txt.gz | awk 'NR==5{print "0.9\tx"; next} {print}' > ErrMF_Line.txt
 MSG="not 8 blocks" expect_fail "-mf not 8 blocks of lines"   -i ${IN} -l 100 -mf ErrMF_Lines.txt $B
 MSG="needs four frequencies" expect_fail "-mf line without four numbers" -i ${IN} -l 100 -mf ErrMF_Line.txt $B
+# the frequencies are cumulative, from 0 to 1 and ending with 1; 1.5, -1, 0, 0 used to be accepted
+gzip -dc ../../data/damage/misincorporation.txt.gz | awk 'NR==5{print "1.5\t-1\t0\t0"; next} {print}' > ErrMF_Range.txt
+gzip -dc ../../data/damage/misincorporation.txt.gz | awk 'NR==5{print "0.8\t0.3\t0.9\t1"; next} {print}' > ErrMF_Decreasing.txt
+MSG="must be from 0 to 1, not 1.5" expect_fail "-mf frequency above 1" -i ${IN} -l 100 -mf ErrMF_Range.txt $B
+MSG="decreases (0.3 after 0.8)" expect_fail "-mf decreasing frequencies" -i ${IN} -l 100 -mf ErrMF_Decreasing.txt $B
+PRG=${AMP:-../../amplicon} MSG="must be from 0 to 1, not 1.5" expect_fail "amplicon -mf frequency above 1" -a ../../data/amplicon/amplicon_in.fq.gz -f fq -mf ErrMF_Range.txt
 # -m3 and -Dumpm3 have been removed; they say how to convert a metaDMG matrix instead
 MSG="MetaMisConvert" expect_fail "-m3 removed"     -i ${IN} -l 100 -m3 matrix.bdamage.gz $B
 MSG="MetaMisConvert" expect_fail "-Dumpm3 removed" -i ${IN} -l 100 -Dumpm3 dump $B

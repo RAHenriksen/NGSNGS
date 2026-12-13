@@ -1,6 +1,7 @@
 #include <zlib.h>
 #include <cstring>
 #include <cassert>
+#include <cmath>
 #include <htslib/kstring.h>
 
 #include "sample_qscores.h"
@@ -54,11 +55,49 @@ quality_profile_t *quality_profile_load(const char *freqfile,int ntcharoffset){
     all_lines.push_back(strdup(buf));
   gzclose(gz);
 
+  // 2 lines, then 5 blocks of one line per cycle; every line must have its numbers (an empty line
+  // used to crash: strtok gave NULL to atof)
+  if(all_lines.size() < 7 || (all_lines.size()-2) % 5 != 0)
+    die("The quality profile '%s' has %zu lines, but it must have 2 + 5 x (number of cycles)",freqfile,all_lines.size());
   int inferredreadcycle = (all_lines.size()-2)/5; // the number of cycles
 
-  // Loop over each of the 5 bins
-  int nbins = -1;
-  double probs[MAXBINS];
+  // the numbers of line lineno (from 1), or an error naming the line
+  double vals[MAXBINS];
+  auto read_line = [&](int lineno,const char *what)->int{
+    int n = 0;
+    for(char *tok = strtok(all_lines[lineno-1],"\r\n\t "); tok != NULL; tok = strtok(NULL,"\r\n\t ")){
+      char *end = NULL;
+      double v = strtod(tok,&end);
+      if(end == tok || *end != '\0' || !std::isfinite(v))
+        die("Line %d of the quality profile '%s': '%s' is not a number (%s)",lineno,freqfile,tok,what);
+      if(n >= MAXBINS)
+        die("Line %d of the quality profile '%s' has more than %d numbers",lineno,freqfile,MAXBINS);
+      vals[n++] = v;
+    }
+    if(n == 0)
+      die("Line %d of the quality profile '%s' is empty; it must have %s",lineno,freqfile,what);
+    return n;
+  };
+
+  // line 1: the qualities. fastq and sam hold 0 to 93 (characters 33 to 126): 94 used to be written
+  // as character 127
+  int nbins = read_line(1,"the qualities");
+  if(nbins > QUALITY_PROFILE_MAXBINS)
+    die("The quality profile '%s' has more than %d qualities",freqfile,QUALITY_PROFILE_MAXBINS);
+  for(int i=0;i<nbins;i++){
+    if(vals[i] != (int) vals[i] || vals[i] < 0 || vals[i] > 93)
+      die("Line 1 of the quality profile '%s': the qualities must be integers from 0 to 93, the range of fastq and sam, not %g",freqfile,vals[i]);
+    ntqual[i] = (char) ((int) vals[i] + ntcharoffset);
+  }
+
+  // line 2: the error probability of each quality
+  if(read_line(2,"the error probabilities") != nbins)
+    die("The quality profile '%s' has %d qualities on line 1 but a different number of error probabilities on line 2",freqfile,nbins);
+  for(int i=0;i<nbins;i++){
+    if(vals[i] < 0 || vals[i] > 1)
+      die("Line 2 of the quality profile '%s': the error probabilities must be from 0 to 1, not %g",freqfile,vals[i]);
+    ErrProb[i] = vals[i];
+  }
 
   // The blocks in the file are A, T, G, C, N; the samplers index them with refToInt (A, C, G, T, N)
   const char block_bases[5] = {'A','T','G','C','N'};
@@ -66,60 +105,32 @@ quality_profile_t *quality_profile_load(const char *freqfile,int ntcharoffset){
     int d = refToInt[(int)block_bases[b]];
     dists[d] = new alias_sampler_t *[inferredreadcycle];
 
-    // Loop over each read position
     for(int pos = 0 ; pos<inferredreadcycle;pos++){
-      int at = 0;
-      probs[at++] = atof(strtok(all_lines[2+b*inferredreadcycle+pos],"\n\t "));
-      char *tok = NULL;
+      int lineno = 3+b*inferredreadcycle+pos;
+      int at = read_line(lineno,"the cumulative probabilities of the qualities");
+      if(at != nbins)
+        die("Line %d of the quality profile '%s' has %d numbers, but there are %d qualities on line 1",lineno,freqfile,at,nbins);
 
-      // Parse probabilities from the line
-      while(((tok=strtok(NULL,"\n\t ")))){
-	      probs[at++] = atof(tok);
-	      assert(at<MAXBINS);
-      }
-
-      // Validate that all bins have the same number of columns (the substitutions)
-      if(nbins==-1){
-	      nbins = at;
-      }
-      if(nbins!=at){
-	      fprintf(stderr,"Problems, number of columns is different nbins: %d at: %d\n",nbins,at);
-	      exit(1);
-      }
-
-      // The line is cumulative: column i is P(quality <= score i); after 1 the remaining columns
-      // are 0. The sampler needs the probability of each score: the difference to the previous.
+      // The line is cumulative: column i is P(quality <= score i), so it never decreases (a decreasing
+      // line used to be accepted); after 1 the remaining columns may be 0. The sampler needs the
+      // probability of each score: the difference to the previous.
+      double probs[MAXBINS];
       double prev = 0;
       for(int i=0;i<nbins;i++){
-        double cum = probs[i] > prev ? probs[i] : prev;
+        double v = vals[i];
+        if(v < 0 || v > 1.000001)
+          die("Line %d of the quality profile '%s': the cumulative probabilities must be from 0 to 1, not %g",lineno,freqfile,v);
+        if(v < prev - 1e-9 && !(prev >= 0.999 && v == 0))
+          die("Line %d of the quality profile '%s' decreases (%g after %g); the lines must be cumulative",lineno,freqfile,v,prev);
+        double cum = v > prev ? v : prev;
         probs[i] = cum - prev;
         prev = cum;
       }
       if(prev < 0.999)
-        die("Line %d of the quality profile '%s' does not reach 1; the lines must be cumulative",3+b*inferredreadcycle+pos,freqfile);
+        die("Line %d of the quality profile '%s' does not reach 1; the lines must be cumulative",lineno,freqfile);
 
       dists[d][pos] = alias_sampler_alloc(probs,nbins);
     }
-  }
-
-  // Parse the nucleotide quality scores from the first line
-  int qualidx = 1;
-  ntqual[0] = (char) (atoi(strtok(all_lines[0],"\n\t "))+ntcharoffset);
-  char *qualtok = NULL;
-  while(((qualtok=strtok(NULL,"\n\t ")))){
-    if(qualidx >= QUALITY_PROFILE_MAXBINS)
-      die("The quality profile '%s' has more than %d qualities",freqfile,QUALITY_PROFILE_MAXBINS);
-    ntqual[qualidx++] = (char) (atoi(qualtok)+ntcharoffset);
-  }
-  if(qualidx != nbins)
-    die("The quality profile '%s' has %d qualities on line 1 but %d columns on the lines of the cycles",freqfile,qualidx,nbins);
-  int Err_idx = 1;
-
-  // Parse the error probabilities from the second line
-  ErrProb[0] = atof(strtok(all_lines[1],"\n\t"));
-  char *Errtok = NULL;
-  while ((Errtok=strtok (NULL,"\n\t")) && Err_idx < QUALITY_PROFILE_MAXBINS){
-    ErrProb[Err_idx++] = (double) atof(Errtok);
   }
 
   // Free the memory allocated by strdup for each line

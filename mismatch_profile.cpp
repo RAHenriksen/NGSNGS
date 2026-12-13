@@ -25,7 +25,7 @@ static int mf_base_index(char c){
 
 /*
   read_mf_file - Reads a -mf file: 8 blocks of the same number of lines (see mismatch_profile.h),
-  each line four tab-separated cumulative frequencies. Empty lines are skipped.
+  each line four tab-separated cumulative frequencies (from 0 to 1, ending with 1). Empty lines are skipped.
 */
 static void read_mf_file(mismatch_profile_t *p,const char *filename){
   gzFile gz = gzopen(filename,"r");
@@ -42,6 +42,16 @@ static void read_mf_file(mismatch_profile_t *p,const char *filename){
     double v[4];
     if(sscanf(buf,"%lf\t%lf\t%lf\t%lf",&v[0],&v[1],&v[2],&v[3]) != 4)
       die("Line %d of the nucleotide substitution file (-mf) '%s' needs four frequencies",lineno,filename);
+    // the four frequencies are cumulative (A, C, G, T): from 0 to 1, never decreasing, and the last 1.
+    // Anything else used to be accepted, e.g. 1.5, -1, 0, 0
+    for(int i=0;i<4;i++){
+      if(!(v[i] >= 0 && v[i] <= 1.000001))
+        die("Line %d of the nucleotide substitution file (-mf) '%s': the frequencies must be from 0 to 1, not %g",lineno,filename,v[i]);
+      if(i > 0 && v[i] < v[i-1] - 1e-9)
+        die("Line %d of the nucleotide substitution file (-mf) '%s' decreases (%g after %g); the frequencies must be cumulative",lineno,filename,v[i],v[i-1]);
+    }
+    if(v[3] < 0.999)
+      die("Line %d of the nucleotide substitution file (-mf) '%s' ends with %g, but the cumulative frequencies must end with 1",lineno,filename,v[3]);
     freq.insert(freq.end(),v,v+4);
   }
   gzclose(gz);
