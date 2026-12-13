@@ -28,7 +28,7 @@ typedef struct{
 int help_page(FILE *fp){
   fprintf(fp,"Iteratively removal of specific codons\n");
   fprintf(fp,"Usage\n./RemoveCodon -i <Reference> -s <seed> -iter <No. Replacment iterations> --codon <Codon to be replaced> --codonout <The desired codon> -o <Reference genome with removed codons>\n");
-  fprintf(fp,"\nExample\n./RemoveCodon -i RandRefChr1S1Var.fa -o RandRefChr1S1Stop.fa -s 10 -iter 10 --codon AGT --codonout GAT\n");
+  fprintf(fp,"\nExample (RandRefChr1S1Var.fa made with ./RandRef -l 1000000 -s 1 -n 2 -nn -o RandRefChr1S1.fa and ./RandVar -i RandRefChr1S1.fa -s 10 -n 1000 -p RandRefChr1S1Var_pos.txt -o RandRefChr1S1Var.fa)\n./RemoveCodon -i RandRefChr1S1Var.fa -o RandRefChr1S1Stop.fa -s 10 -iter 10 --codon AGT --codonout GAT\n");
   fprintf(fp,"\nOptions: \n");
   fprintf(fp,"-h    | --help: \t Print help page.\n");
   fprintf(fp,"-v    | --version: \t Print version.\n\n");
