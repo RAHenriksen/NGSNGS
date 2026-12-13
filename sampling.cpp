@@ -548,7 +548,10 @@ void* Sampling_threads(void *arg) {
           fraglength,ReadDeam,FragMisMatch,has_indels);        
       }
       else{
-        snprintf(READ_ID,512,"T%d_RID%zu_S%d_%s:%d-%d_length:%d_mod%d%d%d", struct_obj->threadno, rid,strandR1,chr,posB+1,posE,fraglength,ReadDeam,FragMisMatch,has_indels);
+        // -circ: a fragment across the end of the chromosome ends at a position from its start, so the
+        // end is below the start (e.g. chr:1979-278 on a chromosome of 2000); it used to be past the end
+        int name_end = (struct_obj->simmode == 1 && (size_t)posE > chr_end) ? (int)(posE-chr_end) : posE;
+        snprintf(READ_ID,512,"T%d_RID%zu_S%d_%s:%d-%d_length:%d_mod%d%d%d", struct_obj->threadno, rid,strandR1,chr,posB+1,name_end,fraglength,ReadDeam,FragMisMatch,has_indels);
       }
       
       int nsofts[2] = {0,0}; //this will contain the softclip information to be used by sam/bam/cram output format for adapter and polytail

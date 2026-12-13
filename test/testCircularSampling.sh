@@ -43,7 +43,8 @@ BEGIN {
     split(header, coordinates, /[-_]/)
     start = coordinates[1] + 0
     end = coordinates[2] + 0
-    if (start < 1 || start > n || end != start + len - 1) {
+    # across the end, the end is a position from the start of the chromosome (start + len - 1 - n)
+    if (start < 1 || start > n || end != (start + len - 2) % n + 1) {
         printf "FAILED: invalid circular interval %d-%d\n", start, end
         malformed = 1
         exit 1
@@ -58,7 +59,7 @@ BEGIN {
     }
     records++
     starts[start]++
-    if (end > n) wrapped[reverse]++
+    if (end < start) wrapped[reverse]++
 }
 END {
     if (malformed) exit 1

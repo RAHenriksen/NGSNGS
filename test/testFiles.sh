@@ -253,14 +253,13 @@ echo "------------------------------------------------------------------------"
 ${PRG} -i ${VCFIN} -r 1000 -t 1 -s 1 -l 100 -seq SE --circular -qs 35 -f fq -o TestMSubCircular
 handle_error
 
-# count the reads whose end coordinate passes the end of MT (500 bp), i.e. crossing the breakpoint
-# (plain POSIX awk, so it also works with mawk and the macOS awk)
+# count the reads crossing the breakpoint: their end is a position from the start of MT, below their
+# start (plain POSIX awk, so it also works with mawk and the macOS awk)
 awk '/@.*MT:[0-9]+-[0-9]+_length:[0-9]+/ {
     if (match($0, /MT:[0-9]+-[0-9]+_length:/)) {
-        end = substr($0, RSTART, RLENGTH)
-        sub(/^MT:[0-9]+-/, "", end)
-        sub(/_length:$/, "", end)
-        if (end + 0 > 500)
+        coords = substr($0, RSTART + 3, RLENGTH - 11)
+        split(coords, se, "-")
+        if (se[2] + 0 < se[1] + 0)
             count++
     }
 }
