@@ -219,6 +219,13 @@ fi
 MSG="qualities on line 1" expect_fail "quality profile with more qualities than columns" -i ${IN} -r 10 -l 50 -seq SE -q1 ErrQualColumns.txt -f fq
 rm -f ErrQualColumns.txt
 
+# -qs is written as the character 33+q: above 93 it was not a fastq or sam quality (94 gave DEL, 127),
+# and a negative -qs crashed ngsngs
+for q in 0 94 -5 abc; do
+    MSG="from 1 to 93" expect_fail "-qs $q" -i ${IN} -r 10 -l 50 -t 1 -s 1 -seq SE -qs $q -f fq
+done
+PRG=${AMP:-../../amplicon} MSG="from 1 to 93" expect_fail "amplicon -qs 94" -a ../../data/amplicon/amplicon_in.fa.gz -f fq -qs 94
+
 # without -cl, -q1 sets the read length of both reads; a -q2 with fewer cycles used to crash (or stop
 # in the middle of the run, with empty output files)
 for r in 1 2; do

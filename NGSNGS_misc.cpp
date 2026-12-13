@@ -54,6 +54,16 @@ int parse_rng(const char *val){
   return (int) r;
 }
 
+int parse_fixed_quality(const char *val){
+  char *endp = NULL;
+  errno = 0;
+  long q = strtol(val,&endp,10);
+  // a quality is written as the character 33+q, and '~' (126, q 93) is the last one fastq and sam allow
+  if(endp == val || *endp != '\0' || errno == ERANGE || q < 1 || q > 93)
+    die("The fixed quality score (-qs) must be an integer from 1 to 93, the highest that fastq and sam can hold, not '%s'",val);
+  return (int) q;
+}
+
 #define INITIAL_BED_CAPACITY 100
 
 /*

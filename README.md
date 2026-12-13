@@ -171,7 +171,7 @@ Format specific:
 
 	-q1  | --quality1: 		 Read Quality profile for single-end reads (SE) or first read pair (PE) for fastq or sequence alignment map formats.
 	-q2  | --quality2: 		 Read Quality profile for for second read pair (PE) for fastq or sequence alignment map formats.
-	-qs  | --qualityscore: 		 Fixed quality score, for both read pairs in fastq or sequence alignment map formats. It overwrites the quality profiles.
+	-qs  | --qualityscore: 		 Fixed quality score, for both read pairs in fastq or sequence alignment map formats. It overwrites the quality profiles, from 1 to 93.
 
 ----- Optional ----- 
 
@@ -300,7 +300,7 @@ Optional:
 Sequencing errors: 
 
 	-q  | --quality: 		 Read Quality profile to simulate nucleotide quality scores for fasta input file to generate fastq output.
-	-qs | --qualityscore: 		 Simulate a fixed nucleotide quality score for fasta input file to generate fastq output.
+	-qs | --qualityscore: 		 Simulate a fixed nucleotide quality score for fasta input file to generate fastq output, from 1 to 93.
 	-ne  | --noerror: 		 Disabling the sequencing error substitutions based on nucleotide qualities from the provided quality profile -q or fixed score -qs.
 
 Postmortem damage (PMD) - Deamination: 

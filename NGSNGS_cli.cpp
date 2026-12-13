@@ -168,7 +168,7 @@ arg_struct *getpars(int argc,char ** argv){
       mypars->qual_profile2 = strdup(option_value(argv));
     }
     else if(strcasecmp("-qs",*argv)==0 || strcasecmp("--qualityscore",*argv)==0){
-      mypars->fixed_qual = atoi(option_value(argv));
+      mypars->fixed_qual = parse_fixed_quality(option_value(argv));
     }
     else if(strcasecmp("-mf",*argv)==0 || strcasecmp("--mismatch",*argv)==0){
       mypars->sub_profile = strdup(option_value(argv));
@@ -430,7 +430,7 @@ int help_page(FILE *fp){
   fprintf(fp,"\nFormat specific: \n\n");
   fprintf(fp,"\t-q1  | --quality1: \t\t Read Quality profile for single-end reads (SE) or first read pair (PE) for fastq or sequence alignment map formats.\n");
   fprintf(fp,"\t-q2  | --quality2: \t\t Read Quality profile for for second read pair (PE) for fastq or sequence alignment map formats.\n");
-  fprintf(fp,"\t-qs  | --qualityscore: \t\t Fixed quality score, for both read pairs in fastq or sequence alignment map formats. It overwrites the quality profiles.\n");
+  fprintf(fp,"\t-qs  | --qualityscore: \t\t Fixed quality score, for both read pairs in fastq or sequence alignment map formats. It overwrites the quality profiles, from 1 to 93.\n");
   fprintf(fp,"\n----- Optional ----- \n");
   fprintf(fp,"\nSimulation mode: \n\n");
   fprintf(fp,"\t-circ  | --circular: \t\t Circular simulations - Creating breakpoint reads crossing end coordinate of the reference genome for bacterial or mitochondrial simulation.\n");
