@@ -437,7 +437,7 @@ static int amplicon_damage_model(char *seq,int len,int illumina,const float *Par
   // reverse complements (res[2], res[3]) are not made
   buf.assign(2*((size_t)len+1),'\0'); // each strand holds len bases and the terminator after them
   char *res[4] = {buf.data(),buf.data()+(size_t)len+1,NULL,NULL};
-  int deam = briggs_illumina(seq,len,Param[0],Param[1],Param[2],Param[3],mr,res,0);
+  int deam = briggs_illumina(seq,len,Param[0],Param[1],Param[2],Param[3],mr,res);
   memcpy(seq,res[0],len);
   return deam;
 }

@@ -176,4 +176,24 @@ for input in ../../data/amplicon/amplicon_in.fq.gz ../../data/amplicon/amplicon_
     fi
 done
 
+# -m Illumina: S in the read name is the strand of the molecule, F0 and F2 are on it and F1 and F3 on the
+# other strand. The molecule used to be turned back to + by briggs_illumina, so the reads of S1 were
+# on the strand opposite to their name. Without damage every read is the reference of its strand
+gzip -dc ${IN} > IlluminaStrandRef.fa
+${PRG} -i IlluminaStrandRef.fa -r 2000 -t 1 -s 3 -l 80 -seq SE -f fa -m Illumina,0,0.36,0,0 -dup 4 -o IlluminaStrand
+handle_error
+awk -v ref=IlluminaStrandRef.fa '
+function rc(s,  i, r, c) { r = ""; for (i = length(s); i > 0; i--) { c = substr(s, i, 1); r = r (c == "A" ? "T" : c == "C" ? "G" : c == "G" ? "C" : c == "T" ? "A" : c) } return r }
+BEGIN { while ((getline l < ref) > 0) { if (l ~ /^>/) { n = substr(l, 2); sub(/ .*/, "", n) } else s[n] = s[n] l } }
+/^>/ { h = $1; next }
+{
+    st = h; sub(/^>T[0-9]+_RID[0-9]+_S/, "", st); st = substr(st, 1, 1); f = substr(h, length(h), 1)
+    c = h; sub(/^>T[0-9]+_RID[0-9]+_S[01]_/, "", c); p = c; sub(/_length:.*/, "", p); sub(/:[0-9]+-[0-9]+_length:.*/, "", c)
+    sub(/^.*:/, "", p); split(p, se, "-"); r = substr(s[c], se[1], se[2] - se[1] + 1)
+    plus = ((f == 0 || f == 2) == (st == 0))
+    nr++; if ((plus ? r : rc(r)) != $0) bad++
+}
+END { if (bad || nr != 2000) { printf "-m Illumina: %d of %d reads not on the strand of their name\n", bad, nr; exit 1 }
+      printf "-m Illumina: all %d reads on the strand of their name (S, F)\n", nr }' IlluminaStrand.fa || exit 1
+
 md5sum -c ../TestSub.md5 || exit 2;

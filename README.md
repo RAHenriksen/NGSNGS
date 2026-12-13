@@ -107,6 +107,7 @@ The following features has been added since its publication in January 2023. See
 * amplicon with sam or bam input keeps the tags of the records (NM and MD only of the reads it does not change), and the reads of a pair keep their name, with what was changed in the tag mo.
 * amplicon with -indel on sam or bam input sets the mate fields of pairs (RNEXT, PNEXT, TLEN, MC) as samtools fixmate does, and fasta or fastq input can be written to sam or bam as unmapped records.
 * -indel InsProb and DelProb are rates per base: each base gets at most one insertion before it, and every base can be deleted (earlier versions gave InsProb/(1-InsProb) insertions and DelProb/(1+DelProb) deletions per base). -DumpIndel gives both insertions and deletions as [position in the fragment,position in the read:length], 0-based.
+* With -m Illumina, S0/S1 in the read name is the strand of the molecule: F0 and F2 are on it, F1 and F3 on the other strand (earlier versions put the molecules of S1 back on the + strand).
 * -circ marks the chromosomes TP:circular in the sam, bam and cram header, and a read across the end of a chromosome is named with an end below its start, e.g. chrM:16500-100.
 ## GENERAL
 Next Generation Simulator for Next Generation Sequencing Data version v0.9.3

@@ -5,7 +5,7 @@
 #include <cstring>
 #include <cmath>
 
-int briggs_illumina(char *ori,int L,double nv,double lambda,double delta_s,double delta,mrand_t *mr,char **res,int strandR1){
+int briggs_illumina(const char *ori,int L,double nv,double lambda,double delta_s,double delta,mrand_t *mr,char **res){
   /*
   briggs_illumina - the Briggs et al. 2007 damage model for libraries where both strands of the molecule
   are sequenced, -m Illumina. Returns 1 if any base was deaminated, else 0.
@@ -18,15 +18,14 @@ int briggs_illumina(char *ori,int L,double nv,double lambda,double delta_s,doubl
   a position with probability nv), a strand is copied from the other one beyond the other's nick, and
   the strands are damaged independently between the nicks.
 
-  @param ori       the molecule, 5' to 3' on the + strand; reverse complemented in place if strandR1 is 1
+  @param ori       the molecule, 5' to 3' on either strand (the caller turns it to its strand); not changed.
+                   It used to be reverse complemented here for the - strand too, after the caller had done
+                   so, which put every molecule back on the + strand while the read name said -
   @param res       four buffers of L+1 bytes each, zero from position L on, for the four products:
                    rasmus, thorfinn (reversed to 5' to 3'), and the reverse complements of thorfinn and
                    rasmus. With res[2] and res[3] NULL only rasmus is made (res[1] is still used for
                    thorfinn while damaging, but is not reversed)
-  @param strandR1  1 if the molecule is on the - strand
   */
-  if (strandR1 == 1)
-    ReversComplement(ori);
 
   // overhang lengths
   int l = 0;

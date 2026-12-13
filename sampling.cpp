@@ -404,9 +404,9 @@ void* Sampling_threads(void *arg) {
         struct_obj->BriggsParam[0],
         struct_obj->BriggsParam[1],
         struct_obj->BriggsParam[2],
-        struct_obj->BriggsParam[3],rand_alloc,FragRes,strandR1);
+        struct_obj->BriggsParam[3],rand_alloc,FragRes);
       // the ends of the four products before the damage: F0 and F2 are the molecule as FragmentSequence
-      // is now, F1 and F3 its reverse complement
+      // is (on strand strandR1), F1 and F3 its reverse complement (the other strand)
       char first = FragmentSequence[0], last = FragmentSequence[fragmentLength-1];
       undamaged_first[0] = undamaged_first[2] = first;
       undamaged_last[0] = undamaged_last[2] = last;
@@ -480,7 +480,10 @@ void* Sampling_threads(void *arg) {
       int SamFlags[2] = {-1,-1}; //flag[0] is for read1, flag[1] is for read2
       if(struct_obj->DoNonBiotin){
         //fprintf(stderr,"SAMPLING DO BRIGGS\t FRAG %d\n",FragNo);
-        if (FragNo==0||FragNo==2){
+        // F0 and F2 are on the strand of the molecule (strandR1), F1 and F3 on the other one. F0 and F2
+        // used to be on + always, as the molecule was turned back to + by briggs_illumina
+        int on_plus = (FragNo==0||FragNo==2) == (strandR1 == 0);
+        if (on_plus){
           // the first duplicate pair for the PCR duplicates
 
           //The sequences are equal to the reference
@@ -497,7 +500,7 @@ void* Sampling_threads(void *arg) {
             ReversComplement(seq_r2);
           }
         }
-        else if (FragNo==1||FragNo==3){
+        else{
           // the second duplicate pair for the PCR duplicates
 
           //The sequences are reverse complementary of the original reference orientation
