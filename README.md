@@ -27,8 +27,6 @@ NGSNGS is a new program, therefore we are very interested in feedback to solve p
 - [Misincorporation file](#Misincorporation-file)
 - [Fragment length distribution file](#Fragment-length-distribution-file)
 
-[Restrictions](#RESTRICTIONS)
-
 [Citation](#CITATION)
 
 
@@ -101,7 +99,7 @@ The following features has been added since its publication in January 2023. See
 * -bed and -bed-complement can be combined with -vcf: the sample's variants are added to the whole chromosomes, and the regions are then cut out of every allele, so a region that overlaps an indel follows it. The read names hold the allele and the coordinates on it, e.g. `MT_HG00096_allele_1:282-311`, as with -flanking.
 * Capture simulation of the regions around the variants of a vcf or bcf file (-vcf -flanking N): only N nucleotides on each side of the sample's variants, with overlapping regions merged so nearby variants are simulated together in phase. (Replaces -cap|--capture and -linkage of earlier versions.)
 * Added -name | --headername option to provide an individuals name when simulating variants from vcf files, with the name defined in vcf header
-* -m3/--mismatchmatrix and -Dumpm3 (metaDMG mismatch matrices) have been removed: convert the matrix with `metaDMG-cpp print` and `misc/MetaMisConvert`, and give the result with -mf (see [Misincorporation file](#misincorporation-file)).
+* There is no upper limit on the fragment length, also with deamination (earlier versions had 10000, and deaminated no 3' end above 1024). Fragments are at least -ll long, 30 by default.
 * Added an amplicon simulation mode: simulate sequencing errors, mutations or deamination on your empirical data, while allowing for file conversion, see [NGSNGS - amplicon alteration](#AMPLICON)
 * ngsngs and amplicon share the code of their alterations (-indel, -mf, -m, qualities and sequencing errors), so the same option does the same in both. amplicon's -m Illumina is now the model of ngsngs (it used the Roche454 model).
 * The indels (-indel) are in the CIGAR of sam, bam and cram output, so the reads line up with the reference.
@@ -423,7 +421,7 @@ The folder `data/` holds the example input files used in this README, in the hel
 | `data/reference/` | `mycobacterium_leprae.fa.gz`, `hg19_mt_sub.fa.gz` (two small chromosomes, MT and MT_2) | `-i` |
 | `data/quality/` | `acc_freq_l150_r1.txt.gz`, `acc_freq_l150_r2.txt.gz` (quality profiles); `hiseq2500_l150_r1_counts.txt.gz`, `hiseq2500_l150_r2_counts.txt.gz` (ART profiles, input for `misc/QualConvert`) | `-q1`, `-q2` |
 | `data/length/` | `size_dist.txt.gz` (fragment length distribution) | `-lf` |
-| `data/damage/` | `misincorporation.txt.gz` (misincorporation file); `global_m3_print.txt` (a metaDMG mismatch matrix from `metaDMG-cpp print`, input for `misc/MetaMisConvert`) and `global_m3_misincorporation.txt.gz` (it converted) | `-mf` |
+| `data/damage/` | `misincorporation.txt.gz` (misincorporation file); `global_m3_print.txt` (a metaDMG mismatch matrix from `metaDMG-cpp print`, input for `misc/MetaMisConvert`) and `global_m3_misincorporation.txt.gz` (the misincorporation file it gives) | `-mf` |
 | `data/variants/` | `mt_{snp,insertion,deletion}_{haploid,diploid}.vcf.gz`, `mt_str.vcf.gz` (short tandem repeat); `mt_capture.bed.gz` (regions) | `-vcf`, `-bed`, `-bed-complement` |
 | `data/amplicon/` | `amplicon_in.fq.gz`, `amplicon_in.fa.gz`, `amplicon_in.bam` (the same 1000 reads in three formats) | `amplicon --amplicon` |
 
@@ -448,7 +446,7 @@ Line752: 1.000000e+00 	0.000000e+00 	0.000000e+00 	0.000000e+00 	0.000000e+00 	0
 * Each of these lines is cumulative: the value in a column is the probability that the quality score is at most that column's score, so the values increase to 1. The probability of one score is the difference to the previous column. Line 3 (A, position 1) gives Q7 0.06%, Q16 2.1%, Q23 0.5%, Q28 9.4% and Q34 87.9%. Once a line reaches 1, the remaining columns may be written as 0 (or 1): those scores are never simulated. NGSNGS stops with an error if a line never reaches 1.
 * Each position of a read is drawn independently from its line; qualities of neighbouring positions or of the same read are not correlated.
 * When quality profiles are provided (-q1,-q2), NGSNGS infers the cycle length given the number of positions with corresponding quality scores (number of lines) and creates a read length limitation (e.g. (752-2)/5 = 150) independent of the fragment length options (-l,-lf,-ld). 
-* To simulate .fastq outputs, the quality profiles need to be provided. For Sequence Alignment Map formats, if no quality profile has been provided, then all the quality scores in the nucleotide quality string will be the lowest quality.
+* fastq, sam, bam and cram output need quality profiles (-q1, and -q2 for paired-end) or a fixed quality score (-qs).
 * From the error probability depending on the simulated quality score, sequencing errors will be simulated by equally substituting between the remaining three nucleotides. When providing the '-ne' option sequencing error substitution is disabled.
 ### Misincorporation file 
 The misincorporation file (-mf) gives, for each of the first and last N positions of a fragment and each reference nucleotide, the probability that the nucleotide becomes A, T, G or C (staying the same included). N is inferred from the number of lines, 8 x N; the example data/damage/misincorporation.txt.gz has N = 15 and 120 lines.
@@ -502,12 +500,6 @@ The CDF of the fragment lengths distribution (-lf) of the DNA sequences from whi
 191	1
 ~~~~
 * Given the above nucleotide quality profile, those reads with a fragment length above the inferred the cycle length (150 bp), will have an discrepancy between the read id "length:&lt;Fragmentlength&gt;" and the simulated output sequence length. 
-
-## RESTRICTIONS 
-As of release v0.9.2.1 NGSNGS has the following restrictions on fragment length simulations (-l,-ld,-ld) and the modifications which can be performed on the fragment. These will be addressed in future releases.
-1) The upper limit of fragment lengths is 10000
-2) When simulating deamination fragments below 30 nucleotides will not be deamination 
-3) When simulating deamination fragments above 1024 will not be deaminated in the 3' end with the complementary G>A substitution
 
 ## CITATION
 Bibtex citation
