@@ -45,6 +45,20 @@ ${AMP} -a ../../data/amplicon/amplicon_in.fq.gz -m Roche454,0.024,0.36,0.68,0.00
 handle_error
 ${AMP} -a ../../data/amplicon/amplicon_in.bam -m Illumina,0.024,0.36,0.68,0.0097 -f fq -s 1 -t 1 -o AmpliconBamIlluminaPMD
 handle_error
+
+# -dup 1, 2 and 4 reads per molecule of -m Illumina (testErrors.sh checks the reads per molecule)
+for d in 1 2 4; do
+    ${PRG} -i ${IN} -r 1000 -t 1 -s 1 -l 80 -cl 80 -seq SE -qs 40 -f fq -m Illumina,0.024,0.36,0.68,0.0097 -dup $d -o IlluminaDup${d}
+    handle_error
+done
+
+# amplicon with -mf, and the qualities of -q and -qs for fasta input
+${AMP} -a ../../data/amplicon/amplicon_in.fq.gz -mf ${MF} -f fq -s 1 -t 1 -o AmpliconMF
+handle_error
+${AMP} -a ../../data/amplicon/amplicon_in.fa.gz -q ${Q1} -f fq -s 1 -t 1 -o AmpliconQualProfile
+handle_error
+${AMP} -a ../../data/amplicon/amplicon_in.fa.gz -qs 30 -f fq -s 1 -t 1 -o AmpliconFixedQual
+handle_error
 # -q is used for fasta input only; with fastq or bam input amplicon used to crash at the end, before
 # the output was closed
 for input in fq.gz bam; do
