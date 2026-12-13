@@ -54,6 +54,51 @@ reads_ok(){
     else fail "$1: $(echo "$res" | tail -1)"; echo "$res" | head -5; fi
 }
 
+# Only literal ALT sequences can be copied into a chromosome. A skipped
+# breakend must not suppress a supported ALT in the same record.
+tailseq=$(printf 'ACGT%.0s' {1..10})
+printf '>x\naCgT%s\n' "$tailseq" > VcfCheck.fa
+printf '##fileformat=VCFv4.2\n##contig=<ID=x,length=44>\n##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\ts\n' > VcfCheck.header
+check_args=(-i VcfCheck.fa -vcf VcfCheck.vcf -id 0)
+{
+    cat VcfCheck.header
+    printf 'x\t1\t.\tA\tA]x:40],att\t.\t.\t.\tGT\t1|2\n'
+    printf 'x\t2\t.\tC\t[x:40[C\t.\t.\t.\tGT\t1|0\n'
+    printf 'x\t3\t.\tG\tG.\t.\t.\t.\tGT\t1|0\n'
+} > VcfCheck.vcf
+if run VcfBreakend "${check_args[@]}" ${SIM} -DumpVCF VcfBreakendDump -o VcfBreakend; then
+    printf '>x_s_allele_0\nACGT%s\n>x_s_allele_1\nATTCGT%s\n' "$tailseq" "$tailseq" > VcfBreakendExpected.fa
+    if [ "$(records VcfBreakendDump.fa)" = "$(records VcfBreakendExpected.fa)" ] &&
+       [ "$(grep -c 'Unsupported allele' VcfBreakend.log)" = 3 ]; then
+        ok "VCF breakends skipped with warnings, valid ALT retained"
+    else fail "VCF breakends or valid ALT (see VcfBreakend.log and VcfBreakendDump.fa)"; fi
+fi
+
+# REF uses original coordinates even after an insertion. Check all bases,
+# ignoring case, including a deletion whose anchor alone matches.
+for ref in CGT CAA T; do
+    {
+        cat VcfCheck.header
+        printf 'x\t1\t.\tA\tATT\t.\t.\t.\tGT\t0|1\n'
+        printf 'x\t2\t.\t%s\tC\t.\t.\t.\tGT\t0|1\n' "$ref"
+    } > VcfCheck.vcf
+    name=VcfRefCheck_$ref
+    if [ "$ref" = CGT ]; then
+        if run "$name" "${check_args[@]}" ${SIM} -DumpVCF "${name}Dump" -o "$name"; then
+            printf '>x_s_allele_0\nACGT%s\n>x_s_allele_1\nATTC%s\n' "$tailseq" "$tailseq" > VcfCheckExpected.fa
+            if [ "$(records ${name}Dump.fa)" = "$(records VcfCheckExpected.fa)" ]; then
+                ok "VCF REF matches mixed case after insertion"
+            else fail "VCF REF after insertion"; fi
+        fi
+    else
+        ${PRG} "${check_args[@]}" ${SIM} -o "$name" > "$name.log" 2>&1
+        e=$?
+        if [ "$e" = 1 ] && grep -Fq "VCF REF mismatch at x:2" "$name.log"; then
+            ok "VCF REF mismatch rejected ($ref)"
+        else fail "VCF REF mismatch ($ref), exit $e (see $name.log)"; fi
+    fi
+done
+
 id=0
 for name in ${SAMPLES}; do
     awk -v sample=${id} -f ${EXPECTED} VcfRef.fa VcfTest.vcf > VcfExpected_${id}.fa

@@ -6,6 +6,9 @@
 #include "fasta_sampler.h"
 #include "vcf_cirkus.h"
 #include <cstdlib>
+#include <cstring>
+#include <strings.h>
+#include "NGSNGS_misc.h"
 
 #define MAX_PLOIDY 5 // the size of the copy table in fasta_sampler.pldmap
 
@@ -152,6 +155,10 @@ static void apply_variants(fasta_sampler *fs,int chr_idx,int ploidy,std::vector<
         fprintf(stderr,"\t-> Variant at %s:%ld extends past the end of the chromosome, will skip\n",fs->seqs_names[chr_idx],pos+1);
         continue;
       }
+      // Compare against the original reference, before earlier indels shifted the copy.
+      if(strncasecmp(ref+pos,vars[v].ref,len)!=0)
+        die("VCF REF mismatch at %s:%ld: VCF has %s, reference has %.*s",
+            fs->seqs_names[chr_idx],pos+1,vars[v].ref,(int)len,ref+pos);
       seq.append(ref+last,pos-last);
       seq.append(allele);
       last = pos + len;
@@ -341,8 +348,9 @@ int add_vcf_variants(fasta_sampler *fs,const char *bcffilename,int id,const char
         continue;
       }
       const char *allele = brec->d.allele[a];
-      if(allele[0]=='<' || allele[0]=='*'){
-        fprintf(stderr,"\t-> Symbolic allele %s at %s:%ld is not supported, will skip\n",allele,bcf_hdr_id2name(vr->hdr,brec->rid),(long)brec->pos+1);
+      // Breakends and symbolic alleles are not literal nucleotide sequences.
+      if(!allele[0] || strspn(allele,"ACGTNacgtn") != strlen(allele)){
+        warn("Unsupported allele %s at %s:%ld, will skip",allele,bcf_hdr_id2name(vr->hdr,brec->rid),(long)brec->pos+1);
         continue;
       }
       var.alt[k] = strdup(allele);
