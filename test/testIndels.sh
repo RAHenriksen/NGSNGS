@@ -133,3 +133,47 @@ for ins in 1 0.5; do
     ${PRG} -i ${IN} -r 20000 -t 1 -s 1 -l 100 -seq SE -f fa -indel ${ins},0,0,0 -o IndelRate > /dev/null 2>&1 || fail "-indel ${ins},0,0,0: exit $?"
     awk -v ins=$ins '!/^>/{s+=length($0);n++} END{m=s/n; want=100+99*ins; if(m < want-0.5 || m > want+0.5){printf "FAILED  -indel %s,0,0,0: mean read length %.2f, expected %.1f\n", ins, m, want; exit 1} printf "OK      -indel %s,0,0,0: mean read length %.2f (%.1f expected)\n", ins, m, want}' IndelRate.fa || exit 1
 done
+
+# DelProb is a rate per base too: with lengths of 1 (DelParam 0), DelProb of the 499 bases that can
+# get one are deleted. The base after a deletion used to be skipped: DelProb/(1+DelProb) per base
+rm -f IndelRate.*
+${PRG} -i ${IN} -r 5000 -t 1 -s 1 -l 500 -seq SE -f fa -indel 0,0.3,0,0 -o IndelRate > /dev/null 2>&1 || fail "-indel 0,0.3,0,0: exit $?"
+awk '!/^>/{s+=length($0);n++} END{r=(500-s/n)/499; if(r < 0.295 || r > 0.305){printf "FAILED  -indel 0,0.3,0,0: %.4f of the bases deleted, expected 0.3\n", r; exit 1} printf "OK      -indel 0,0.3,0,0: %.4f of the bases deleted (0.3 expected)\n", r}' IndelRate.fa || exit 1
+
+# -DumpIndel: [position in the fragment,position in the read:length] (0-based) of every insertion and
+# deletion. Every base of the read that is not inserted must be the base of the fragment at the
+# position the dump gives it, and every position in the dump must follow from those before it. The
+# positions used to be wrong after a deletion, and the deletions had the two positions the other way
+rm -f IndelDump.* IndelDumpD.*
+${PRG} -i ${IN} -r 2000 -t 1 -s 1 -l 100 -seq SE -f fa -indel 0.05,0.05,0.5,0.5 -DumpIndel IndelDumpD -o IndelDump > /dev/null 2>&1 || fail "-DumpIndel: exit $?"
+gzip -dcf IndelDumpD.txt* | awk -F '\t' -v ref=${REF} '
+function rc(s,  i, r, c) { r = ""; for (i = length(s); i > 0; i--) { c = substr(s, i, 1); r = r (c == "A" ? "T" : c == "C" ? "G" : c == "G" ? "C" : c == "T" ? "A" : c) } return r }
+function events(list, kind,  n, a, i, f) { if (list == "NA") return; n = split(list, a, "],"); for (i = 1; i <= n; i++) { if (a[i] == "") continue; gsub(/[\[\]]/, "", a[i]); split(a[i], f, /[,:]/); ne++; eo[ne] = f[1]; en[ne] = f[2]; el[ne] = f[3]; ek[ne] = kind } }
+BEGIN { while ((getline line < ref) > 0) { if (line ~ /^>/) { name = substr(line, 2); sub(/[ \t].*/, "", name) } else seq[name] = seq[name] line } }
+FNR == NR { dump[$1] = $0; next }
+/^>/ { id = substr($0, 2); sub(/ .*/, "", id); next }
+{
+    nr++; if (!(id in dump)) { bad++; print "not in the dump: " id; next }
+    split(dump[id], d, "\t")
+    c = id; sub(/^T[0-9]+_RID[0-9]+_S[01]_/, "", c); s = c; sub(/:[0-9]+-[0-9]+_length:.*/, "", c)
+    sub(/_length:.*/, "", s); sub(/^.*:/, "", s); split(s, se, "-")
+    frag = substr(seq[c], se[1], se[2] - se[1] + 1)
+    read = id ~ /_S1_/ ? rc($0) : $0
+    ne = 0; events(d[3], "I"); events(d[5], "D")
+    # by position in the read; a deletion before an insertion at the same position (it is drawn first)
+    for (i = 1; i <= ne; i++) for (j = i + 1; j <= ne; j++)
+        if (en[j] < en[i] || (en[j] == en[i] && ek[j] == "D" && ek[i] == "I")) { t = eo[i]; eo[i] = eo[j]; eo[j] = t; t = en[i]; en[i] = en[j]; en[j] = t; t = el[i]; el[i] = el[j]; el[j] = t; t = ek[i]; ek[i] = ek[j]; ek[j] = t }
+    # walk fragment (o) and read (n) together: the bases between two events are equal
+    err = ""; o = 0; n = 0
+    for (i = 1; i <= ne + 1; i++) {
+        to = i <= ne ? eo[i] : length(frag); tn = i <= ne ? en[i] : length(read)
+        if (to - o != tn - n) { err = err sprintf(" %s[%d,%d:%d] should be at %d in the fragment", ek[i], eo[i], en[i], el[i], o + tn - n); break }
+        if (substr(read, n + 1, tn - n) != substr(frag, o + 1, to - o)) { err = err sprintf(" bases %d-%d", n, tn - 1); break }
+        if (i > ne) break
+        if (ek[i] == "I") { o = to; n = tn + el[i] } else { o = to + el[i]; n = tn }
+    }
+    if (length(read) != d[7] || length(frag) != d[6]) err = err " lengths"
+    if (err != "") { bad++; if (bad <= 3) print id ":" err }
+}
+END { if (bad || nr != 2000) { printf "FAILED  -DumpIndel: %d of %d reads do not match their dump\n", bad, nr; exit 1 }
+      printf "OK      -DumpIndel: the positions of all %d reads match the reads\n", nr }' - IndelDump.fa || exit 1

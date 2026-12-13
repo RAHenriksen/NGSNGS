@@ -53,7 +53,7 @@ void apply_indels(mrand_t *mr,kstring_t *seq,kstring_t *qual,int qual_offset,con
   /*
   apply_indels - adds random insertions and deletions to a sequence: before each base an insertion with
   probability pars[0], else a deletion from it with probability pars[1], of geometric lengths (pars[2],
-  pars[3]).
+  pars[3]). The last base gets neither.
 
   @param seq: the sequence, changed in place; it grows as needed, and the bytes after it stay zero.
   @param qual: its quality string (amplicon), changed along with it, or NULL; an inserted base gets a
@@ -82,8 +82,11 @@ void apply_indels(mrand_t *mr,kstring_t *seq,kstring_t *qual,int qual_offset,con
   kputs("",&d->ins); // makes ->s a valid empty string
   kputs("",&d->del);
 
-  int cumlen = 0;
-  int offset = 0;
+  // the position of the base at beg in the input: beg minus the bases inserted before it, plus those
+  // deleted before it. The dump has [position in the input,position in the result:length] for both
+  // kinds (0-based); the deletions used to be the other way round, and the positions were off after a
+  // deletion, as deleted bases were counted as inserted
+  int inserted = 0, deleted = 0;
   size_t col_start = 0; // where column_of_base goes on: beg never decreases
   int bases_before = 0;
   while(beg<end-1){
@@ -95,8 +98,8 @@ void apply_indels(mrand_t *mr,kstring_t *seq,kstring_t *qual,int qual_offset,con
     if(mrand_pop(mr)<pars[0]){
       ops[0]++;
       int len = Random_geometric_k(pars[2],mr)+1;
-      ksprintf(&d->ins,"[%d,%d:%d],",beg-cumlen,beg,len);
-      cumlen = cumlen+len;
+      ksprintf(&d->ins,"[%d,%d:%d],",beg-inserted+deleted,beg,len);
+      inserted += len;
 
       grow_zeroed(seq,end+len+1);
       memmove(seq->s+beg+len,seq->s+beg,end-beg);
@@ -135,8 +138,8 @@ void apply_indels(mrand_t *mr,kstring_t *seq,kstring_t *qual,int qual_offset,con
         len = end-beg;
       if(len > end-1)
         len = end-1;
-      ksprintf(&d->del,"[%d,%d:%d],",beg+offset,beg-cumlen+offset,len);
-      cumlen = cumlen+len;
+      ksprintf(&d->del,"[%d,%d:%d],",beg-inserted+deleted,beg,len);
+      deleted += len;
       if(cols){
         for(int i=0;i<len;i++){
           size_t c = column_of_base(cols,beg,&col_start,&bases_before);
@@ -153,8 +156,8 @@ void apply_indels(mrand_t *mr,kstring_t *seq,kstring_t *qual,int qual_offset,con
       end -= len;
       seq->s[end] = '\0';
       if(qual) qual->s[end] = '\0';
-      beg++;
-      offset++;
+      // the base after the deletion is now at beg, and gets its own draw: DelProb is a rate per base.
+      // It used to be skipped, which gave DelProb/(1+DelProb) deletions per base
       continue;
     }
     beg++;
