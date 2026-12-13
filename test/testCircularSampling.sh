@@ -103,3 +103,19 @@ if grep -q $'^@SQ\tSN:synthetic\tLN:100\tTP:circular$' "$out/circ_header.sam" \
 else
     echo "FAILED: TP:circular in the @SQ lines:"; grep -H '^@SQ' "$out"/*_header.sam; exit 1
 fi
+
+# sam: POS and PNEXT are from 1 to LN, also of the reads after the end; a read across the end keeps its
+# POS and runs past LN, and every read is the reference from its POS on (around the end). Reads that
+# started past the end used to have POS and PNEXT above LN
+"$PRG" -i "$out/reference.fa" -r 2000 -l 40 -cl 25 -seq PE -s 1 -t 1 -qs 35 -ne -f sam --circular -o "$out/circ_pos" > /dev/null 2>&1
+awk -F '\t' -v ref="$reference$reference" '
+/^@/ { next }
+{
+    n++
+    if ($4 < 1 || $4 > 100 || $8 < 1 || $8 > 100 || ($9 != 40 && $9 != -40) || substr(ref, $4, length($10)) != $10) bad++
+    if ($4 + length($10) - 1 > 100) across++
+}
+END {
+    if (n != 4000 || bad || !across) { printf "FAILED: -circ sam: %d of %d records with POS, PNEXT or TLEN wrong or not in the reference (%d across the end)\n", bad, n, across; exit 1 }
+    printf "OK: -circ sam: POS and PNEXT within 1..LN, %d of %d reads across the end\n", across, n
+}' "$out/circ_pos.sam"

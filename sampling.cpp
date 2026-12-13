@@ -730,6 +730,14 @@ void* Sampling_threads(void *arg) {
               hts_pos_t end1 = pos[1]+bam_cigar2rlen(AlignCigar[1].size(),AlignCigar[1].data());
               insert_mate = std::max(end0,end1)-std::min(pos[0],pos[1]);
             }
+            if(struct_obj->simmode == 1){
+              // -circ: a read starting past the end of the chromosome starts that far from its start,
+              // as POS and PNEXT must be from 1 to LN. A read across the end keeps its POS and runs past
+              // LN, which TP:circular allows. TLEN stays the length of the template
+              for(int r=0;r<2;r++)
+                if(pos[r] >= (hts_pos_t)chr_end)
+                  pos[r] -= chr_end;
+            }
             if (SE==struct_obj->SeqType){
               mpos = -1;
               bam_set1_or_die(struct_obj->list_of_reads[struct_obj->LengthData++],
