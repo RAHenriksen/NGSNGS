@@ -7,6 +7,7 @@
 #include <iostream>
 #include <cmath>
 #include <algorithm>
+#include <vector>
 
 #include <htslib/faidx.h>
 #include <htslib/sam.h>
@@ -75,6 +76,43 @@ static int quality_profile_cycles(const char *file,const char *opt){
   return (nlines-2)/5;
 }
 
+/*
+  expected_read_length - the mean number of reference bases in a read (in each read of a pair), for
+  the number of reads of -c. It follows sampling.cpp: a fragment shorter than lower_limit (-ll) is
+  set to it with -l and -lf and drawn again with -ld, and a read is the first cap bases of the
+  fragment, or the whole fragment with cap 0 (fasta output, and -qs without -cl).
+  -l and -lf are exact (-lf draws only the lengths of the file); -ld is the mean of 1000000 draws,
+  with a seed of its own so that it does not change the reads.
+*/
+static double expected_read_length(int length_type,int fixed_length,const std::vector<int> &lf_lens,
+                                   const std::vector<double> &lf_freqs,double par1,double par2,
+                                   int lower_limit,int cap,int rng_type){
+  auto read_len = [&](int frag){ return (double) (cap > 0 ? std::min(frag,cap) : frag); };
+  if(length_type == 0)
+    return read_len(std::max(fixed_length,lower_limit));
+  if(length_type == 1){
+    double sum = 0;
+    for(size_t i=1;i<lf_lens.size();i++)
+      sum += (lf_freqs[i]-lf_freqs[i-1]) * read_len(std::max(lf_lens[i],lower_limit));
+    return sum / (lf_freqs.back()-lf_freqs[0]);
+  }
+  const int ndraws = 1000000;
+  const int max_redraws = 100000; // as sampling.cpp
+  fraglen_t *fl = fraglen_alloc(length_type,par1,par2,0,NULL,NULL,rng_type,0x5eed1e57);
+  double sum = 0;
+  for(int i=0;i<ndraws;i++){
+    int frag = fraglen_draw(fl);
+    for(int redraws=1;frag < lower_limit;redraws++){
+      if(redraws >= max_redraws)
+        die("No fragment of at least %d bases (-ll) in %d draws from the length distribution (-ld): give a distribution with longer fragments or a lower -ll (not below 30).",lower_limit,max_redraws);
+      frag = fraglen_draw(fl);
+    }
+    sum += read_len(frag);
+  }
+  fraglen_destroy(fl);
+  return sum / ndraws;
+}
+
 int main(int argc,char **argv){
   // NEXT GENERATION SIMULATOR FOR NEXT GENERATION SEQUENCING DATA - Rasmus Amund Henriksen, Lei Zhao, Thorfinn Sand Korneliussen 
   
@@ -126,6 +164,8 @@ int main(int argc,char **argv){
     int readcycle = 0;
     const char* size_dist = mypars->length_dist;
     double mean_length = 0;
+    std::vector<int> lf_lens;      // -lf, for the read length of -c
+    std::vector<double> lf_freqs;
     int length_type=-1;double dist_par1 = 0; double dist_par2  = 0;
     
     // quality profile and cycle length relevant for specific formats (fastq and sequence alignment map format)
@@ -214,6 +254,10 @@ int main(int argc,char **argv){
           }
         }
       }
+      for(int i=0;i<n_len;i++){
+        lf_lens.push_back(lens[i]);
+        lf_freqs.push_back(freqs[i]);
+      }
       delete[] lens;
       delete[] freqs;
       fprintf(stderr,"\t-> Mean fragment length of the provided length file (-lf) is %f nt\n",mean_length);
@@ -281,10 +325,10 @@ int main(int argc,char **argv){
     // simulated from (after -chr, -bed, -bed-complement and -flanking), which needs the mean
     // length of the part of each fragment that is sequenced
     if (readcov > 0.0){
-      if(out_format==fqT|| out_format== fqgzT ||out_format==samT ||out_format==bamT|| out_format== cramT){
-        if (mean_length >= readcycle){mean_length = (double)readcycle;}
-      }
-      mypars->mean_length = mean_length;
+      int whole_fragment = out_format==faT || out_format==fagzT || (mypars->fixed_qual > 0 && mypars->cycle_length == 0);
+      mypars->mean_length = expected_read_length(length_type,mypars->frag_length,lf_lens,lf_freqs,dist_par1,dist_par2,
+                                                 mypars->lower_limit,whole_fragment ? 0 : readcycle,mypars->rng_type);
+      fprintf(stderr,"\t-> Mean length of the reference covered by a read, for the number of reads of -c: %f nt\n",mypars->mean_length);
     }
 
     fprintf(stderr,"\t-> Number of contigs/scaffolds/chromosomes in input file (-i): \'%s\': %d\n",mypars->reference,chr_total);

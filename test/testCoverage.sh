@@ -44,6 +44,31 @@ expect_reads "-c with the whole reference"  184   -i ${MT} -c 10 -l 50 -seq SE
 # -vcf counts each reference nucleotide once, not once per allele
 expect_reads "-c with -vcf"                 100   -i ${MT} -c 10 -l 50 -seq SE -chr MT -vcf ${VCF} -id 0
 
+# the depth of -c follows -ll and what a read is: fragments under -ll (30) are raised to it with -l
+# and -lf and drawn again with -ld, -lf draws only its lengths, and with -qs and no -cl a read is the
+# whole fragment. These were 15x, 13.4x and 8.3x for 10x. The fragments are short next to MT: on a
+# short reference long fragments fit less often, which lowers the depth.
+printf '30\t0.5\n90\t1.0\n' > CovLen_30_90.txt
+expect_depth(){
+    # expect_depth <description> <ngsngs arguments...>: 10x of MT (500 nt), within 2%
+    name=$1; shift
+    rm -f ${OUT}.* ${OUT}_*
+    ${PRG} -i ${MT} -chr MT -c 10 "$@" -s 1 -t 1 -o ${OUT} > /dev/null 2> ${OUT}.log.txt
+    e=$?
+    depth=$(cat ${OUT}*.f* 2> /dev/null | awk '/^[>@]/{getline; n+=length($0)} END{printf "%.2f", n/500}')
+    if [ $e -ne 0 ] || ! awk -v d=$depth 'BEGIN{exit !(d > 9.8 && d < 10.2)}'; then
+        echo "FAILED  $name: depth $depth, exit $e"; fails=$((fails+1))
+    else
+        echo "OK      $name: depth $depth"
+    fi
+}
+expect_depth "-c with -l below -ll"           -l 20 -seq SE -qs 30 -f fq
+expect_depth "-c with -ld below -ll"          -ld Uni,10,50 -seq SE -qs 30 -f fq
+expect_depth "-c with -ld, fasta"             -ld LogNorm,3.7,0.3 -seq SE -f fa
+expect_depth "-c with -lf and -cl"            -lf CovLen_30_90.txt -cl 50 -seq SE -qs 30 -f fq
+expect_depth "-c with -lf, fasta"             -lf CovLen_30_90.txt -seq SE -f fa
+expect_depth "-c with -ld and -cl, paired-end" -ld Norm,60,15 -cl 50 -seq PE -qs 30 -f fq
+
 # a reference chromosome without regions is no reason to warn; a bed chromosome not in the reference is, once
 ${PRG} -i ${MT} -r 10 -l 50 -seq SE -s 1 -bed CovRegions.bed -f fa -o ${OUT} > /dev/null 2> ${OUT}.log.txt
 if grep -qi "discrepancy\|not in the reference" ${OUT}.log.txt; then
