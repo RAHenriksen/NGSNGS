@@ -97,3 +97,16 @@ END {
     if (bad || tot == 0) { printf "FAILED  amplicon qualities: %d of %d aligned bases lost Q40\n", bad, tot; exit 1 }
     printf "OK      amplicon qualities: all %d aligned bases kept Q40\n", tot
 }' || exit 1
+
+# a read of the whole fragment (fasta, -qs without -cl) stays the whole fragment with -indel: the reads
+# used to be cut to the mean fragment length, so -indel 0,0,0,0 turned the 90 nt reads into 60 nt ones
+printf '30\t0.5\n90\t1.0\n' > IndelLen_30_90.txt
+for fmt in "-f fa" "-qs 30 -f fq"; do
+    for ind in "" "-indel 0,0,0,0"; do
+        rm -f IndelWhole.*
+        ${PRG} -i ${IN} -r 200 -t 1 -s 1 -lf IndelLen_30_90.txt -seq SE ${fmt} ${ind} -o IndelWhole > /dev/null 2>&1 || fail "whole fragment ${fmt} ${ind}: exit $?"
+        cat IndelWhole.f* | awk '/^[>@]/{getline; print length($0)}' | sort -n | uniq -c > IndelWhole_lens${ind:+_0}.txt
+    done
+    cmp -s IndelWhole_lens.txt IndelWhole_lens_0.txt || fail "whole fragment ${fmt}: -indel 0,0,0,0 changed the read lengths"
+    echo "OK      whole fragment ${fmt}: -indel 0,0,0,0 keeps the read lengths"
+done

@@ -230,8 +230,10 @@ void* Sampling_threads(void *arg) {
     //maxbases is the number of nucleotides we will work with. set this to minimum of bases sequenced or fragment length. if output is fasta then length is simply the entire fragment
     int maxbases = 0;
     int cyclelength = 0;
+    // fasta, and -qs without -cl: a read is the whole fragment, also after indels
+    int whole_fragment = struct_obj->OutputFormat==faT ||struct_obj->OutputFormat==fagzT || (struct_obj->FixedQual_r1r2 > 0 && struct_obj->qsreadcycle==0);
     //fprintf(stderr,"Max length %d \t and cycle length %d \n",maxbases,cyclelength);
-    if (struct_obj->OutputFormat==faT ||struct_obj->OutputFormat==fagzT || (struct_obj->FixedQual_r1r2 > 0 && struct_obj->qsreadcycle==0)){
+    if (whole_fragment){
       //fprintf(stderr,"ARE WE IN THE FA LOOP?\n");
       cyclelength = fraglength;
       maxbases = fraglength;
@@ -330,7 +332,8 @@ void* Sampling_threads(void *arg) {
       int ops[2] ={0,0};
       // insertions can make the fragment longer; apply_indels grows the buffer as needed
       kstring_t frag = {strlen(FragmentSequence),FragCap,FragmentSequence};
-      apply_indels(rand_alloc,&frag,NULL,0,pars,struct_obj->maxreadlength,
+      // a read of the whole fragment reads every base, so every base can get an indel (readlength 0)
+      apply_indels(rand_alloc,&frag,NULL,0,pars,whole_fragment ? 0 : struct_obj->maxreadlength,
                    struct_obj->SAMout ? &IndelCols : NULL,&IndelDump,ops);
       FragmentSequence = frag.s;
       FragCap = frag.m;
@@ -349,7 +352,7 @@ void* Sampling_threads(void *arg) {
       }
       // the fragment has a new length; the reads and the deamination below use it
       int IndelFragLen = strlen(FragmentSequence);
-      maxbases = std::min(IndelFragLen,struct_obj->maxreadlength);
+      maxbases = whole_fragment ? IndelFragLen : std::min(IndelFragLen,struct_obj->maxreadlength);
       fragmentLength = IndelFragLen;
     }
 
