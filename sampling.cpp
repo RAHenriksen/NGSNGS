@@ -214,9 +214,10 @@ void* Sampling_threads(void *arg) {
 
     if(fraglength < struct_obj->lowerlimit){
       if (struct_obj->LengthType>=2){
-        fraglength = fraglen_draw(sf);
+        int redraws = 0;
         while (fraglength < struct_obj->lowerlimit) {
-          //printf("%d\n", fraglength);
+          if(++redraws >= MAX_DRAWS_WITHOUT_READ)
+            die("No fragment of at least %d bases (-ll) in %d draws from the length distribution (-ld): give a distribution with longer fragments or a lower -ll (not below 30).",struct_obj->lowerlimit,MAX_DRAWS_WITHOUT_READ);
           fraglength = fraglen_draw(sf);
         }
       }

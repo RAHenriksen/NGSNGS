@@ -60,6 +60,7 @@ expect_fail "-ld missing parameters"       -i ${IN} -ld Norm $B
 expect_fail "-ld too many parameters"      -i ${IN} -ld Pois,60,3 $B
 expect_fail "-ld negative SD"              -i ${IN} -ld Norm,80,-5 $B
 expect_fail "-ld Uni min above max"        -i ${IN} -ld Uni,180,40 $B
+MSG="gives no fragment of at least 30" expect_fail "-ld Uni all below -ll" -i ${IN} -ld Uni,20,29 $B
 expect_fail "-lf file missing"             -i ${IN} -lf nofile.txt $B
 expect_fail "-lf missing column"           -i ${IN} -lf ErrLF_MissingColumn.txt $B
 expect_fail "-lf not cumulative"           -i ${IN} -lf ErrLF_Decreasing.txt $B
@@ -103,6 +104,16 @@ if [ $e -ne 1 ] || ! grep -qF "No read in" ${OUT}.log.txt; then
 else
     echo "OK      reference of only N"
 fi
+# a distribution that (almost) never reaches -ll: stops instead of drawing for ever
+for LD in Exp,1 Norm,10,1; do
+    ${PRG} -i ${IN} -ld $LD -o ${OUT} $B > /dev/null 2> ${OUT}.log.txt
+    e=$?
+    if [ $e -ne 1 ] || ! grep -qF "No fragment of at least 30" ${OUT}.log.txt; then
+        echo "FAILED  -ld $LD below -ll: exit $e"; fails=$((fails+1))
+    else
+        echo "OK      -ld $LD below -ll"
+    fi
+done
 expect_fail "-cl longer than -q1 profile"   -i ${IN} -l 100 -r 10 -t 1 -s 1 -seq SE -q1 ../../data/quality/acc_freq_l150_r1.txt.gz -cl 300 -f fq
 expect_fail "unknown -seq"                 -i ${IN} -l 100 -r 10 -t 1 -s 1 -seq XX -qs 30 -f fq
 expect_fail "unknown -f"                   -i ${IN} -l 100 -r 10 -t 1 -s 1 -seq SE -qs 30 -f xyz

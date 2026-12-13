@@ -249,6 +249,9 @@ int main(int argc,char **argv){
       if (!valid){
         die("Invalid parameters for the length distribution (-ld) '%s'.",size_dist);
       }
+      if (length_type == 2 && (int) dist_par2 < mypars->lower_limit){
+        die("The length distribution (-ld) '%s' gives no fragment of at least %d bases, the lower limit (-ll): raise the upper bound, or lower -ll (not below 30).",size_dist,mypars->lower_limit);
+      }
       free(dist_param);
       fprintf(stderr,"\t-> Mean fragment length calculated from the provided length distribution (-ld) and parameters is %f nt\n",mean_length);
     }
