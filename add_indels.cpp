@@ -51,8 +51,9 @@ static size_t column_of_base(const kstring_t *cols,int base,size_t *col_start,in
 void apply_indels(mrand_t *mr,kstring_t *seq,kstring_t *qual,int qual_offset,const double *pars,int readlength,
                   kstring_t *cols,indel_dump_t *dump,int *ops){
   /*
-  apply_indels - adds random insertions and deletions to a sequence: at each position an insertion with
-  probability pars[0], else a deletion with probability pars[1], of geometric lengths (pars[2], pars[3]).
+  apply_indels - adds random insertions and deletions to a sequence: before each base an insertion with
+  probability pars[0], else a deletion from it with probability pars[1], of geometric lengths (pars[2],
+  pars[3]).
 
   @param seq: the sequence, changed in place; it grows as needed, and the bytes after it stay zero.
   @param qual: its quality string (amplicon), changed along with it, or NULL; an inserted base gets a
@@ -116,7 +117,10 @@ void apply_indels(mrand_t *mr,kstring_t *seq,kstring_t *qual,int qual_offset,con
         cols->l += len;
         cols->s[cols->l] = '\0';
       }
-      beg += len;
+      // on past the inserted bases and the base they were put before: each base gets at most one
+      // insertion, so InsProb is a rate per base. The base used to be drawn again, which gave
+      // InsProb/(1-InsProb) insertions per base, and never ended with InsProb 1
+      beg += len+1;
       end += len;
       seq->s[end] = '\0';
       if(qual) qual->s[end] = '\0';

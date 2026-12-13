@@ -620,16 +620,14 @@ void check_briggs_params(const float p[4]){
 
 void check_indel_params(const float p[4]){
   /*
-    check_indel_params - rejects -indel parameters outside their range. InsProb is below 1: after an
-    insertion the same base is drawn again, so with 1 the insertions never end. DelProb is a
-    probability, and InsParam and DelParam the parameters of the geometric distributions of the
-    lengths, in [0,1] (0 and 1 both give length 1).
+    check_indel_params - rejects -indel parameters outside their range. InsProb and DelProb are
+    probabilities per base, and InsParam and DelParam the parameters of the geometric distributions of
+    the lengths, all in [0,1] (InsParam and DelParam 0 and 1 both give length 1).
   */
   const char *names[4] = {"InsProb","DelProb","InsParam","DelParam"};
   for(int i=0;i<4;i++){
-    int ok = i==0 ? (p[i] >= 0 && p[i] < 1) : (p[i] >= 0 && p[i] <= 1);
-    if(!ok)
-      die("-indel %s must be %s, got %g (the order is InsProb,DelProb,InsParam,DelParam)",names[i],i==0 ? "at least 0 and below 1" : "between 0 and 1",p[i]);
+    if(!(p[i] >= 0 && p[i] <= 1))
+      die("-indel %s must be between 0 and 1, got %g (the order is InsProb,DelProb,InsParam,DelParam)",names[i],p[i]);
   }
 }
 

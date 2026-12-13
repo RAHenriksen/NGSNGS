@@ -105,6 +105,7 @@ The following features has been added since its publication in January 2023. See
 * The indels (-indel) are in the CIGAR of sam, bam and cram output, so the reads line up with the reference.
 * With -m, ngsngs and amplicon print the deamination at the ends of the molecules, e.g. `-> Deamination at the first base (5'): C>T 22.43% of 57959 C; at the last base (3'): G>A 22.02% of 57856 G`.
 * amplicon with sam or bam input keeps the tags of the records (NM and MD only of the reads it does not change), and the reads of a pair keep their name, with what was changed in the tag mo.
+* -indel InsProb and DelProb are rates per base: each base gets at most one insertion before it (earlier versions gave InsProb/(1-InsProb) per base).
 * -circ marks the chromosomes TP:circular in the sam, bam and cram header, and a read across the end of a chromosome is named with an end below its start, e.g. chrM:16500-100.
 ## GENERAL
 Next Generation Simulator for Next Generation Sequencing Data version v0.9.3
@@ -210,7 +211,7 @@ Stochastic Variations:
 
 	-indel: 			 Input probabilities and lambda values for a geometric distribution randomly generating insertions and deletions of a random length.
 		 <InsProb,DelProb,InsParam,DelParam> 	 
-		 InsProb and DelProb are rates per base; the lengths are geometric with InsParam and DelParam. InsProb is below 1, the others from 0 to 1. sam/bam output has the indels in the CIGAR.
+		 InsProb and DelProb are rates per base; the lengths are geometric with InsParam and DelParam. All four are from 0 to 1. sam/bam output has the indels in the CIGAR.
 		 Insertions and deletions 	-indel 0.05,0.1,0.1,0.2 
 		 Only Insertions 		-indel 0.05,0.0,0.1,0.0 
 		 Only Deletions 		-indel 0.0,0.5,0.0,0.9 
@@ -321,7 +322,7 @@ Stochastic Variations:
 
 -indel: 		 Input probabilities and lambda values for a geometric distribution randomly generating insertions and deletions of a random length.
 	 <InsProb,DelProb,InsParam,DelParam> 	 
-	 InsProb and DelProb are rates per base; the lengths are geometric with InsParam and DelParam. InsProb is below 1, the others from 0 to 1. sam/bam output has the indels in the CIGAR.
+	 InsProb and DelProb are rates per base; the lengths are geometric with InsParam and DelParam. All four are from 0 to 1. sam/bam output has the indels in the CIGAR.
 	 Indels 	-indel 0.05,0.1,0.1,0.2 
 	 Insertions 	-indel 0.05,0.0,0.1,0.0 
 	 Deletions 	-indel 0.0,0.5,0.0,0.9 

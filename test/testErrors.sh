@@ -104,7 +104,7 @@ MSG="Delta_s must be between 0 and 1" expect_fail "-m Delta_s above 1" -i ${IN} 
 expect_fail "-indel too few numbers"        -i ${IN} -l 100 -indel 0.05,0.1 $B
 expect_fail "-indel not a number"           -i ${IN} -l 100 -indel 0.05,0.1,0.1,0.2x $B
 # InsProb 1 used to insert for ever; the rates and length parameters are probabilities
-MSG="InsProb must be at least 0 and below 1" expect_fail "-indel InsProb 1" -i ${IN} -l 100 -indel 1,0,0.5,0 $B
+MSG="InsProb must be between 0 and 1" expect_fail "-indel InsProb above 1" -i ${IN} -l 100 -indel 1.5,0,0.5,0 $B
 MSG="DelProb must be between 0 and 1" expect_fail "-indel DelProb above 1" -i ${IN} -l 100 -indel 0,1.5,0,0.5 $B
 MSG="InsParam must be between 0 and 1" expect_fail "-indel InsParam above 1" -i ${IN} -l 100 -indel 0.05,0,1.5,0 $B
 MSG="DelParam must be between 0 and 1" expect_fail "-indel DelParam negative" -i ${IN} -l 100 -indel 0,0.1,0,-1 $B
@@ -268,7 +268,7 @@ PRG=${AMP} expect_fail "amplicon unknown -m"             -a ${AIN} -f fq -m Foo,
 PRG=${AMP} expect_fail "amplicon -m too few numbers"     -a ${AIN} -f fq -m Illumina,0.024,0.36
 PRG=${AMP} MSG="Lambda must be above 0 and at most 1" expect_fail "amplicon -m Lambda above 1" -a ${AIN} -f fq -m Illumina,0.04,2.2475,0.0432,0.0194
 PRG=${AMP} expect_fail "amplicon -indel too few numbers" -a ${AIN} -f fq -indel 0.05,0.1
-PRG=${AMP} MSG="InsProb must be at least 0 and below 1" expect_fail "amplicon -indel InsProb 1" -a ${AIN} -f fq -indel 1,0,0.5,0
+PRG=${AMP} MSG="InsProb must be between 0 and 1" expect_fail "amplicon -indel InsProb above 1" -a ${AIN} -f fq -indel 1.5,0,0.5,0
 # -t 0, a negative number or no number used to crash amplicon (division by zero, abort)
 for t in 0 -2 abc; do
     PRG=${AMP} MSG="must be a number of threads" expect_fail "amplicon -t $t" -a ${AIN} -f fq -t $t

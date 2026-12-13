@@ -125,3 +125,11 @@ for t in 1 4; do
     [ "$d" -eq 0 ] && [ "$moved" -gt 0 ] || fail "amplicon pairs -t $t: $d records with mate fields other than samtools fixmate's ($moved with indels)"
     echo "OK      amplicon pairs -t $t: the mate fields of all records are as samtools fixmate makes them ($moved with indels)"
 done
+
+# InsProb is a rate per base: each base but the last gets an insertion (length 1 with InsParam 0) with
+# probability InsProb. It used to be InsProb/(1-InsProb) per base, and InsProb 1 never ended
+for ins in 1 0.5; do
+    rm -f IndelRate.*
+    ${PRG} -i ${IN} -r 20000 -t 1 -s 1 -l 100 -seq SE -f fa -indel ${ins},0,0,0 -o IndelRate > /dev/null 2>&1 || fail "-indel ${ins},0,0,0: exit $?"
+    awk -v ins=$ins '!/^>/{s+=length($0);n++} END{m=s/n; want=100+99*ins; if(m < want-0.5 || m > want+0.5){printf "FAILED  -indel %s,0,0,0: mean read length %.2f, expected %.1f\n", ins, m, want; exit 1} printf "OK      -indel %s,0,0,0: mean read length %.2f (%.1f expected)\n", ins, m, want}' IndelRate.fa || exit 1
+done
