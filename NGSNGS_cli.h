@@ -73,7 +73,6 @@ typedef struct{
   int do_illumina;            //-m Illumina
   int do_roche454;            //-m Roche454
   int do_indel;               //-indel is given
-  int do_mismatch;            //1 for -mf, 2 for -m3
 }arg_struct;
 // -h or -v
 int help_page(FILE *fp);

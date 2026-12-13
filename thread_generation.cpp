@@ -12,7 +12,7 @@
 #include <pthread.h>
 
 #include "mrand.h"
-#include "NtSubModels.h"
+#include "mismatch_profile.h"
 #include "RandSampling.h"
 #include "fraglen.h"
 #include "sampling.h"
@@ -295,23 +295,17 @@ static void close_outputs(output_files *out){
   free(out->fmt);
 }
 
-// the misincorporation frequencies of -mf or -m3 (a metaDMG bdamage.gz file); -Dumpm3 writes -m3 converted
-static double *load_mismatch(const char *sub_profile,const char *mismatch_matrix,const char *m3_dump,int *cyclelength){
-  double *freq = new double[LENS];
-  int num_elements = 0;
-  *cyclelength = 0;
-  if (sub_profile != NULL)
-    MisMatchFileArray(freq,sub_profile,*cyclelength,num_elements);
-  if (mismatch_matrix != NULL){
-    char dump_m3[FILE_NAME_MAX];
-    const char *dump_m3_full = NULL;
-    if(m3_dump!=NULL){
-      file_name(dump_m3,sizeof(dump_m3),m3_dump,".txt");
-      dump_m3_full = dump_m3;
-    }
-    MisMatchMetaFileArray(freq,mismatch_matrix,*cyclelength,num_elements,dump_m3_full);
+// the substitution profile of -mf or -m3 (a metaDMG bdamage.gz file), or NULL; -Dumpm3 writes -m3 converted
+static mismatch_profile_t *load_mismatch_profile(const char *sub_profile,const char *mismatch_matrix,const char *m3_dump){
+  if(sub_profile == NULL && mismatch_matrix == NULL)
+    return NULL;
+  char dump_m3[FILE_NAME_MAX];
+  const char *dump_m3_full = NULL;
+  if(mismatch_matrix != NULL && m3_dump != NULL){
+    file_name(dump_m3,sizeof(dump_m3),m3_dump,".txt");
+    dump_m3_full = dump_m3;
   }
-  return freq;
+  return mismatch_profile_load(sub_profile,mismatch_matrix,dump_m3_full);
 }
 
 // the deamination at the ends of the molecules (-m), added up over the threads
@@ -381,8 +375,9 @@ void simulate_reads(arg_struct *mypars){
     return;
   }
 
-  // the quality profiles -q1 (and -q2 for paired-end); not used with a fixed quality score (-qs); before
-  // the output files are opened, so a profile that is not valid leaves no files
+  // the quality profiles -q1 (and -q2 for paired-end), not used with a fixed quality score (-qs), and the
+  // substitution profile; before the output files are opened, so a profile that is not valid leaves no files
+  mismatch_profile_t *mismatch = load_mismatch_profile(mypars->sub_profile,mypars->mismatch_matrix,mypars->m3_dump);
   quality_profile_t *qual[2] = {NULL,NULL};
   if(mypars->qual_profile1 != NULL && mypars->fixed_qual == 0){
     qual[0] = quality_profile_load(mypars->qual_profile1,mypars->qual_offset);
@@ -406,8 +401,6 @@ void simulate_reads(arg_struct *mypars){
   // a poly-X tail (-p) is one nucleotide; 'F' means none
   char polynucleotide = (mypars->poly != NULL && strlen(mypars->poly) == 1) ? mypars->poly[0] : 'F';
 
-  int mismatchcyclelength;
-  double *mismatch_freq = load_mismatch(mypars->sub_profile,mypars->mismatch_matrix,mypars->m3_dump,&mismatchcyclelength);
 
   if(mypars->indel_dump!=NULL){
     char indel_file[FILE_NAME_MAX];
@@ -464,9 +457,7 @@ void simulate_reads(arg_struct *mypars){
     a->DoBiotin = mypars->do_roche454;
     a->BriggsParam = mypars->pmd_param;
     a->Duplicates = mypars->duplicates;
-    a->MisMatch = mismatch_freq;
-    a->doMisMatchErr = mypars->do_mismatch;
-    a->MisLength = mismatchcyclelength;
+    a->mismatch = mismatch;
 
     // fragment lengths
     a->FragLen = frag_len;
@@ -496,6 +487,6 @@ void simulate_reads(arg_struct *mypars){
   quality_profile_free(qual[1]);
   delete[] frag_freq;
   delete[] frag_len;
-  delete[] mismatch_freq;
+  mismatch_profile_free(mismatch);
   fflush(stderr);
 }

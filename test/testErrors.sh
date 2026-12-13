@@ -80,6 +80,12 @@ MSG="Delta_s must be between 0 and 1" expect_fail "-m Delta_s above 1" -i ${IN} 
 expect_fail "-indel too few numbers"        -i ${IN} -l 100 -indel 0.05,0.1 $B
 expect_fail "-indel not a number"           -i ${IN} -l 100 -indel 0.05,0.1,0.1,0.2x $B
 expect_fail "-m Roche454 and -mf"           -i ${IN} -l 100 -m Roche454,0.024,0.36,0.68,0.0097 -mf ../../data/damage/misincorporation.txt.gz $B
+# a -mf file is 8 blocks of the same number of lines of four frequencies; others used to be read
+# out of order, or past the end of the array
+zcat ../../data/damage/misincorporation.txt.gz | head -n 119 > ErrMF_Lines.txt
+zcat ../../data/damage/misincorporation.txt.gz | sed '5s/.*/0.9\tx/' > ErrMF_Line.txt
+MSG="not 8 blocks" expect_fail "-mf not 8 blocks of lines"   -i ${IN} -l 100 -mf ErrMF_Lines.txt $B
+MSG="needs four frequencies" expect_fail "-mf line without four numbers" -i ${IN} -l 100 -mf ErrMF_Line.txt $B
 expect_fail "-chr with -bed"                -i ${IN} -l 100 -chr MT -bed ErrNo.bed $B
 expect_fail "output name too long"         -i ${IN} -l 100 -v 1 -DumpVar $(printf 'a%.0s' $(seq 1 4200)) $B
 printf '>allN\n%s\n' $(printf 'N%.0s' $(seq 1 200)) > ErrAllN.fa

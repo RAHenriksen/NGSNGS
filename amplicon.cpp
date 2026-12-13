@@ -1,7 +1,7 @@
 #include "briggs_roche.h"
 #include "mrand.h"
 #include "fasta_sampler.h"
-#include "NtSubModels.h"
+#include "mismatch_profile.h"
 #include "add_indels.h"
 #include <vector>
 #include "amplicon_cli.h"
@@ -137,15 +137,8 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
   quality_profile_t *QualProfileLoaded = NULL;
 
   
-  //generating mismatch matrix from input file -mf
-  double* MisMatchFreqArray = new double[LENS];
-  int mismatchcyclelength = 0;
-  int doMisMatchErr = 0;
-  if (Subprofile != NULL){
-    int numElements = 0;
-    MisMatchFileArray(MisMatchFreqArray,Subprofile,mismatchcyclelength,numElements);
-    doMisMatchErr = 1;
-  }
+  // the substitution profile (-mf)
+  mismatch_profile_t *mismatch = Subprofile != NULL ? mismatch_profile_load(Subprofile,NULL,NULL) : NULL;
 
   // define input and output file, depending on parameters
   BGZF* amplicon_in = NULL;
@@ -255,9 +248,7 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
     amp_thread_struct[i].QualProfile = QualProfileLoaded;
       
     // 3) misincorporation matrix
-    amp_thread_struct[i].MisMatch = MisMatchFreqArray;
-    amp_thread_struct[i].MisLength = (int) mismatchcyclelength;
-    amp_thread_struct[i].doMisMatchErr = doMisMatchErr;
+    amp_thread_struct[i].mismatch = mismatch;
 
     // Random indels
     amp_thread_struct[i].Indel = Indel;
@@ -295,6 +286,7 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
   // Delete allocated memory
   delete[] mythreads;
   delete[] amp_thread_struct;
+  mismatch_profile_free(mismatch);
 
   // Delete the quality profile; it is only loaded for fasta input
   quality_profile_free(QualProfileLoaded);
@@ -435,8 +427,8 @@ void* ProcessFAFQ(void* args){
     }
 
     // Mismatch matrix input file
-    if(amp_thread_struct->doMisMatchErr > 0){
-      FragMisMatch = apply_mismatch_profile(rec.seq.s,rec.seq.l,mr,amp_thread_struct->MisMatch,amp_thread_struct->MisLength);
+    if(amp_thread_struct->mismatch != NULL){
+      FragMisMatch = mismatch_profile_apply(rec.seq.s,rec.seq.l,mr,amp_thread_struct->mismatch);
       //fprintf(stderr,"FragMisMatch val %d \n",FragMisMatch);
     }
 
@@ -645,9 +637,8 @@ void* ProcessBAM(void* args){
     }
 
     // Mismatch matrix input file
-    if(amp_thread_struct->doMisMatchErr > 0){
-      //fprintf(stderr,"INSIDE mf\n");    
-      FragMisMatch = apply_mismatch_profile(Sequence.s,Sequence.l,mr,amp_thread_struct->MisMatch,amp_thread_struct->MisLength);
+    if(amp_thread_struct->mismatch != NULL){
+      FragMisMatch = mismatch_profile_apply(Sequence.s,Sequence.l,mr,amp_thread_struct->mismatch);
       //fprintf(stderr,"FragMisMatch val %d \n",FragMisMatch);
     }
 
@@ -995,7 +986,7 @@ int main(int argc,char **argv){
 #endif
 
 /*
-g++ Amplicon.cpp -lz -lm -lbz2 -llzma -lpthread -lcurl -lcrypto ../mrand.o ../briggs_roche.o ../NtSubModels.o ../add_indels.o ../../htslib/libhts.a -D __WITH_MAIN__ -o Amplicon
+g++ Amplicon.cpp -lz -lm -lbz2 -llzma -lpthread -lcurl -lcrypto ../mrand.o ../briggs_roche.o ../mismatch_profile.o ../add_indels.o ../../htslib/libhts.a -D __WITH_MAIN__ -o Amplicon
 
 ./Amplicon --amplicon Amplicon_in.fq -m b,0.024,0.36,0.68,0.0097 -mf ../data/damage/misincorporation.txt.gz --output Amplicon_out.fq
 

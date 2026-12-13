@@ -22,7 +22,7 @@
 #include "mrand.h"
 #include "briggs_roche.h"
 #include "briggs_illumina.h"
-#include "NtSubModels.h"
+#include "mismatch_profile.h"
 #include "RandSampling.h"
 #include "fraglen.h"
 #include "thread_generation.h"
@@ -348,8 +348,8 @@ void* Sampling_threads(void *arg) {
 
     // Mismatch matrix input file (-mf, -m3): its 5' and 3' rows are for the ends of the molecule,
     // so they are applied after the fragment is turned into the molecule of its strand
-    if(struct_obj->doMisMatchErr){
-      FragMisMatch = apply_mismatch_profile(FragmentSequence,strlen(FragmentSequence),rand_alloc,struct_obj->MisMatch,struct_obj->MisLength);
+    if(struct_obj->mismatch != NULL){
+      FragMisMatch = mismatch_profile_apply(FragmentSequence,strlen(FragmentSequence),rand_alloc,struct_obj->mismatch);
     }
 
     // make room for the reads; the read buffers are all zero between reads, so nothing is lost

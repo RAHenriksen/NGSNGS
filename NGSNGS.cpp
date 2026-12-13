@@ -20,7 +20,6 @@
 #include "sampling.h"
 #include "mrand.h"
 #include "briggs_roche.h"
-#include "NtSubModels.h"
 #include "version.h"
 #include "thread_generation.h"
 #include "NGSNGS_misc.h"
@@ -330,14 +329,6 @@ int main(int argc,char **argv){
     if (mypars->indel != NULL)
       do_indel = 1;
 
-    int do_mismatch = 0;
-    
-    if (mypars->sub_profile != NULL)
-      do_mismatch = 1;
-    
-    if (mypars->mismatch_matrix != NULL)
-      do_mismatch = 2;
-    
     // -m (either model), -mf and -m3 each add deamination; only one of them
     int deamination_sources = (do_illumina || do_roche454) + (mypars->sub_profile != NULL) + (mypars->mismatch_matrix != NULL);
     if(deamination_sources > 1)
@@ -362,7 +353,6 @@ int main(int argc,char **argv){
     mypars->do_illumina = do_illumina;
     mypars->do_roche454 = do_roche454;
     mypars->do_indel = do_indel;
-    mypars->do_mismatch = do_mismatch;
 
     simulate_reads(mypars);
 

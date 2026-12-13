@@ -7,7 +7,7 @@
 #include "briggs_illumina.h"
 #include "mrand.h"
 #include "fasta_sampler.h"
-#include "NtSubModels.h"
+#include "mismatch_profile.h"
 #include "add_indels.h"
 #include "amplicon_cli.h"
 #include "NGSNGS_misc.h"
@@ -34,9 +34,7 @@ struct struct_for_amplicon_threads{
   int DoSeqErrDist;
   const quality_profile_t *QualProfile; // -q, loaded for fasta input only
 
-  double* MisMatch;
-  int MisLength;
-  int doMisMatchErr;
+  const mismatch_profile_t *mismatch; // -mf; NULL without
 
   size_t moduloread;
   size_t totalLines;

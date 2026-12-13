@@ -7,6 +7,7 @@
 #include "fasta_sampler.h"
 #include "NGSNGS_misc.h"
 #include "sample_qscores.h"
+#include "mismatch_profile.h"
 
 struct Parsarg_for_Sampling_thread{
   fasta_sampler *reffasta;
@@ -26,9 +27,7 @@ struct Parsarg_for_Sampling_thread{
   int FixedQual_r1r2;
   int qsreadcycle;
   
-  double* MisMatch;
-  int doMisMatchErr;
-  int MisLength;
+  const mismatch_profile_t *mismatch; // -mf or -m3; NULL without
 
   int64_t threadseed;
   size_t reads;
