@@ -596,7 +596,7 @@ int main(int argc,char **argv){
   fprintf(stderr,"after\n");
 
   return 0;
-  // g++ vcf_cirkus.cpp -D__WITH_MAIN__ mrand.o  fasta_sampler.o RandSampling.o htslib/libhts.a -std=c++11 -lz -lm -lbz2 -llzma -lpthread -lcurl -lcrypto -ggdb
+  // g++ vcf_cirkus.cpp -D__WITH_MAIN__ mrand.o  fasta_sampler.o alias_sampler.o htslib/libhts.a -std=c++11 -lz -lm -lbz2 -llzma -lpthread -lcurl -lcrypto -ggdb
 }
 
 #endif

@@ -8,7 +8,6 @@
 #include <htslib/kstring.h>
 #include <htslib/sam.h>
 #include <vector>
-#include "RandSampling.h"
 
 // The -DumpIndel record of a fragment: info is the line written after the read id, ins and del
 // are scratch space for the lists of insertions and deletions. All three grow as needed, so a long

@@ -23,7 +23,6 @@
 #include "briggs_roche.h"
 #include "briggs_illumina.h"
 #include "mismatch_profile.h"
-#include "RandSampling.h"
 #include "fraglen.h"
 #include "thread_generation.h"
 #include "sample_qscores.h"

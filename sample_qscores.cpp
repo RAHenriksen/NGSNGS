@@ -3,7 +3,6 @@
 #include <cassert>
 #include <htslib/kstring.h>
 
-#include "RandSampling.h"
 #include "sample_qscores.h"
 #include "mrand.h"
 #include "NGSNGS_misc.h"
@@ -40,7 +39,7 @@ quality_profile_t *quality_profile_load(const char *freqfile,int ntcharoffset){
   double *ErrProb = q->err;
 
   // the samplers of each base and cycle
-  ransampl_ws ***dists = new ransampl_ws**[5];
+  alias_sampler_t ***dists = new alias_sampler_t**[5];
 
   // Read lines from the file and store them in the vector
 
@@ -65,7 +64,7 @@ quality_profile_t *quality_profile_load(const char *freqfile,int ntcharoffset){
   const char block_bases[5] = {'A','T','G','C','N'};
   for(int b=0;b<5;b++){
     int d = refToInt[(int)block_bases[b]];
-    dists[d] = new ransampl_ws *[inferredreadcycle];
+    dists[d] = new alias_sampler_t *[inferredreadcycle];
 
     // Loop over each read position
     for(int pos = 0 ; pos<inferredreadcycle;pos++){
@@ -89,7 +88,7 @@ quality_profile_t *quality_profile_load(const char *freqfile,int ntcharoffset){
       }
 
       // The line is cumulative: column i is P(quality <= score i); after 1 the remaining columns
-      // are 0. ransampl_set needs the probability of each score: the difference to the previous.
+      // are 0. The sampler needs the probability of each score: the difference to the previous.
       double prev = 0;
       for(int i=0;i<nbins;i++){
         double cum = probs[i] > prev ? probs[i] : prev;
@@ -99,9 +98,7 @@ quality_profile_t *quality_profile_load(const char *freqfile,int ntcharoffset){
       if(prev < 0.999)
         die("Line %d of the quality profile '%s' does not reach 1; the lines must be cumulative",3+b*inferredreadcycle+pos,freqfile);
 
-      // Allocate and set up the alias method for the current position
-      dists[d][pos] =  ransampl_alloc( nbins );
-      ransampl_set(dists[d][pos],probs);
+      dists[d][pos] = alias_sampler_alloc(probs,nbins);
     }
   }
 
@@ -140,7 +137,7 @@ void quality_profile_free(quality_profile_t *q){
     return;
   for(int base=0;base<5;base++){
     for(int pos=0;pos<q->cycles;pos++)
-      ransampl_free(q->dist[base][pos]);
+      alias_sampler_free(q->dist[base][pos]);
     delete[] q->dist[base];
   }
   delete[] q->dist;
@@ -173,7 +170,7 @@ int sample_qualities(char *bases,char *quals,int len,const quality_profile_t *q,
     double dtemp1 = mrand_pop(mr);
     double dtemp2 = mrand_pop(mr);
     int inbase = refToInt[(unsigned char)bases[i]];
-    quals[i] = q->nt_qual[ransampl_draw2(q->dist[inbase][i],dtemp1,dtemp2)];
+    quals[i] = q->nt_qual[alias_sampler_draw(q->dist[inbase][i],dtemp1,dtemp2)];
     if(sim_error && mrand_pop(mr) < phred2Prob[(unsigned char)quals[i]-q->offset]){
       sequencing_error(&bases[i],inbase,mr);
       seq_err = 1;
@@ -229,4 +226,4 @@ int main(int argc, char **argv){
 }
 #endif
 
-//g++ sample_qscores.cpp RandSampling.o mrand.o NGSNGS_misc.o -std=c++11 -lm -lz -D__WITH_MAIN__ -o Scores
+//g++ sample_qscores.cpp alias_sampler.o mrand.o NGSNGS_misc.o -std=c++11 -lm -lz -D__WITH_MAIN__ -o Scores

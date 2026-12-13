@@ -97,7 +97,7 @@ $(OBJ): | version.h
 ngsngs: $(OBJ)
 	$(CXX) $(FLAGS) $(LDFLAGS) -o $@ $(OBJ) $(HTSLIB) $(LIBS)
 
-AMPLICON_OBJ = mrand.o briggs_roche.o briggs_illumina.o mismatch_profile.o add_indels.o sample_qscores.o amplicon_cli.o NGSNGS_misc.o RandSampling.o
+AMPLICON_OBJ = mrand.o briggs_roche.o briggs_illumina.o mismatch_profile.o add_indels.o sample_qscores.o amplicon_cli.o NGSNGS_misc.o alias_sampler.o
 
 amplicon: amplicon.cpp $(AMPLICON_OBJ)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(HTS_INCLUDE) $(LDFLAGS) -D __WITH_MAIN_AMPLICON__ $^ -o $@ $(HTSLIB) $(LIBS)

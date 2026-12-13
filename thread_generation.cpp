@@ -13,7 +13,6 @@
 
 #include "mrand.h"
 #include "mismatch_profile.h"
-#include "RandSampling.h"
 #include "fraglen.h"
 #include "sampling.h"
 #include "sample_qscores.h"
@@ -161,13 +160,7 @@ static void add_stochastic_variants(fasta_sampler *reffasta,double mutationrate,
 
   mrand_t *mutation_rand = mrand_alloc(rng_type,seed);
   for (size_t i = 0; i < num_variations;){
-    int chr_idx = 0;
-    if(reffasta->nref>1){
-      // fixed draw order, see sample() in fasta_sampler.cpp
-      double r2 = mrand_pop(mutation_rand);
-      double r1 = mrand_pop(mutation_rand);
-      chr_idx = ransampl_draw2(reffasta->ws,r1,r2);
-    }
+    int chr_idx = fasta_sampler_draw_chr(reffasta,mutation_rand);
 
     // uniform position in [0, seqs_l); uses the upper bits of the generator and avoids
     // the modulo bias of (rand % len). min() guards against u*len rounding up to len.

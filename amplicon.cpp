@@ -9,7 +9,6 @@
 #include "NGSNGS_misc.h"
 #include "version.h"
 #include "sample_qscores.h"
-#include "RandSampling.h"
 
 #include <cstdio>
 #include <cstring>

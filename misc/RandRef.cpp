@@ -222,7 +222,7 @@ int main(int argc,char **argv){
 #endif
 
 /*
-g++ RandRef.cpp ../mrand.o ../fasta_sampler.o ../RandSampling.o -std=c++11 -lz -lm -lbz2 -llzma -lpthread -lcurl -lcrypto /projects/lundbeck/scratch/wql443/htslib/libhts.a -D __WITH_MAIN__ -o RandRef
+g++ RandRef.cpp ../mrand.o ../fasta_sampler.o ../alias_sampler.o -std=c++11 -lz -lm -lbz2 -llzma -lpthread -lcurl -lcrypto /projects/lundbeck/scratch/wql443/htslib/libhts.a -D __WITH_MAIN__ -o RandRef
 
 ./RandRef -l 1000000 -s 1 --chrNo 1 -nn -o /projects/lundbeck/scratch/wql443/BiasProject/Simulation/RandRefChr1S1.fa
 */

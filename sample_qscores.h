@@ -1,7 +1,7 @@
 #ifndef SAMPLE_QSCORES_H
 #define SAMPLE_QSCORES_H
 #include "mrand.h"
-#include "RandSampling.h"
+#include "alias_sampler.h"
 #include <htslib/kstring.h>
 
 #define QUALITY_PROFILE_MAXBINS 100
@@ -9,7 +9,7 @@
 // A nucleotide quality profile (-q, -q1, -q2): line 1 has the qualities, line 2 their error probabilities,
 // then 5 blocks (A, T, G, C, N) with one cumulative line per cycle.
 struct quality_profile_t{
-  ransampl_ws ***dist;                   // the sampler of each base (refToInt: A C G T N) and cycle
+  alias_sampler_t ***dist;                   // the sampler of each base (refToInt: A C G T N) and cycle
   int cycles;                            // the number of cycles
   int offset;                            // added to the qualities (33 for fastq, 0 for sam/bam/cram)
   char nt_qual[QUALITY_PROFILE_MAXBINS]; // the quality of each column, with offset added

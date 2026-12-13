@@ -1,7 +1,6 @@
 
 #include "fasta_sampler.h"
 #include "NGSNGS_misc.h"
-#include "RandSampling.h"
 #include "mrand.h"
 #include <htslib/faidx.h>
 #include <htslib/sam.h>
@@ -18,14 +17,10 @@ void fasta_sampler_setprobs(fasta_sampler *fs){
   fasta_sampler_setprobs - calculates the total length of all sequences, computes the probability of selecting each sequence based on its length, 
   and updates the sampling weights.
   
-  @param fs: A pointer to a `fasta_sampler` struct. The function modifies the `ws` field to allocate new sampling weights and update the probabilities.
+  @param fs: A pointer to a `fasta_sampler` struct. The function replaces the `chr_sampler` of the sequences.
   */
 
-  //add sampling operation
-  if(fs->ws)
-    ransampl_free(fs->ws);  // Free previously allocated sampling weights
-
-  fs->ws = ransampl_alloc(fs->nref); // Allocate new sampling weights
+  alias_sampler_free(fs->chr_sampler);
 
   double *p = new double[fs->nref]; // Create an array to store probabilities
 
@@ -39,9 +34,18 @@ void fasta_sampler_setprobs(fasta_sampler *fs){
   for(int i=0;i<fs->nref;i++)
     p[i] = ((double) fs->seqs_l[i])/fs->seq_l_total;
   
-  // Update sampling weights with the computed probabilities
-  ransampl_set(fs->ws,p);
+  fs->chr_sampler = alias_sampler_alloc(p,fs->nref);
   delete [] p;
+}
+
+int fasta_sampler_draw_chr(const fasta_sampler *fs,mrand_t *mr){
+  if(fs->nref <= 1)
+    return 0;
+  // Draw the two numbers in a fixed order: the evaluation order of function arguments is
+  // unspecified, so gcc and clang would otherwise pick different chromosomes
+  double r2 = mrand_pop(mr);
+  double r1 = mrand_pop(mr);
+  return alias_sampler_draw(fs->chr_sampler,r1,r2);
 }
 
 void fasta_sampler_print(FILE *fp,fasta_sampler *fs){
@@ -108,7 +112,7 @@ fasta_sampler *fasta_sampler_alloc_full(const char *fa){
 
   // Allocate memory for the fasta_sampler object and load index
   fasta_sampler *fs = new fasta_sampler;
-  fs->ws = NULL;
+  fs->chr_sampler = NULL;
   fs->fai = NULL;
   fs->fai = load_fasta_index(fa);
 
@@ -177,7 +181,7 @@ fasta_sampler *fasta_sampler_alloc_subset(const char *fa,const char *SpecificChr
 
   // Allocate memory for the fasta_sampler object and load index similar to fasta_sampler_alloc_full function
   fasta_sampler *fs = new fasta_sampler;
-  fs->ws = NULL;
+  fs->chr_sampler = NULL;
   fs->fai = NULL;
   fs->fai = load_fasta_index(fa);
 
@@ -235,7 +239,7 @@ fasta_sampler *fasta_sampler_alloc_bedentry(const char *fa,const char *bedfilena
 
   // Allocate memory for the fasta_sampler object and load index
   fasta_sampler *fs = new fasta_sampler;
-  fs->ws = NULL;
+  fs->chr_sampler = NULL;
   fs->fai = NULL;
   fs->fai = load_fasta_index(fa);
   fs->BedReferenceEntries = NULL;
@@ -327,7 +331,7 @@ fasta_sampler *fasta_sampler_alloc_maskbedentry(const char *fa,const char *bedfi
 
   // Allocate memory for the fasta_sampler object and load index
   fasta_sampler *fs = new fasta_sampler;
-  fs->ws = NULL;
+  fs->chr_sampler = NULL;
   fs->fai = NULL;
   fs->fai = load_fasta_index(fa);
   fs->BedReferenceEntries = NULL;
@@ -410,16 +414,7 @@ char *sample(fasta_sampler *fs,mrand_t *mr,char **chromoname,int &chr_idx,int &p
     chromosome/region is shorter than fraglength.
   */
 
-  chr_idx = 0;
-
-  // Randomly select a chromosome index if more than one chromosome is available
-  // Draw the two numbers in a fixed order: the evaluation order of function arguments is
-  // unspecified, so gcc and clang would otherwise pick different chromosomes
-  if(fs->nref>1){
-    double r2 = mrand_pop(mr);
-    double r1 = mrand_pop(mr);
-    chr_idx = ransampl_draw2(fs->ws,r1,r2);
-  }
+  chr_idx = fasta_sampler_draw_chr(fs,mr);
 
   // A region shorter than the fragment cannot hold it, neither linear nor circular (posB would be
   // negative, or the wrap-around would read past the end). The caller draws again.
@@ -504,7 +499,7 @@ void fasta_sampler_destroy(fasta_sampler *fs){
   for(ploidymap::iterator it=fs->pldmap.begin();it!=fs->pldmap.end();it++){
     delete [] it->second;
   }
-  ransampl_free(fs->ws);
+  alias_sampler_free(fs->chr_sampler);
 
   free(fs->BedReferenceEntries);
 
@@ -539,4 +534,4 @@ int main(int argc,char**argv){
   return 0;
 }
 #endif
-//g++ fasta_sampler.cpp mrand.o RandSampling.o htslib/libhts.a -std=c++11 -lz -lm -lbz2 -llzma -lpthread -lcurl -lcrypto -D__WITH_MAIN__ -o fasta
+//g++ fasta_sampler.cpp mrand.o alias_sampler.o htslib/libhts.a -std=c++11 -lz -lm -lbz2 -llzma -lpthread -lcurl -lcrypto -D__WITH_MAIN__ -o fasta

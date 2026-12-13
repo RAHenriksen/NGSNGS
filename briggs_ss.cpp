@@ -471,4 +471,4 @@ int main(){
 }
 
 #endif
-//g++ briggs_ss.cpp -D__WITH_MAIN__ mrand.o fasta_sampler.o RandSampling.o NGSNGS_misc.o ../htslib/libhts.a -std=c++11 -lz -lm -lbz2 -llzma -lpthread -lcurl -lcrypto -ggdb
+//g++ briggs_ss.cpp -D__WITH_MAIN__ mrand.o fasta_sampler.o alias_sampler.o NGSNGS_misc.o ../htslib/libhts.a -std=c++11 -lz -lm -lbz2 -llzma -lpthread -lcurl -lcrypto -ggdb

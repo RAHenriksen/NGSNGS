@@ -4,7 +4,7 @@
 #include <cstdio>//for stderr
 #include <cassert>//for assert
 #include <map> //for map
-#include "RandSampling.h"
+#include "alias_sampler.h"
 #include "mrand.h"
 #include <htslib/faidx.h>
 #include <htslib/sam.h>
@@ -41,7 +41,7 @@ typedef struct{
   char **seqs_names;
   int *seqs_l;
   size_t seq_l_total;
-  ransampl_ws *ws;
+  alias_sampler_t *chr_sampler; // picks a sequence, weighted by its length
   char2int char2idx;
   int *realnameidx;
   ploidymap  pldmap;
@@ -59,6 +59,8 @@ void fasta_sampler_destroy(fasta_sampler *fs);
 
 char* sample(fasta_sampler *fs,mrand_t *mr,char **chromoname,int &chr_idx,int &posB,int &posE,int &fraglength,size_t& chr_end,int simmode);
 void fasta_sampler_setprobs(fasta_sampler *fs);
+// a sequence, weighted by its length; draws no random numbers when there is only one
+int fasta_sampler_draw_chr(const fasta_sampler *fs,mrand_t *mr);
 void fasta_sampler_print(FILE *fp,fasta_sampler *fs);
 void fasta_sampler_print2(fasta_sampler *fs);
 

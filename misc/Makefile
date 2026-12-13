@@ -53,7 +53,7 @@ STANDALONE  = QualConvert LenConvert MisConvert MetaMisConvert
 WITH_NGSNGS = RandRef RandVar RemoveCodon
 PROGRAMS    = $(STANDALONE) $(WITH_NGSNGS)
 
-NGSNGS_OBJ  = ../mrand.o ../fasta_sampler.o ../RandSampling.o ../NGSNGS_misc.o
+NGSNGS_OBJ  = ../mrand.o ../fasta_sampler.o ../alias_sampler.o ../NGSNGS_misc.o
 
 default: all
 

@@ -28,13 +28,7 @@ typedef struct{
 
 //functions returns head of chromosome, with posB, posE, chr_idx and fraglength set accordingly
 char *sample_full_chr(fasta_sampler *fs,mrand_t *mr,char **chromoname,int &chr_idx){
-  chr_idx = 0;
-  if(fs->nref>1){
-    // fixed draw order, see sample() in ../fasta_sampler.cpp
-    double r2 = mrand_pop(mr);
-    double r1 = mrand_pop(mr);
-    chr_idx = ransampl_draw2(fs->ws,r1,r2);
-  }
+  chr_idx = fasta_sampler_draw_chr(fs,mr);
   *chromoname = fs->seqs_names[chr_idx];
 
   char *ret =fs->seqs[chr_idx]; 
@@ -278,7 +272,7 @@ int main(int argc,char **argv){
 #endif
 
 /*
-g++ RandVariant.cpp ../mrand.o ../fasta_sampler.o ../RandSampling.o -std=c++11 -lz -lm -lbz2 -llzma -lpthread -lcurl -lcrypto /willerslev/users-shared/science-snm-willerslev-wql443/WP1/htslib/libhts.a -D __WITH_MAIN__ -o ChrRandVar
+g++ RandVariant.cpp ../mrand.o ../fasta_sampler.o ../alias_sampler.o -std=c++11 -lz -lm -lbz2 -llzma -lpthread -lcurl -lcrypto /willerslev/users-shared/science-snm-willerslev-wql443/WP1/htslib/libhts.a -D __WITH_MAIN__ -o ChrRandVar
 
 ./ChrRandVar -i /willerslev/users-shared/science-snm-willerslev-wql443/scratch/reference_files/Human/chr22.fa -s 10 -n 1000000 -p test.txt -o output.fa
 */
