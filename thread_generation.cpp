@@ -234,7 +234,7 @@ static BGZF *open_bgzf(const char *filename,const char *mode,int threads){
   return fp;
 }
 
-static void write_sam_header(const char *outfile_nam,samFile *outfile,sam_hdr_t *header,fasta_sampler *fs,char command[LENS],const char* version){
+static void write_sam_header(const char *outfile_nam,samFile *outfile,sam_hdr_t *header,fasta_sampler *fs,char command[LENS],const char* version,int circular){
   // Creates a header for the bamfile. The header is initialized before the function is called //
   
   char genome_len_buf[1024];
@@ -243,7 +243,10 @@ static void write_sam_header(const char *outfile_nam,samFile *outfile,sam_hdr_t 
     snprintf(genome_len_buf,1024,"%d", fs->seqs_l[i]);
     
     // reference part of the header, int r variable ensures the header is added
-    if (sam_hdr_add_line(header, "SQ", "SN", fs->seqs_names[i], "LN", genome_len_buf, NULL) < 0)
+    // -circ: TP:circular (SAM 1.6), so a read across the end may have POS + its length past LN
+    int r = circular ? sam_hdr_add_line(header, "SQ", "SN", fs->seqs_names[i], "LN", genome_len_buf, "TP", "circular", NULL)
+                     : sam_hdr_add_line(header, "SQ", "SN", fs->seqs_names[i], "LN", genome_len_buf, NULL);
+    if (r < 0)
       die("Could not add %s to the header of %s",fs->seqs_names[i],outfile_nam);
   }
   // Adding PG tag specifying the command used for simulations
@@ -259,7 +262,7 @@ static void write_sam_header(const char *outfile_nam,samFile *outfile,sam_hdr_t 
   <prefix>_R2.<ext> for paired-end fasta/fastq, and <indel_dump>.txt for -DumpIndel.
 */
 static void open_outputs(output_files *out,const char *out_name,outputformat_e out_format,seqtype_e seq_type,int threadwriteno,
-                         const char *ref_file,fasta_sampler *reffasta,char command[LENS],const char *version){
+                         const char *ref_file,fasta_sampler *reffasta,char command[LENS],const char *version,int circular){
   memset(out,0,sizeof(*out));
   const char *ext, *mode;
   int aligned;
@@ -293,7 +296,7 @@ static void open_outputs(output_files *out,const char *out_name,outputformat_e o
     hts_set_opt(out->sam, HTS_OPT_THREAD_POOL, &out->pool);
   }
   hts_set_opt(out->sam, CRAM_OPT_REFERENCE, ref_file);
-  write_sam_header(file1,out->sam,out->header,reffasta,command,version);
+  write_sam_header(file1,out->sam,out->header,reffasta,command,version,circular);
 }
 
 static void close_outputs(output_files *out){
@@ -404,7 +407,7 @@ void simulate_reads(arg_struct *mypars){
   if(mypars->out_format==samT || mypars->out_format==bamT || mypars->out_format==cramT)
     check_read_name_length(reffasta,bedfilesample,mypars->threads);
   output_files out;
-  open_outputs(&out,mypars->out_name,mypars->out_format,mypars->seq_type,mypars->compress_threads,mypars->reference,reffasta,mypars->command,NGSNGS_VERSION);
+  open_outputs(&out,mypars->out_name,mypars->out_format,mypars->seq_type,mypars->compress_threads,mypars->reference,reffasta,mypars->command,NGSNGS_VERSION,sim_mode);
 
   int no_elem = -1;
   double *frag_freq = NULL;

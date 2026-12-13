@@ -90,3 +90,15 @@ END {
     if (n != 2000 || bad) { printf "FAILED: -circ with -bed: %d of %d reads outside the region or not in the reference\n", bad, n; exit 1 }
     printf "OK: -circ with -bed: all %d reads inside the region and in the reference\n", n
 }' "$out/region_reads.fa"
+
+# sam/bam/cram: -circ marks the chromosomes TP:circular (SAM 1.6), as the reads across the end have
+# POS plus their length past LN; without -circ, and for the linear regions of -bed, there is no TP
+"$PRG" -i "$out/reference.fa" -r 10 -l 40 -seq SE -s 5 -t 1 -qs 30 -f sam --circular -o "$out/circ_header" > /dev/null 2>&1
+"$PRG" -i "$out/reference.fa" -r 10 -l 40 -seq SE -s 5 -t 1 -qs 30 -f sam -o "$out/linear_header" > /dev/null 2>&1
+"$PRG" -i "$out/reference.fa" -r 10 -l 20 -seq SE -s 5 -t 1 -qs 30 -f sam --circular -bed "$out/region.bed" -o "$out/region_header" > /dev/null 2>&1
+if grep -q $'^@SQ\tSN:synthetic\tLN:100\tTP:circular$' "$out/circ_header.sam" \
+   && ! grep -q 'TP:' "$out/linear_header.sam" && ! grep -q 'TP:' "$out/region_header.sam"; then
+    echo "OK: TP:circular in the @SQ lines of -circ only"
+else
+    echo "FAILED: TP:circular in the @SQ lines:"; grep -H '^@SQ' "$out"/*_header.sam; exit 1
+fi
