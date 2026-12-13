@@ -107,6 +107,9 @@ The following features has been added since its publication in January 2023. See
 * amplicon with sam or bam input keeps the tags of the records (NM and MD only of the reads it does not change), and the reads of a pair keep their name, with what was changed in the tag mo.
 * amplicon with -indel on sam or bam input sets the mate fields of pairs (RNEXT, PNEXT, TLEN, MC) as samtools fixmate does, and fasta or fastq input can be written to sam or bam as unmapped records.
 * -indel InsProb and DelProb are rates per base: each base gets at most one insertion before it, and every base can be deleted (earlier versions gave InsProb/(1-InsProb) insertions and DelProb/(1+DelProb) deletions per base). -DumpIndel gives both insertions and deletions as [position in the fragment,position in the read:length], 0-based.
+* amplicon reads the input format from the content of the file (fasta, fastq, sam or bam, also gzipped), not from its name, and will not write over its input. With sam or bam input it leaves out secondary and supplementary records (each read is altered once, as its primary record), keeps IUPAC codes of reverse reads, makes = and X in the CIGAR of a changed read M, sets SO:unsorted when the order changes (-t above 1, -indel), and keeps QUAL * in sam/bam (fastq output takes -qs). The reads of a pair keep one name in fasta and fastq, with what was changed as a comment (mo:0000).
+* The continuous length distributions of -ld (Norm, LogNorm, Exp, Gam) are rounded to the nearest length (earlier versions cut the decimals, 0.5 nt shorter on average), and the parameters of -ld must be numbers (integers for Uni).
+* The sequencing errors of a quality profile (-q1, -q2) have the error probabilities of its line 2.
 * With -m Illumina, S0/S1 in the read name is the strand of the molecule: F0 and F2 are on it, F1 and F3 on the other strand (earlier versions put the molecules of S1 back on the + strand).
 * -circ marks the chromosomes TP:circular in the sam, bam and cram header, and a read across the end of a chromosome is named with an end below its start, e.g. chrM:16500-100.
 ## GENERAL
@@ -258,7 +261,7 @@ Read Specific:
 Simulation Specific: 
 
 	-t   | --threads: 		 Number of sampling threads, default = 1.
-	-t2  | --threads2: 		 Number of compression threads, default = 0.
+	-t2  | --threads2: 		 Number of compression threads, default = the number of sampling threads (-t), at most 12.
 	-s   | --seed: 			 Random seed, default = drawn from the time and the process ID; it is printed and put in the @PG line.
 	-rng | --rand: 			 Pseudo-random number generator, default = 5 (xoshiro256+).
 		 <0,1,2,3,4,5> 
@@ -305,7 +308,7 @@ Optional:
 Sequencing errors: 
 
 	-q  | --quality: 		 Read Quality profile to simulate nucleotide quality scores for fasta input file to generate fastq output.
-	-qs | --qualityscore: 		 Simulate a fixed nucleotide quality score for fasta input file to generate fastq output, from 1 to 93.
+	-qs | --qualityscore: 		 Simulate a fixed nucleotide quality score for fasta input file to generate fastq output, from 1 to 93; also the quality of sam/bam reads without qualities (QUAL *) in fastq output.
 	-ne  | --noerror: 		 Disabling the sequencing error substitutions based on nucleotide qualities from the provided quality profile -q or fixed score -qs.
 
 Postmortem damage (PMD) - Deamination: 

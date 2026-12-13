@@ -94,21 +94,22 @@ arg_struct *getpars(int argc,char ** argv){
   while(*argv){
     if(strcasecmp("-f",*argv)==0 || strcasecmp("--format",*argv)==0){
       char *tok = option_value(argv);
+      // every value is checked: an unknown one after a known one used to be ignored
       if(strcasecmp("fa",tok)==0 || strcasecmp("fasta",tok)==0)
 	      mypars->out_format = faT;
-      if(strcasecmp("fa.gz",tok)==0 || strcasecmp("fasta.gz",tok)==0)
+      else if(strcasecmp("fa.gz",tok)==0 || strcasecmp("fasta.gz",tok)==0)
 	      mypars->out_format = fagzT;
-      if(strcasecmp("fq",tok)==0 || strcasecmp("fastq",tok)==0)
+      else if(strcasecmp("fq",tok)==0 || strcasecmp("fastq",tok)==0)
 	      mypars->out_format = fqT;
-      if(strcasecmp("fq.gz",tok)==0 || strcasecmp("fastq.gz",tok)==0)
+      else if(strcasecmp("fq.gz",tok)==0 || strcasecmp("fastq.gz",tok)==0)
 	      mypars->out_format = fqgzT;
-      if(strcasecmp("sam",tok)==0)
+      else if(strcasecmp("sam",tok)==0)
 	      mypars->out_format = samT;
-      if(strcasecmp("bam",tok)==0)
+      else if(strcasecmp("bam",tok)==0)
 	      mypars->out_format = bamT;
-      if(strcasecmp("cram",tok)==0)
+      else if(strcasecmp("cram",tok)==0)
 	      mypars->out_format = cramT;
-      if(mypars->out_format==unknownT){
+      else{
         die("Output format not recognized, provide -f | --format : <fa, fa.gz, fq, fq.gz, sam, bam, cram>.");
       }
     }
@@ -158,7 +159,7 @@ arg_struct *getpars(int argc,char ** argv){
 	      mypars->seq_type = SE;
       else if(strcasecmp("PE",tok)==0 || strcasecmp("pe",tok)==0 || strcasecmp("paired",tok)==0 || strcasecmp("paired-end",tok)==0)
 	      mypars->seq_type = PE;
-      else if(mypars->seq_type==unknownTT)
+      else
 	      die("Sequence type not recognized. provide either SE (single-end) or PE (paired-end).");
     }
     else if(strcasecmp("-a1",*argv)==0 || strcasecmp("--adapter1",*argv)==0){
@@ -190,6 +191,9 @@ arg_struct *getpars(int argc,char ** argv){
     }
     else if(strcasecmp("-m",*argv)==0 || strcasecmp("--model",*argv)==0){
       char *tok = option_value(argv);
+      // one model: a second -m used to run the Illumina model with the parameters of the last -m
+      if(mypars->pmd_illumina != NULL || mypars->pmd_roche454 != NULL)
+        die("-m/--model is given more than once; give one damage model");
       char* model_string = strdup(tok);
       char* model = strtok(model_string,",");
       char* params = strtok(NULL, "");
@@ -505,7 +509,7 @@ int help_page(FILE *fp){
   fprintf(fp,"\t-p   | --poly: \t\t\t Create Poly(X) tails for reads, containing adapters with lengths below the inferred readcycle length. \n \t\t e.g -p G or -p A \n");
   fprintf(fp,"\nSimulation Specific: \n\n");
   fprintf(fp,"\t-t   | --threads: \t\t Number of sampling threads, default = 1.\n");
-  fprintf(fp,"\t-t2  | --threads2: \t\t Number of compression threads, default = 0.\n");
+  fprintf(fp,"\t-t2  | --threads2: \t\t Number of compression threads, default = the number of sampling threads (-t), at most 12.\n");
   fprintf(fp,"\t-s   | --seed: \t\t\t Random seed, default = drawn from the time and the process ID; it is printed and put in the @PG line.\n");
   fprintf(fp,"\t-rng | --rand: \t\t\t Pseudo-random number generator, default = 5 (xoshiro256+).\n");
   fprintf(fp,"\t\t <0,1,2,3,4,5> \n"); 

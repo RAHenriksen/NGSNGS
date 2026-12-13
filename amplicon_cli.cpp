@@ -161,7 +161,7 @@ int amplicon_help_page(FILE *fp){
   fprintf(fp,"\t 5 :  \t xoshiro256+, the fastest, and the same on every platform.\n"); 
   fprintf(fp,"\nSequencing errors: \n\n");
   fprintf(fp,"\t-q  | --quality: \t\t Read Quality profile to simulate nucleotide quality scores for fasta input file to generate fastq output.\n");
-  fprintf(fp,"\t-qs | --qualityscore: \t\t Simulate a fixed nucleotide quality score for fasta input file to generate fastq output, from 1 to 93.\n");
+  fprintf(fp,"\t-qs | --qualityscore: \t\t Simulate a fixed nucleotide quality score for fasta input file to generate fastq output, from 1 to 93; also the quality of sam/bam reads without qualities (QUAL *) in fastq output.\n");
   fprintf(fp,"\t-ne  | --noerror: \t\t Disabling the sequencing error substitutions based on nucleotide qualities from the provided quality profile -q or fixed score -qs.\n");
   fprintf(fp,"\nPostmortem damage (PMD) - Deamination: \n\n");
   fprintf(fp,"-m   | --model: \t Deamination model.\n");

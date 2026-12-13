@@ -1,6 +1,7 @@
 #include "../mrand.h"
 #include "../fasta_sampler.h"
 #include <cstdio>
+#include <cctype>
 #include <cstring>
 #include <cstdlib>
 #include <ctime>
@@ -108,13 +109,13 @@ int SortChrPos(const void *a, const void *b) {
     const char *str_a = *(const char **)a;
     const char *str_b = *(const char **)b;
 
-    // Extract column 1 (sequence name)
-    char seq_name_a[50];
-    char seq_name_b[50];
-    sscanf(str_a, "%s", seq_name_a);
-    sscanf(str_b, "%s", seq_name_b);
-    // Compare based on column 1 (sequence name)
-    int result = strcmp(seq_name_a, seq_name_b);
+    // Compare based on column 1 (sequence name), up to the first space: names longer than 49 characters
+    // used to overflow the buffers they were copied to
+    size_t len_a = strcspn(str_a, " \t");
+    size_t len_b = strcspn(str_b, " \t");
+    int result = strncmp(str_a, str_b, len_a < len_b ? len_a : len_b);
+    if (result == 0 && len_a != len_b)
+        result = len_a < len_b ? -1 : 1;
     if (result != 0) {
         return result;
     }
@@ -184,7 +185,15 @@ int Reference_Variant(int argc,char **argv){
       char buf[1024];
 
       FILE *fp;
+      if (Coord_file == NULL) {
+        fprintf(stderr, "Error: give the file for the altered positions with -p | --position\n");
+        return 1;
+      }
       fp = fopen(Coord_file, "w");
+      if (fp == NULL) {
+        fprintf(stderr, "Error: could not open %s for writing\n", Coord_file);
+        return 1;
+      }
 
       // Allocate memory for the data i need to store the actual variations
       char **data = (char **)malloc(num_variations * sizeof(char *));
@@ -201,15 +210,19 @@ int Reference_Variant(int argc,char **argv){
         // uniform position in [0, len); scaling avoids the modulo bias of rand % len
         size_t chr_len = fs->seqs_l[chr_idx];
         size_t pos = std::min((size_t)(mrand_pop(mr) * chr_len), chr_len - 1);
-        if (chrseq[pos] != 'N'){
+        if (chrseq[pos] != 'N' && chrseq[pos] != 'n'){
           char previous;
           previous = chrseq[pos];
           char altered;
           altered = bases[(int)(mrand_pop(mr) * 4)];
 
-          while(previous == altered){
+          // another base, compared without case, and in the case of the reference (soft-masked bases
+          // stay lower case): a lower case base used to be "changed" into the same base in upper case
+          while(toupper((unsigned char)previous) == altered){
             altered = bases[(int)(mrand_pop(mr) * 4)];
           }
+          if(islower((unsigned char)previous))
+            altered = tolower((unsigned char)altered);
           fs->seqs[chr_idx][pos] = altered;
 
           char *entry = (char *)malloc(10000); // Allocate memory for the entry

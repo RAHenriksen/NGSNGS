@@ -167,7 +167,7 @@ int sample_qualities(char *bases,char *quals,int len,const quality_profile_t *q,
   /*
   sample_qualities - draws a quality score for each base from a quality profile (-q, -q1, -q2), by base
   and position, and with sim_error turns a base into a sequencing error with the error probability of
-  its quality.
+  its quality (line 2 of the profile).
 
   @param bases     the read, changed in place by sequencing errors
   @param quals     where the qualities are written (len characters, with the offset of the profile added)
@@ -181,8 +181,11 @@ int sample_qualities(char *bases,char *quals,int len,const quality_profile_t *q,
     double dtemp1 = mrand_pop(mr);
     double dtemp2 = mrand_pop(mr);
     int inbase = refToInt[(unsigned char)bases[i]];
-    quals[i] = q->nt_qual[alias_sampler_draw(q->dist[inbase][i],dtemp1,dtemp2)];
-    if(sim_error && mrand_pop(mr) < phred2Prob[(unsigned char)quals[i]-q->offset]){
+    int col = alias_sampler_draw(q->dist[inbase][i],dtemp1,dtemp2);
+    quals[i] = q->nt_qual[col];
+    // the error probability of the quality is that of line 2 of the profile, as the README has it: it
+    // used to be read and checked but not used (10^(-Q/10) instead)
+    if(sim_error && mrand_pop(mr) < q->err[col]){
       sequencing_error(&bases[i],inbase,mr);
       seq_err = 1;
     }

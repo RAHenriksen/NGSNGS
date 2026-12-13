@@ -1,3 +1,4 @@
+#include <cctype>
 #include <htslib/sam.h>
 #include <htslib/bgzf.h>
 #include <htslib/kstring.h>
@@ -171,9 +172,13 @@ static void add_stochastic_variants(fasta_sampler *reffasta,double mutationrate,
     char previous = reffasta->seqs[chr_idx][pos];
     if (previous == 'N' || previous == 'n')
       continue;
+    // another base, compared without case, and in the case of the reference (soft-masked bases stay
+    // lower case): a lower case base used to be "changed" into the same base in upper case
     char altered = bases[(int)(mrand_pop(mutation_rand)*4)];
-    while(previous == altered)
+    while(toupper((unsigned char)previous) == altered)
       altered = bases[(int)(mrand_pop(mutation_rand)*4)];
+    if(islower((unsigned char)previous))
+      altered = tolower((unsigned char)altered);
     reffasta->seqs[chr_idx][pos] = altered;
     i++;
     if(dump_fp != NULL)

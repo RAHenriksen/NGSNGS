@@ -329,6 +329,89 @@ done
 MSG="give -cl 30 or less" expect_fail "-q2 with fewer cycles than -q1" -i ${IN} -r 10 -l 100 -t 1 -s 1 -seq PE -q1 ErrQ_Cycles1.txt -q2 ErrQ_Cycles2.txt -f fq
 rm -f ErrQ_Cycles1.txt ErrQ_Cycles2.txt
 
+# ok <name> <condition...>: a run that must work, checked by the condition
+ok(){ name=$1; shift; if "$@"; then echo "OK      $name"; else echo "FAILED  $name"; fails=$((fails+1)); fi; }
+AMP=${AMP:-../../amplicon}
+
+# options: every value is checked, and some options only once
+MSG="must be a number, not '100x'" expect_fail "-ld Norm,100x,20"        -i ${IN} -ld Norm,100x,20 $B
+MSG="takes 2 parameters" expect_fail "-ld with a trailing comma"         -i ${IN} -ld Norm,100,20, $B
+MSG="must be an integer" expect_fail "-ld Uni,40.9,180"                   -i ${IN} -ld Uni,40.9,180 $B
+MSG="Output format not recognized" expect_fail "-f fq -f bogus"          -i ${IN} -l 100 $B -f bogus
+MSG="Sequence type not recognized" expect_fail "-seq SE -seq bogus"      -i ${IN} -l 100 $B -seq bogus
+MSG="given more than once" expect_fail "-m twice"                        -i ${IN} -l 100 $B -m Roche454,0.024,0.36,0.68,0.0097 -m Illumina,0.024,0.36,0.68,0.0097
+
+# -chr: a name not in the reference is skipped (it used to crash the names after it), one given twice used once
+MT=../../data/reference/hg19_mt_sub.fa.gz
+rm -f ChrSkip.*
+${PRG} -i ${MT} -r 100 -l 50 -seq SE -f sam -qs 30 -t 1 -s 1 -chr chrX,MT_2,MT,MT_2 -o ChrSkip > ChrSkip.log 2>&1
+ok "-chr with a name not in the reference and one twice" test "$(grep -c '^@SQ' ChrSkip.sam 2>/dev/null)" = 2 -a "$(samtools view -c ChrSkip.sam 2>/dev/null)" = 100
+
+# -vcf: a record without GT is skipped, and the ploidy may go up along a chromosome (haploid, then
+# diploid); both used to fail an assertion
+printf '##fileformat=VCFv4.2\n##contig=<ID=MT,length=500>\n##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Depth">\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\ts0\n' > VcfPloidy.vcf
+gzip -dc ${MT} | awk '/^>/{n=$1} n==">MT" && !/^>/{s=s $0} END{printf "MT\t10\t.\t%s\t%s\t.\t.\t.\tDP\t3\n", substr(s,10,1), substr(s,10,1)=="A"?"C":"A"; printf "MT\t20\t.\t%s\t%s\t.\t.\t.\tGT\t1\n", substr(s,20,1), substr(s,20,1)=="A"?"C":"A"; printf "MT\t30\t.\t%s\t%s\t.\t.\t.\tGT\t0|1\n", substr(s,30,1), substr(s,30,1)=="A"?"C":"A"}' >> VcfPloidy.vcf
+rm -f VcfPloidy.fa VcfPloidyDump.fa*
+${PRG} -i ${MT} -r 50 -l 50 -seq SE -f fa -t 1 -s 1 -chr MT -vcf VcfPloidy.vcf -id 0 -DumpVCF VcfPloidyDump -o VcfPloidy > VcfPloidy.log 2>&1
+ok "-vcf without GT and with the ploidy going up" test $? -eq 0 -a "$(gzip -dcf VcfPloidyDump.fa* 2>/dev/null | grep -c '^>MT_s0_allele_')" = 2
+
+# the error probability of a quality is line 2 of the quality profile: 0.3 for Q40 here, not 0.0001
+awk 'BEGIN{print "10\t40"; print "0.3\t0.3"; for(i=1;i<=500;i++) print "0\t1"}' > ErrQ_Line2.txt
+rm -f QualLine2.*
+${PRG} -i ${MT} -r 2000 -l 100 -seq SE -f sam -t 1 -s 1 -q1 ErrQ_Line2.txt -o QualLine2 > /dev/null 2>&1
+gzip -dc ${MT} > QualLine2Ref.fa
+rate=$(samtools calmd -e QualLine2.sam QualLine2Ref.fa 2>/dev/null | samtools view | awk '{n+=length($10); m+=gsub(/[ACGT]/,"",$10)} END{printf "%.3f", m/n}')
+ok "error rate of line 2 of the quality profile ($rate, 0.3)" awk -v r=$rate 'BEGIN{exit !(r > 0.29 && r < 0.31)}'
+
+# -v on a lower case (soft-masked) reference: every variant changes the base, and keeps it lower case
+gzip -dc ${MT} | awk '/^>/{print; next}{print tolower($0)}' > LowerRef.fa
+rm -f LowerVar*
+${PRG} -i LowerRef.fa -r 1 -l 50 -seq SE -f fa -t 1 -s 1 -v 200 -DumpVar LowerVarDump -o LowerVar > /dev/null 2>&1
+ok "-v on lower case bases changes each of them" test "$(awk -F '\t' 'toupper($3)!=toupper($4) && $4 ~ /^[acgt]$/' LowerVarDump.txt 2>/dev/null | wc -l | tr -d ' ')" = 200
+
+# amplicon: options and input
+PRG=${AMP} MSG="with -a" expect_fail "amplicon without -a" -f fq
+rm -f AmpNoO*; ${AMP} -a ../../data/amplicon/amplicon_in.fq.gz > /dev/null 2> AmpNoO.log
+ok "amplicon without -o" grep -q "Give the prefix of the output file" AmpNoO.log
+PRG=${AMP} MSG="Could not open" expect_fail "amplicon input that does not exist" -a Missing.bam
+gzip -dc ../../data/amplicon/amplicon_in.fq.gz > AmpNoExt
+rm -f AmpNoExtOut.*; ${AMP} -a AmpNoExt -o AmpNoExtOut -s 1 > /dev/null 2>&1
+ok "amplicon input without an extension" test "$(awk 'END{print NR}' AmpNoExtOut.fq 2>/dev/null)" = 4000
+cp AmpNoExt AmpSelf.fq
+${AMP} -a AmpSelf.fq -o AmpSelf -s 1 > /dev/null 2>&1
+ok "amplicon refuses to write over its input" test $? -ne 0 -a "$(awk 'END{print NR}' AmpSelf.fq)" = 4000
+samtools view -h ../../data/amplicon/amplicon_in.bam | gzip > AmpSamGz.sam.gz
+rm -f AmpSamGzOut.*; ${AMP} -a AmpSamGz.sam.gz -o AmpSamGzOut -s 1 > /dev/null 2>&1
+ok "amplicon gzipped sam input" test "$(samtools view -c AmpSamGzOut.sam 2>/dev/null)" = "$(samtools view -c ../../data/amplicon/amplicon_in.bam)"
+
+# amplicon sam input: IUPAC codes kept on reverse reads, secondary and supplementary records left out,
+# = in the CIGAR made M when the read is changed, QUAL * kept in sam and set by -qs in fastq
+{
+printf '@HD\tVN:1.6\tSO:coordinate\n@SQ\tSN:c1\tLN:1000\n'
+printf 'r1\t16\tc1\t11\t60\t10M\t*\t0\t0\tACRYKMSWBN\tIIIIIIIIII\n'
+printf 'r2\t0\tc1\t21\t60\t10=\t*\t0\t0\tCCCCCCCCCC\tIIIIIIIIII\n'
+printf 'r2\t256\tc1\t31\t0\t10M\t*\t0\t0\tCCCCCCCCCC\tIIIIIIIIII\n'
+printf 'r2\t2048\tc1\t41\t60\t10M\t*\t0\t0\tCCCCCCCCCC\tIIIIIIIIII\n'
+printf 'r3\t0\tc1\t51\t60\t10M\t*\t0\t0\tACGTACGTAC\t*\n'
+} > AmpRecs.sam
+rm -f AmpRecsOut.*; ${AMP} -a AmpRecs.sam -o AmpRecsOut -s 1 -m Roche454,0.9,0.9,0.9,0.9 > AmpRecsOut.log 2>&1
+ok "amplicon keeps IUPAC codes of reverse reads" test "$(${AMP} -a AmpRecs.sam -o AmpRecsPlain -s 1 > /dev/null 2>&1; samtools view AmpRecsPlain.sam | awk '$1 ~ /^r1/{print $10}')" = ACRYKMSWBN
+ok "amplicon leaves out secondary and supplementary records" test "$(samtools view -c AmpRecsOut.sam)" = 3
+ok "amplicon makes = in the CIGAR of a changed read M" test "$(samtools view AmpRecsOut.sam | awk '$1 ~ /^r2/{print $6}')" = 10M
+ok "amplicon keeps QUAL * in sam" test "$(samtools view AmpRecsOut.sam | awk '$1 ~ /^r3/{print $11}')" = "*"
+PRG=${AMP} MSG="has no qualities" expect_fail "amplicon QUAL * to fastq without -qs" -a AmpRecs.sam -f fq
+rm -f AmpRecsFq.*; ${AMP} -a AmpRecs.sam -o AmpRecsFq -f fq -qs 30 -s 1 > /dev/null 2>&1
+ok "amplicon QUAL * to fastq with -qs" test "$(awk 'NR%4==1 && /^@r3/{getline; getline; getline; print}' AmpRecsFq.fq)" = "??????????"
+
+# amplicon: the mates of a pair keep one name in fasta and fastq; sorted input gives SO:unsorted with -t 4
+rm -f AmpPairsIn.* AmpPairs.*
+${PRG} -i ${IN} -r 1000 -t 1 -s 1 -l 150 -seq PE -qs 30 -f bam -o AmpPairsIn > /dev/null 2>&1
+${AMP} -a AmpPairsIn.bam -o AmpPairs -f fq -s 1 -m Roche454,0.024,0.36,0.68,0.0097 > /dev/null 2>&1
+ok "amplicon pairs to fastq: one name per pair" test "$(awk 'NR%4==1{print $1}' AmpPairs.fq | sort | uniq -c | awk '$1 == 2' | wc -l | tr -d ' ')" = 1000
+samtools sort -o AmpSorted.bam ../../data/amplicon/amplicon_in.bam 2> /dev/null
+rm -f AmpSortedOut.*; ${AMP} -a AmpSorted.bam -o AmpSortedOut -t 4 -s 1 > /dev/null 2>&1
+ok "amplicon -t 4 on sorted input: SO:unsorted" bash -c "samtools view -H AmpSortedOut.bam | grep -q 'SO:unsorted'"
+
 rm -f ${OUT}.* ${OUT}_*
 
 if [ $fails -ne 0 ]; then

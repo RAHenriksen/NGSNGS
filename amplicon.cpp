@@ -20,6 +20,7 @@
 #include <string>
 #include <unordered_map>
 #include <unistd.h>
+#include <sys/stat.h>
 #include <iostream>
 
 #include <htslib/faidx.h>
@@ -139,6 +140,25 @@ static void fix_mate_fields(const char *tmp_name,const char *out_name,const char
 }
 static kseq_t *amplicon_kseq = NULL; // fasta and fastq input
 static size_t amplicon_next_read = 0;
+// sam/bam input: the secondary and supplementary records, and those without a sequence for fasta and
+// fastq output, are left out (counted under amplicon_write_mutex)
+static size_t amplicon_skipped_secondary = 0;
+static size_t amplicon_skipped_noseq = 0;
+
+// the CIGAR with = and X as M: they say which bases match the reference, which a changed read no longer
+// shows (NM and MD go for the same reason)
+static void cigar_eq_to_match(const uint32_t *cigar,size_t n,std::vector<uint32_t> &out){
+  out.clear();
+  for(size_t i=0;i<n;i++){
+    uint32_t op = bam_cigar_op(cigar[i]), len = bam_cigar_oplen(cigar[i]);
+    if(op == BAM_CEQUAL || op == BAM_CDIFF)
+      op = BAM_CMATCH;
+    if(!out.empty() && bam_cigar_op(out.back()) == op)
+      out.back() = bam_cigar_gen(bam_cigar_oplen(out.back())+len,op);
+    else
+      out.push_back(bam_cigar_gen(len,op));
+  }
+}
 
 static int64_t amplicon_read_seed(int64_t seed,size_t readno){
   // splitmix64 of the seed and the number of the read, made a positive 31-bit number for every generator
@@ -235,6 +255,17 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
   std::string fileout_final = fileout;
   if(amplicon_fix_mates)
     fileout += ".tmp";
+
+  // the output must not be the input: opening it for writing emptied the input before it was read
+  {
+    struct stat in_st, out_st;
+    if(stat(Amplicon_in_fp,&in_st) == 0){
+      const char *outs[2] = {fileout.c_str(),fileout_final.c_str()};
+      for(int i=0;i<2;i++)
+        if(stat(outs[i],&out_st) == 0 && out_st.st_dev == in_st.st_dev && out_st.st_ino == in_st.st_ino)
+          die("The output file %s is the input file (-a): give another prefix with -o",outs[i]);
+    }
+  }
   const char* filename_out = fileout.c_str();
 
   // the quality profile (-q), for fasta input only: fastq and sam/bam input have qualities
@@ -296,6 +327,14 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
     }
 
     //the header of the input with a @PG line for this run, which has the seed and the generator
+    // the order of the output is that of the input only with one thread and without -indel (which moves
+    // the reads): else a sorted input gives unsorted output, and SO says so (samtools index used to fail)
+    if (hdr != NULL && (threads > 1 || Indel != NULL)){
+      kstring_t so = {0,0,NULL};
+      if(sam_hdr_find_tag_hd(hdr,"SO",&so) == 0 && strcmp(so.s,"unsorted") != 0 && sam_hdr_update_hd(hdr,"SO","unsorted") < 0)
+        die("Could not set SO:unsorted in the header of %s",filename_out);
+      free(so.s);
+    }
     if (hdr != NULL && sam_hdr_add_pg(hdr,"NGSNGS","VN",NGSNGS_VERSION,"CL",command,NULL) < 0) {
       fprintf(stderr, "Error adding the @PG line to the header of %s\n", filename_out);
       exit(1);
@@ -376,6 +415,10 @@ void* AmpliconThreadInitialize(ampliconformat_e OutFormat,const char* Amplicon_i
     pthread_join(mythreads[i], NULL);
     //fprintf(stderr, "Thread %d finished\n", i+1);
   }
+  if(amplicon_skipped_secondary > 0)
+    fprintf(stderr,"\t-> Left out %zu secondary and supplementary records: each read is altered once, as its primary record\n",amplicon_skipped_secondary);
+  if(amplicon_skipped_noseq > 0)
+    fprintf(stderr,"\t-> Left out %zu records without a sequence (SEQ *), which fasta and fastq cannot hold\n",amplicon_skipped_noseq);
 
   // the deamination at the ends of the reads, from all threads
   if(Briggs != NULL){
@@ -735,6 +778,21 @@ void* ProcessBAM(void* args){
       break; // end of the file
     if (ret < -1)
       die("Could not read the amplicon input file: a record is truncated or malformed");
+    // a read is altered once, as its primary record: its secondary and supplementary records used to be
+    // altered on their own, each with other damage, and were extra reads in fasta and fastq
+    if (aln->core.flag & (BAM_FSECONDARY|BAM_FSUPPLEMENTARY)){
+      pthread_mutex_lock(&amplicon_write_mutex);
+      amplicon_skipped_secondary++;
+      pthread_mutex_unlock(&amplicon_write_mutex);
+      continue;
+    }
+    int to_fastx = !(amp_thread_struct->OutFormat==samT || amp_thread_struct->OutFormat==bamT);
+    if (aln->core.l_qseq == 0 && to_fastx){
+      pthread_mutex_lock(&amplicon_write_mutex);
+      amplicon_skipped_noseq++;
+      pthread_mutex_unlock(&amplicon_write_mutex);
+      continue;
+    }
     if (mr != NULL)
       mrand_destroy(mr);
     mr = mrand_alloc(amp_thread_struct->rng_type,amplicon_read_seed(Seed,readno));
@@ -753,6 +811,15 @@ void* ProcessBAM(void* args){
 
     //Create sequence and quality strings
     CreateSeqQualKString(aln, &Sequence, &Quality,ErrProbTypeOffset);
+    // a record without qualities (QUAL *): sam/bam output keeps it so, fastq output gets the quality of
+    // -qs. The missing qualities (0xff) used to be written with 33 added, which is no valid fastq
+    int has_qual = aln->core.l_qseq > 0 && bam_get_qual(aln)[0] != 0xff;
+    if(!has_qual && (amp_thread_struct->OutFormat==fqT || amp_thread_struct->OutFormat==fqgzT)){
+      if(amp_thread_struct->fixqual <= 0)
+        die("Read %s has no qualities (QUAL *): give the quality for fastq output with -qs",bam_get_qname(aln));
+      memset(Quality.s,amp_thread_struct->fixqual+ErrProbTypeOffset,Quality.l);
+      has_qual = 1;
+    }
 
     //Reads aligning to reverse strand is in the orientation of the reference genome, therefore they need to be reverse complemented before altering them
     if((aln->core.flag&BAM_FREVERSE) != 0){
@@ -788,7 +855,7 @@ void* ProcessBAM(void* args){
       // the rates are per base, as in ngsngs, and every read is kept (see ProcessFq)
       double pars[4] = {IndelFuncParam[0],IndelFuncParam[1],IndelFuncParam[2],IndelFuncParam[3]};
       int ops[2] ={0,0};
-      apply_indels(mr,&Sequence,&Quality,ErrProbTypeOffset,pars,0,&IndelCols,NULL,ops);
+      apply_indels(mr,&Sequence,has_qual ? &Quality : NULL,ErrProbTypeOffset,pars,0,&IndelCols,NULL,ops);
       has_indels = (ops[0] > 0) + 2*(ops[1] > 0); // 1 insertions, 2 deletions, 3 both
     }
 
@@ -827,10 +894,16 @@ void* ProcessBAM(void* args){
         cigar = NewCigar.data();
         n_cigar = NewCigar.size();
       }
+      std::vector<uint32_t> MatchCigar;
+      if((ReadDeam || FragMisMatch || has_indels || seq_err) && n_cigar > 0){
+        cigar_eq_to_match(cigar,n_cigar,MatchCigar);
+        cigar = MatchCigar.data();
+        n_cigar = MatchCigar.size();
+      }
 
       // create a BAM record storing our altered sequence read, while keeping some of the information from the original input file
       // (bam_set1 only makes room for the tags; they are copied after it)
-      if(bam_set1(aln_out,qnamelen,formatted_qname,flag,tid,out_pos,mapQ,n_cigar,cigar,mtid,mpos,isize,Sequence.l,Sequence.s,Quality.s,l_aux) < 0)
+      if(bam_set1(aln_out,qnamelen,formatted_qname,flag,tid,out_pos,mapQ,n_cigar,cigar,mtid,mpos,isize,Sequence.l,Sequence.s,has_qual ? Quality.s : NULL,l_aux) < 0)
         die("Could not make the output record of read %s",qname);
       free(formatted_qname);
 
@@ -846,6 +919,11 @@ void* ProcessBAM(void* args){
       }
       if(amp_thread_struct->Indel != NULL){
         uint8_t *tag = bam_aux_get(aln_out,"MC");
+        if(tag != NULL) bam_aux_del(aln_out,tag);
+      }
+      {
+        // the supplementary records SA lists are left out
+        uint8_t *tag = bam_aux_get(aln_out,"SA");
         if(tag != NULL) bam_aux_del(aln_out,tag);
       }
       if(paired){
@@ -867,11 +945,15 @@ void* ProcessBAM(void* args){
       kstring_t thread_out = {0, 0, NULL};  // Initialize kstring_t for the formatted output
       
       // keep the sequence and quality to store the sequences in more simple fasta or fastq formats
+      // the reads of a pair keep their name, with what was changed as a comment after it (as the tag mo
+      // in sam/bam): each mate is changed on its own, so the name with _mod used to differ between them
+      int paired = (aln->core.flag & BAM_FPAIRED) != 0;
+      const char *sep = paired ? " mo:" : "_mod";
       if (amp_thread_struct->OutFormat==faT || amp_thread_struct->OutFormat==fagzT){
-        ksprintf(&thread_out, ">%s_mod%d%d%d%d\n%s\n",qname,ReadDeam,FragMisMatch,has_indels,seq_err,Sequence.s);
+        ksprintf(&thread_out, ">%s%s%d%d%d%d\n%s\n",qname,sep,ReadDeam,FragMisMatch,has_indels,seq_err,Sequence.s);
       }
       else if (amp_thread_struct->OutFormat==fqT || amp_thread_struct->OutFormat==fqgzT){
-        ksprintf(&thread_out, "@%s_mod%d%d%d%d\n%s\n+\n%s\n",qname,ReadDeam,FragMisMatch,has_indels,seq_err,Sequence.s, Quality.s);
+        ksprintf(&thread_out, "@%s%s%d%d%d%d\n%s\n+\n%s\n",qname,sep,ReadDeam,FragMisMatch,has_indels,seq_err,Sequence.s, Quality.s);
       }
       //fprintf(stderr,"TID%d_line%d_%s\t%s\t+\t%s\n", threadid, startLine,seq->name.s, seq->seq.s, seq->qual.s);
       pthread_mutex_lock(&amplicon_write_mutex);
@@ -948,82 +1030,41 @@ int main(int argc,char **argv){
       mypars->CommandRun = cmd.s;
     }
 
-    const char* Amplicon_in = mypars->Amplicon_in_pars;
-    const char* dot = strrchr(Amplicon_in, '.');
-    // Extract the file extension
-    const char* extension = dot + 1;
-    int filetype;
-    // Print the file extension for debugging purposes
-        
-    if (strcmp(extension, "gz") == 0) {
-      BGZF* fp_tmp = bgzf_open(Amplicon_in, "r");
-      if (fp_tmp == NULL){
-        fprintf(stderr,"\t-> Could not open the amplicon input file (-a) '%s'\n",Amplicon_in);
-        exit(1);
-      }
+    if(mypars->Amplicon_in_pars == NULL)
+      die("Give the input file of reads with -a | --amplicon");
+    if(mypars->Amplicon_out_pars == NULL)
+      die("Give the prefix of the output file with -o | --output");
 
-      // an empty or unreadable file leaves ch at 0 and is reported as an unknown format below
-      char ch = 0;
-      if (bgzf_read(fp_tmp, &ch, 1) != 1)
-        ch = 0;
-      if (ch == '>'){
+    // the input format from the content of the file, as htslib detects it (fasta, fastq, sam or bam,
+    // plain or compressed), not from its name: a name without an extension crashed, a file that is not
+    // there crashed for sam/bam, and gzipped sam was read as fastq because it starts with '@'
+    const char* Amplicon_in = mypars->Amplicon_in_pars;
+    int filetype = -1;
+    int compressed = 0;
+    {
+      htsFile *probe = hts_open(Amplicon_in,"r");
+      if(probe == NULL)
+        die("Could not open the amplicon input file (-a) '%s'",Amplicon_in);
+      const htsFormat *fmt = hts_get_format(probe);
+      compressed = fmt->compression != no_compression;
+      if(fmt->format == fasta_format)
         filetype = 0;
-        fprintf(stderr,"\t-> Amplicon mode is chosen with a compressed fasta input file\n");
-        if(mypars->OutFormat == unknownT){
-          mypars->OutFormat = fagzT;
-          fprintf(stderr,"\t-> Without the parameter -f the output fileformat is set to the input (-a) file format\n");
-        }
-      }
-      else if (ch == '@'){
-        fprintf(stderr,"\t-> Amplicon mode is chosen with a compressed fastq input file\n");
+      else if(fmt->format == fastq_format)
         filetype = 1;
-        if(mypars->OutFormat == unknownT){
-          mypars->OutFormat = fqgzT;
-          fprintf(stderr,"\t-> Without the parameter -f the output fileformat is set to the input (-a) file format\n");
-        }
-      }
-      else {
-        fprintf(stderr,"Unknown file format");
-        bgzf_close(fp_tmp);
-        exit(1);
-      }
-      bgzf_close(fp_tmp);
-    }
-    else if (strcmp(extension, "fa") == 0 || strcmp(extension, "fas") == 0 || strcmp(extension, "fasta") == 0){
-      filetype = 0;
-      fprintf(stderr,"\t-> Amplicon mode is chosen with a fasta input file\n");
+      else if(fmt->format == sam || fmt->format == bam)
+        filetype = 2;
+      int is_bam = fmt->format == bam;
+      hts_close(probe);
+      if(filetype < 0)
+        die("The amplicon input file (-a) '%s' is not fasta, fastq, sam or bam (also gzipped)",Amplicon_in);
+      const char *names[3] = {"fasta","fastq","Sequence Alignment/Map format"};
+      fprintf(stderr,"\t-> Amplicon mode is chosen with a %s%s input file\n",compressed && filetype < 2 ? "compressed " : "",names[filetype]);
       if(mypars->OutFormat == unknownT){
-        mypars->OutFormat = faT;
+        if(filetype == 0) mypars->OutFormat = compressed ? fagzT : faT;
+        else if(filetype == 1) mypars->OutFormat = compressed ? fqgzT : fqT;
+        else mypars->OutFormat = is_bam ? bamT : samT;
         fprintf(stderr,"\t-> Without the parameter -f the output fileformat is set to the input (-a) file format\n");
       }
-    }
-    else if (strcmp(extension, "fq") == 0 || strcmp(extension, "fastq") == 0){
-      fprintf(stderr,"\t-> Amplicon mode is chosen with a fastq input file\n");
-      filetype = 1;
-      if(mypars->OutFormat == unknownT){
-        mypars->OutFormat = fqT;
-        fprintf(stderr,"\t-> Without the parameter -f the output fileformat is set to the input (-a) file format\n");
-      }
-    }
-    else if (strcmp(extension, "sam") == 0){
-      fprintf(stderr,"\t-> Amplicon mode is chosen with a Sequence Alignment/Map format input file\n");
-      filetype = 2;
-      if(mypars->OutFormat == unknownT){
-        mypars->OutFormat = samT;
-        fprintf(stderr,"\t-> Without the parameter -f the output fileformat is set to the input (-a) file format\n");
-      }
-    }
-    else if (strcmp(extension, "bam") == 0){
-      fprintf(stderr,"\t-> Amplicon mode is chosen with a Sequence Alignment/Map format input file\n");
-      filetype = 2;
-      if(mypars->OutFormat == unknownT){
-        mypars->OutFormat = bamT;
-        fprintf(stderr,"\t-> Without the parameter -f the output fileformat is set to the input (-a) file format\n");
-      }
-    }
-    else {
-      fprintf(stderr,"Unknown file format");
-      exit(1);
     }
 
     if(mypars->OutFormat == faT){fprintf(stderr,"\t-> Amplicon mode is chosen with a fasta output file\n");}

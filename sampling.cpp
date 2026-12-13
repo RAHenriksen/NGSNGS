@@ -215,7 +215,13 @@ void* Sampling_threads(void *arg) {
       draws_without_read = 0;
     }
     else if(++draws_without_read >= MAX_DRAWS_WITHOUT_READ)
+    {
+      // the reasons a fragment gives no read: N, and with -indel deletions that leave it too short
+      // (DelProb 1 deletes all but one base); the message used to blame the N only
+      if(struct_obj->DoIndel)
+        die("No read in %d fragments in a row: the reference (or the regions of -bed) is all or nearly all N, or the deletions of -indel leave the reads shorter than %d bases. Fragments with N at both ends, reads with more than %.0f%% N and reads shorter than %d bases are discarded.",MAX_DRAWS_WITHOUT_READ,MIN_READ_LENGTH,MAX_N_FRACTION*100,MIN_READ_LENGTH);
       die("No read in %d fragments in a row: the reference (or the regions of -bed) is all or nearly all N. Fragments with N at both ends and reads with more than %.0f%% N are discarded.",MAX_DRAWS_WITHOUT_READ,MAX_N_FRACTION*100);
+    }
 
     //sample fragmentlength
     int fraglength = 0;

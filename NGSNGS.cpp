@@ -265,14 +265,26 @@ int main(int argc,char **argv){
     }
     else if (size_dist != NULL){
       // -ld <Name,par1[,par2]>
+      // split at every comma, so an empty field (Norm,100,,20 or a trailing comma) is a parameter too;
+      // the parameters are numbers as a whole (atof read 100x as 100), and those of Uni integers (40.9
+      // was cut to 40, while the mean printed was of 40.9)
       char* dist_param = strdup(size_dist);
-      char* dist = strtok(dist_param,",");
-      char* tok1 = strtok(NULL,",");
-      char* tok2 = strtok(NULL,",");
-      char* tok3 = strtok(NULL,",");
+      char* fields[4] = {NULL,NULL,NULL,NULL};
+      int nfields = 0;
+      for(char *f = dist_param; f != NULL && nfields < 4; nfields++){
+        fields[nfields] = f;
+        char *comma = strchr(f,',');
+        if(comma) *comma = '\0';
+        f = comma ? comma+1 : NULL;
+      }
+      char* dist = fields[0];
+      char* tok1 = fields[1];
+      char* tok2 = fields[2];
+      char* tok3 = fields[3];
       int npar = (tok1 != NULL) + (tok2 != NULL);
-      dist_par1 = tok1 ? atof(tok1) : 0;
-      dist_par2 = tok2 ? atof(tok2) : 0;
+      int uniform = dist != NULL && strcasecmp(dist,"Uni")==0;
+      dist_par1 = tok1 ? (uniform ? (double) parse_integer("-ld Uni",tok1) : parse_number("-ld",tok1)) : 0;
+      dist_par2 = tok2 ? (uniform ? (double) parse_integer("-ld Uni",tok2) : parse_number("-ld",tok2)) : 0;
 
       int needpar = 0;
       int valid = 0;

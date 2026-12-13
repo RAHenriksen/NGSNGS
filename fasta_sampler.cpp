@@ -197,13 +197,22 @@ fasta_sampler *fasta_sampler_alloc_subset(const char *fa,const char *SpecificChr
   
   int at = 0;
   // Fetch and store sequence names, lengths, and actual sequences for the desired subset defined in the vector
+  // a name not in the reference is skipped with a warning, and a name given twice is used once. The
+  // names used to be looked up at the index in the list instead of the index of the kept ones, which
+  // crashed after a name that is not in the reference, and a name given twice was sampled twice as often
   for(int i=0;i<(int)SubsetChr.size();i++){
-    if(faidx_has_seq(fs->fai, SubsetChr[i])){
-      fs->seqs_names[at] = strdup(SubsetChr[i]);
-      fs->seqs[at] = fai_fetch(fs->fai,fs->seqs_names[i],fs->seqs_l+at);
-      fs->char2idx[fs->seqs_names[i]] = at;
-      at++;
+    if(!faidx_has_seq(fs->fai, SubsetChr[i])){
+      fprintf(stderr,"\t-> Warning: %s of -chr is not in the reference, it is skipped\n",SubsetChr[i]);
+      continue;
     }
+    if(fs->char2idx.find(SubsetChr[i]) != fs->char2idx.end()){
+      fprintf(stderr,"\t-> Warning: %s is given more than once with -chr, it is used once\n",SubsetChr[i]);
+      continue;
+    }
+    fs->seqs_names[at] = strdup(SubsetChr[i]);
+    fs->seqs[at] = fai_fetch(fs->fai,fs->seqs_names[at],fs->seqs_l+at);
+    fs->char2idx[fs->seqs_names[at]] = at;
+    at++;
   }
   fs->nref = at;
   

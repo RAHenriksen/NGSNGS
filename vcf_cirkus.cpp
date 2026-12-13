@@ -65,9 +65,12 @@ int vcf_reader_next(vcf_reader *vr){
   while(bcf_read(vr->fp,vr->hdr,vr->rec)==0){
     bcf_unpack(vr->rec, BCF_UN_ALL);
 
+    // a record without genotypes (no GT in FORMAT) is skipped; it used to fail an assertion
     int ngt = bcf_get_genotypes(vr->hdr, vr->rec, &vr->gt_arr, &vr->ngt_arr);
-    assert(ngt>0);
-    assert((ngt % vr->nsamples)==0);
+    if(ngt <= 0 || (ngt % vr->nsamples) != 0){
+      fprintf(stderr,"\t-> No genotype (GT) for pos: %ld will skip\n",(long)vr->rec->pos+1);
+      continue;
+    }
     vr->ploidy = ngt/vr->nsamples;
     vr->gt = vr->gt_arr + vr->ploidy*vr->sample;
 
@@ -437,81 +440,66 @@ int extend_fasta_sampler(fasta_sampler *fs,int fs_chr_idx,int ploidy,const char*
   @param fs_chr_idx: The index of the chromosome to be extended in the `fasta_sampler`.
   @param ploidy: The desired ploidy level for the chromosome.
 
+  The copies are made as the chromosome has more copies in a record than before, so the ploidy may go up
+  along a chromosome (a haploid chrX with diploid PAR records): the copies are added then. This used to
+  fail an assertion. The copies are of the unchanged reference; the variants are applied to them later.
  */
 
-  if(ploidy ==1){
-    // Ploidy is haploid; check if chromosome is already in the map
-    ploidymap::iterator it = fs->pldmap.find(fs_chr_idx);
-    if(it!=fs->pldmap.end()){
-      // Chromosome is already present, no extension needed
-      return 0;
-    }
-
-    // Create a new ploidy map entry for haploid chromosomes
-    int *pldmap = new int[5];
-    pldmap[0]=fs_chr_idx;
-    pldmap[1]=pldmap[2]=pldmap[3]=pldmap[4]=-1;
-    fs->pldmap[fs_chr_idx] = pldmap;
-    return 0;
-  }
-
-  // Check if all required ploidy levels are already present
-  int isThere  = 1;
-  char buf[1024];
-  for(int i=1;i<ploidy;i++){
-    snprintf(buf,1024,"%s_%s_allele_%d",fs->seqs_names[fs_chr_idx],sample_name,i);
-    char2int::iterator it= fs->char2idx.find(buf);
-    if(it==fs->char2idx.end())
-      isThere  = 0;
-  }
-  if(isThere == 0){
-    // Will duplicate chromosomes to emulate parental chromosomes
-    int nref = fs->nref+ploidy-1;
-    char **seqs = (char**) new char*[nref];
-    char **seqs_names = (char**) new char*[nref];
-    int *seqs_l = new int[nref];
-    int *realnameidx = new int[nref];
-    int *pldmap = new int[5];
-
-    // Copy existing sequences and metadata
-    for(int i=0;i<fs->nref;i++){
-      seqs[i] = fs->seqs[i];
-      seqs_names[i] = fs->seqs_names[i];
-      seqs_l[i] =fs->seqs_l[i];
-      realnameidx[i] = fs->realnameidx[i];
-    }
-  
-    // Free original fasta_sampler object
-    delete [] fs->seqs;
-    delete [] fs->seqs_names;
-    delete [] fs->seqs_l;
-    delete [] fs->realnameidx;
-
-    // Update `fasta_sampler` with new arrays
-    fs->seqs = seqs;
-    fs->seqs_names = seqs_names;
-    fs->seqs_l = seqs_l;
-    fs->realnameidx = realnameidx;
-
-    // Create and extend the fasta_sampler object with the new ploidy levels
-    ploidymap::iterator it = fs->pldmap.find(fs_chr_idx);
-    assert(it==fs->pldmap.end());
+  // the copies so far: pldmap[k] is the index in fs of copy k, -1 for none
+  ploidymap::iterator it = fs->pldmap.find(fs_chr_idx);
+  int *pldmap;
+  int have = 0;
+  if(it == fs->pldmap.end()){
+    pldmap = new int[MAX_PLOIDY];
     pldmap[0] = fs_chr_idx;
-    for(int i=1;i<ploidy;i++) {
-      snprintf(buf,1024,"%s_%s_allele_%d",fs->seqs_names[fs_chr_idx],sample_name,i);
-      fs->seqs[fs->nref+i-1] = strdup(seqs[fs_chr_idx]);
-      fs->seqs_names[fs->nref+i-1] = strdup(buf);
-      fs->seqs_l[fs->nref+i-1] = fs->seqs_l[fs_chr_idx];
-      fs->char2idx[fs->seqs_names[fs->nref+i-1]] =fs->nref+i-1;
-      // the copy is its own @SQ line (the header lists every sequence of fs): its reads used to get the
-      // RNAME of the first copy, at the coordinates of their own
-      fs->realnameidx[fs->nref+i-1] = fs->nref+i-1;
-      pldmap[i] = fs->nref+i-1;
-    }
-    fs->pldmap[fs_chr_idx]  = pldmap;
-    fs->nref = nref;
-    
+    for(int k=1;k<MAX_PLOIDY;k++)
+      pldmap[k] = -1;
+    fs->pldmap[fs_chr_idx] = pldmap;
+    have = 1;
   }
+  else{
+    pldmap = it->second;
+    while(have < MAX_PLOIDY && pldmap[have] != -1)
+      have++;
+  }
+  if(ploidy <= have)
+    return 0;
+
+  // room for the new copies
+  int nref = fs->nref+ploidy-have;
+  char **seqs = new char*[nref];
+  char **seqs_names = new char*[nref];
+  int *seqs_l = new int[nref];
+  int *realnameidx = new int[nref];
+  for(int i=0;i<fs->nref;i++){
+    seqs[i] = fs->seqs[i];
+    seqs_names[i] = fs->seqs_names[i];
+    seqs_l[i] = fs->seqs_l[i];
+    realnameidx[i] = fs->realnameidx[i];
+  }
+  delete [] fs->seqs;
+  delete [] fs->seqs_names;
+  delete [] fs->seqs_l;
+  delete [] fs->realnameidx;
+  fs->seqs = seqs;
+  fs->seqs_names = seqs_names;
+  fs->seqs_l = seqs_l;
+  fs->realnameidx = realnameidx;
+
+  char buf[1024];
+  for(int k=have;k<ploidy;k++){
+    int at = fs->nref+k-have;
+    snprintf(buf,1024,"%s_%s_allele_%d",fs->seqs_names[fs_chr_idx],sample_name,k);
+    fs->seqs[at] = strdup(fs->seqs[fs_chr_idx]);
+    fs->seqs_names[at] = strdup(buf);
+    fs->seqs_l[at] = fs->seqs_l[fs_chr_idx];
+    fs->char2idx[fs->seqs_names[at]] = at;
+    // the copy is its own @SQ line (the header lists every sequence of fs): its reads used to get the
+    // RNAME of the first copy, at the coordinates of their own
+    fs->realnameidx[at] = at;
+    pldmap[k] = at;
+  }
+  fs->nref = nref;
   return 0;
 }
 

@@ -1,3 +1,4 @@
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -96,11 +97,13 @@ static int fraglen_draw_once(fraglen_t *sf){
   case 0: return sf->FixLength;
   case 1: return sf->Frag_len[fraglen_bin(sf->Frequency,0,sf->noRow-1,mrand_pop(sf->mr))];
   case 2: return mrand_uniform_int(sf->mr,(int)sf->par1,(int)sf->par2);
-  case 3: return (int) mrand_normal(sf->mr,sf->par1,sf->par2);
-  case 4: return (int) mrand_lognormal(sf->mr,sf->par1,sf->par2);
+  // the continuous distributions are rounded to the nearest length: cutting the decimals off made the
+  // lengths 0.5 nt shorter on average than the distribution
+  case 3: return (int) lround(mrand_normal(sf->mr,sf->par1,sf->par2));
+  case 4: return (int) lround(mrand_lognormal(sf->mr,sf->par1,sf->par2));
   case 5: return mrand_poisson(sf->mr,sf->par1);
-  case 6: return (int) mrand_exponential(sf->mr,sf->par1);
-  case 7: return (int) mrand_gamma(sf->mr,sf->par1,sf->par2);
+  case 6: return (int) lround(mrand_exponential(sf->mr,sf->par1));
+  case 7: return (int) lround(mrand_gamma(sf->mr,sf->par1,sf->par2));
   }
   fprintf(stderr,"\t-> Unknown fragment length type %d\n",sf->type);
   exit(1);

@@ -128,10 +128,26 @@ char NtComp[5] = {'T', 'G', 'C', 'A','N'};
 
 const char *bass = "ACGTN";
 
+// the complement of every IUPAC code, in the case of the base; anything else becomes N. The complement
+// used to go through refToInt (A C G T N), which turned the other IUPAC codes into N and lower case into
+// upper case, so a soft-masked or ambiguous base changed when a read was reverse complemented
+static struct nt_complement_table{
+  char c[256];
+  nt_complement_table(){
+    for(int i=0;i<256;i++)
+      c[i] = 'N';
+    const char *from = "ACGTRYKMSWBVDHN", *to = "TGCAYRMKSWVBHDN";
+    for(int i=0;from[i];i++){
+      c[(unsigned char)from[i]] = to[i];
+      c[(unsigned char)tolower((unsigned char)from[i])] = tolower((unsigned char)to[i]);
+    }
+  }
+} nt_complement;
+
 void Complement(char* seq) {
   // Complement input sequence in place
   for (; *seq; ++seq) {
-    *seq = NtComp[refToInt[(unsigned char)*seq]];
+    *seq = nt_complement.c[(unsigned char)*seq];
   }
 }
 
@@ -181,7 +197,7 @@ void Complement_k(kstring_t* seq) {
   // Complement input sequence in place with kstring_t structure
   char *s = seq->s;
   for (; *s; ++s) {
-    *s = NtComp[refToInt[(unsigned char)*s]];
+    *s = nt_complement.c[(unsigned char)*s];
   }
 }
 
