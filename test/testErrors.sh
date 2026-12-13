@@ -82,8 +82,9 @@ expect_fail "-indel not a number"           -i ${IN} -l 100 -indel 0.05,0.1,0.1,
 expect_fail "-m Roche454 and -mf"           -i ${IN} -l 100 -m Roche454,0.024,0.36,0.68,0.0097 -mf ../../data/damage/misincorporation.txt.gz $B
 # a -mf file is 8 blocks of the same number of lines of four frequencies; others used to be read
 # out of order, or past the end of the array
-zcat ../../data/damage/misincorporation.txt.gz | head -n 119 > ErrMF_Lines.txt
-zcat ../../data/damage/misincorporation.txt.gz | sed '5s/.*/0.9\tx/' > ErrMF_Line.txt
+# (gzip -dc, not zcat, which on macOS reads only .Z files; awk, as BSD sed has no \t)
+gzip -dc ../../data/damage/misincorporation.txt.gz | head -n 119 > ErrMF_Lines.txt
+gzip -dc ../../data/damage/misincorporation.txt.gz | awk 'NR==5{print "0.9\tx"; next} {print}' > ErrMF_Line.txt
 MSG="not 8 blocks" expect_fail "-mf not 8 blocks of lines"   -i ${IN} -l 100 -mf ErrMF_Lines.txt $B
 MSG="needs four frequencies" expect_fail "-mf line without four numbers" -i ${IN} -l 100 -mf ErrMF_Line.txt $B
 # -m3 and -Dumpm3 have been removed; they say how to convert a metaDMG matrix instead
