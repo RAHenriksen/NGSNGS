@@ -8,7 +8,7 @@ see [Amplicon simulation](amplicon.md). Run examples from the repository root.
 [Required options](#required-options) · [Regions](#regions) · [Mutations and variants](#mutations-and-variants) · [Read modifications](#read-modifications) · [Read settings](#read-settings) · [Threads and seed](#threads-and-seed) · [Examples](#examples)
 
 ~~~~text
-Next Generation Simulator for Next Generation Sequencing Data version v0.9.3
+Next Generation Simulator for Next Generation Sequencing Data version v0.9.4
 
 Usage
 ./ngsngs [options] -i <input_reference.fa> -r/-c <SE reads, PE pairs or mean depth> -l/-lf/-ld <fixed length, length file or length distribution> -seq <SE/PE> -f <output format> -o <output name prefix>

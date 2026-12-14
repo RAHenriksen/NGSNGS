@@ -1,6 +1,23 @@
-# Changes since publication
+# Changelog
 
-This section summarizes changes to NGSNGS since the original publication in January 2023. See the [option reference](docs/options.md) for usage.
+## v0.9.4 (2026-12-14)
+
+Runs of v0.9.3 cannot be repeated exactly: with the same seed, v0.9.4 gives other reads (same distributions).
+
+* **Random numbers.** The default generator is xoshiro256+ (`-rng 5`) on all platforms. Without `-s` the seed comes from the time and the process ID; it is printed and written to the `@PG` line. Mutations and fragment lengths have their own random streams, independent of the fragment starts.
+* **Options.** Unknown, duplicate, conflicting or out-of-range options stop with an error and exit status 1. `-incl`/`-excl` are now `-bed`/`-bed-complement` (without flanks), and `--capture`/`-linkage` are replaced by `-vcf -flanking N`. `-m3` and `-Dumpm3` are removed.
+* **Sequence modifications.** ngsngs and amplicon share one implementation of `-indel`, `-mf`, `-m`, qualities and sequencing errors. `-indel` InsProb and DelProb are rates per base. Quality profiles are read as cumulative, and their error probabilities (line 2) are used.
+* **Fragments and reads.** No upper limit on the fragment length. Uniform fragment starts near linear contig ends. `-ld` lengths are rounded, and `-lf` files must end at 1. Reads with up to 5% N (`N` or `n`) are kept.
+* **SAM/BAM/CRAM.** Indels are in the CIGAR, reads with no aligned bases are unmapped, pairs are flagged as proper pairs, `-circ` chromosomes are marked `TP:circular` with POS and PNEXT within 1..LN, and `-na` writes valid unmapped records.
+* **VCF.** Variants are added with `-bed` and `-bed-complement`, unsupported ALT alleles are skipped, and a REF that does not match the reference stops the run.
+* **amplicon.** Reads the format from the file content, keeps the tags and names of sam/bam records, sets the mate fields after `-indel`, and writes fasta/fastq input to sam/bam as unmapped records.
+* **Safety.** Outputs may not overwrite inputs or each other. An interrupted run exits 128 + the signal number and reports that the output may be incomplete.
+* **Build.** `make` builds ngsngs, amplicon and the misc tools; htslib's optional libraries (e.g. libcurl) are no longer required. `misc/VCFtoBED` is removed.
+* **Documentation.** The README is short, with guides in `docs/`.
+
+## Changes since publication
+
+This section summarizes changes to NGSNGS since the original publication in January 2023 (up to v0.9.4). See the [option reference](docs/options.md) for usage.
 
 * Fixed quality score (-qs): creating one fixed quality score with identical sequencing error for each nucleotide.
 * Circular simulation mode (-circ): enable the possibility of simulating sequencing reads crossing the reference genome end coordinate - to simulate bacterial or mitochondria amongst others
