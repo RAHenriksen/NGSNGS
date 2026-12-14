@@ -142,6 +142,8 @@ void* Sampling_threads(void *arg) {
   size_t BriggsCap = 0;
   if(struct_obj->DoNonBiotin)
     BriggsCap = grow_all_zeroed(BriggsBufs,4,0,INITIAL_BUFFER_SIZE);
+  // -meth/-udg: the methylated C of the molecule (methylation.h)
+  std::vector<unsigned char> MethMask;
 
   // a read is at most the fragment (or the cycle length when padded with a poly-N tail) plus an adapter
   size_t AdapterLen = 0;
@@ -317,6 +319,20 @@ void* Sampling_threads(void *arg) {
     // strncpy does not terminate a full copy, and indels on an earlier fragment can leave bytes after its end
     FragmentSequence[fraglength] = '\0';
 
+    // -meth: the bases next to the fragment in the genome, so a C or G at its ends can be part of a CpG
+    // ('N' at the ends of a linear sequence or region)
+    char flank_before = 'N', flank_after = 'N';
+    if(struct_obj->Meth){
+      if(posB > 0)
+        flank_before = chrseq[posB-1];
+      else if(struct_obj->simmode == 1)
+        flank_before = chrseq[chr_end-1];
+      if((size_t)posE < chr_end)
+        flank_after = chrseq[posE];
+      else if(struct_obj->simmode == 1)
+        flank_after = chrseq[posE-chr_end];
+    }
+
     int skipread = 0; // Initialize skipread to 0
 
     // assuming original fragments with N at first and last position is more likely to originate from heterochromatin regions fully consisting of N
@@ -377,6 +393,9 @@ void* Sampling_threads(void *arg) {
     if (strandR1 == 1){
       // 5' -------> REV -------> 3'
       ReversComplement(FragmentSequence);
+      char b = complement_base(flank_after);
+      flank_after = complement_base(flank_before);
+      flank_before = b;
     }
 
     // Mismatch matrix input file (-mf): its 5' and 3' rows are for the ends of the molecule,
@@ -395,6 +414,15 @@ void* Sampling_threads(void *arg) {
     //Simulate postmortem damage
     int ReadDeam = 0;
     char undamaged_first[4], undamaged_last[4]; // the ends of each product before the damage
+    char undamaged_second[4], undamaged_second_last[4]; // the bases next to them, for the CpG of -meth
+    // -meth/-udg: the methylated C of the molecule as it is damaged
+    const unsigned char *meth_mask = NULL;
+    if(struct_obj->Meth && (struct_obj->DoNonBiotin || struct_obj->DoBiotin)){
+      if(MethMask.size() < (size_t)fragmentLength)
+        MethMask.resize(fragmentLength);
+      methylation_mask(FragmentSequence,fragmentLength,flank_before,flank_after,struct_obj->Meth->fraction,rand_alloc,MethMask.data());
+      meth_mask = MethMask.data();
+    }
     int Groupshift = 0;
     int FragTotal = 4;
     int iter = 1; //iterating through all fragments
@@ -417,7 +445,7 @@ void* Sampling_threads(void *arg) {
         struct_obj->BriggsParam[0],
         struct_obj->BriggsParam[1],
         struct_obj->BriggsParam[2],
-        struct_obj->BriggsParam[3],rand_alloc,FragRes);
+        struct_obj->BriggsParam[3],rand_alloc,FragRes,struct_obj->Meth,meth_mask);
       // the ends of the four products before the damage: F0 and F2 are the molecule as FragmentSequence
       // is (on strand strandR1), F1 and F3 its reverse complement (the other strand)
       char first = FragmentSequence[0], last = FragmentSequence[fragmentLength-1];
@@ -425,6 +453,11 @@ void* Sampling_threads(void *arg) {
       undamaged_last[0] = undamaged_last[2] = last;
       undamaged_first[1] = undamaged_first[3] = complement_base(last);
       undamaged_last[1] = undamaged_last[3] = complement_base(first);
+      char second = FragmentSequence[1], second_last = FragmentSequence[fragmentLength-2];
+      undamaged_second[0] = undamaged_second[2] = second;
+      undamaged_second_last[0] = undamaged_second_last[2] = second_last;
+      undamaged_second[1] = undamaged_second[3] = complement_base(second_last);
+      undamaged_second_last[1] = undamaged_second_last[3] = complement_base(second);
       
       if (struct_obj->Duplicates == 1){
         //keep one fragment out of the 4 possible
@@ -443,8 +476,10 @@ void* Sampling_threads(void *arg) {
       FragRes[0] = FragmentSequence;
       undamaged_first[0] = FragmentSequence[0];
       undamaged_last[0] = FragmentSequence[fragmentLength-1];
+      undamaged_second[0] = fragmentLength > 1 ? FragmentSequence[1] : 'N';
+      undamaged_second_last[0] = fragmentLength > 1 ? FragmentSequence[fragmentLength-2] : 'N';
       ReadDeam = briggs_roche(FragRes[0],fragmentLength,struct_obj->BriggsParam[0],struct_obj->BriggsParam[1],
-                               struct_obj->BriggsParam[2],struct_obj->BriggsParam[3],rand_alloc);
+                               struct_obj->BriggsParam[2],struct_obj->BriggsParam[3],rand_alloc,struct_obj->Meth,meth_mask);
     }
     else{
       // This is for the none-deaminated data if we want PCR duplicates. Consider extending this to be probability of duplicate - check it works
@@ -488,6 +523,9 @@ void* Sampling_threads(void *arg) {
       // the deamination at the ends of the molecules that are written out
       if(struct_obj->DoNonBiotin || struct_obj->DoBiotin)
         count_end_damage(&struct_obj->EndDamage,undamaged_first[FragNo],undamaged_last[FragNo],FragRes[FragNo],fragmentLength);
+      if(struct_obj->Meth && (struct_obj->DoNonBiotin || struct_obj->DoBiotin))
+        count_end_damage_cpg(&struct_obj->EndDamage,undamaged_first[FragNo],undamaged_second[FragNo],
+                             undamaged_second_last[FragNo],undamaged_last[FragNo],FragRes[FragNo],fragmentLength);
       
       //generating sam output information
       int SamFlags[2] = {-1,-1}; //flag[0] is for read1, flag[1] is for read2

@@ -187,16 +187,41 @@ void count_end_damage(end_damage_t *d,char first,char last,const char *seq,size_
   }
 }
 
+void count_end_damage_cpg(end_damage_t *d,char first,char second,char second_last,char last,const char *seq,size_t len){
+  if(len < 2)
+    return;
+  if(toupper((unsigned char)first) == 'C' && toupper((unsigned char)second) == 'G'){
+    d->c5cpg++;
+    d->ct5cpg += toupper((unsigned char)seq[0]) == 'T';
+  }
+  if(toupper((unsigned char)last) == 'G' && toupper((unsigned char)second_last) == 'C'){
+    d->g3cpg++;
+    d->ga3cpg += toupper((unsigned char)seq[len-1]) == 'A';
+  }
+}
+
 void add_end_damage(end_damage_t *sum,const end_damage_t *d){
   sum->c5 += d->c5;
   sum->ct5 += d->ct5;
   sum->g3 += d->g3;
   sum->ga3 += d->ga3;
+  sum->c5cpg += d->c5cpg;
+  sum->ct5cpg += d->ct5cpg;
+  sum->g3cpg += d->g3cpg;
+  sum->ga3cpg += d->ga3cpg;
 }
 
-void print_end_damage(const end_damage_t *d){
+static double percent(size_t n,size_t of){
+  return of ? 100.0*n/of : 0.0;
+}
+
+void print_end_damage(const end_damage_t *d,int cpg){
   fprintf(stderr,"\t-> Deamination at the first base (5'): C>T %.2f%% of %zu C; at the last base (3'): G>A %.2f%% of %zu G\n",
-          d->c5 ? 100.0*d->ct5/d->c5 : 0.0,d->c5,d->g3 ? 100.0*d->ga3/d->g3 : 0.0,d->g3);
+          percent(d->ct5,d->c5),d->c5,percent(d->ga3,d->g3),d->g3);
+  if(cpg)
+    fprintf(stderr,"\t-> Of those in CpG: C>T %.2f%% of %zu C and G>A %.2f%% of %zu G; outside CpG: C>T %.2f%% of %zu C and G>A %.2f%% of %zu G\n",
+            percent(d->ct5cpg,d->c5cpg),d->c5cpg,percent(d->ga3cpg,d->g3cpg),d->g3cpg,
+            percent(d->ct5-d->ct5cpg,d->c5-d->c5cpg),d->c5-d->c5cpg,percent(d->ga3-d->ga3cpg,d->g3-d->g3cpg),d->g3-d->g3cpg);
 }
 
 void reverseChar(char* str,int length) {

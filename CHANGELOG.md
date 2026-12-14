@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+* **Methylation and UDG treatment** (#26). With `-m`, `-meth F[,Ds,Dd]` methylates a fraction of the CpG, optionally with their own deamination rates, and `-udg full|half` removes the C>T of unmethylated C as UDG treatment does. The log splits the deamination at the ends into CpG and other C. Without the options the reads are unchanged. See [Methylation and UDG treatment](docs/simulation.md#methylation-and-udg-treatment).
+
 ## v0.9.4 (2026-12-14)
 
 Runs of v0.9.3 cannot be repeated exactly: with the same seed, v0.9.4 gives other reads (same distributions).

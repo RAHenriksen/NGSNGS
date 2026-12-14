@@ -2,7 +2,7 @@
 
 [NGSNGS](../README.md) · [Documentation index](../README.md#documentation)
 
-[Read count and mean depth](#read-count-and-mean-depth) · [Variants and alignments](#variants-and-alignments) · [Indel dump](#indel-dump) · [Output files](#options-output-files-and-interruptions) · [Read ID](#read-id)
+[Read count and mean depth](#read-count-and-mean-depth) · [Variants and alignments](#variants-and-alignments) · [Methylation and UDG](#methylation-and-udg-treatment) · [Indel dump](#indel-dump) · [Output files](#options-output-files-and-interruptions) · [Read ID](#read-id)
 
 ## Choosing a start position
 
@@ -68,6 +68,41 @@ If an insertion fills a read and leaves no aligned bases, NGSNGS retains
 the read as unmapped with CIGAR `*` and MAPQ 0. If its mate maps, the
 unmapped read is placed at that mate's position. Both records have TLEN 0
 and the proper-pair flag cleared. Explicit `-na` output uses MAPQ 255.
+
+## Methylation and UDG treatment
+
+With `-m`, every C deaminates with the rates of the damage model. In ancient
+DNA a methylated C (5mC, nearly always in CpG) deaminates to T and an
+unmethylated C to U. Without UDG treatment both are read as T. UDG removes U
+but not T, so after UDG treatment only the C>T of methylated CpG are left.
+
+* `-meth F` methylates each CpG of a molecule with probability `F`, on both
+  strands together. C outside CpG are unmethylated. `-meth F,Ds,Dd` gives 5mC
+  its own deamination rates in single- and double-stranded parts. Otherwise
+  5mC uses the `Delta_s` and `Delta_d` of `-m`.
+* `-udg full` removes the C>T of every unmethylated C. `-udg half` keeps those
+  at the first and last base of each strand, as partial UDG treatment does.
+  Strand breaks at the removed U are not simulated. `-udg` without `-meth`
+  treats every C as unmethylated.
+* NGSNGS decides whether a C or G at a fragment end is part of a CpG from the
+  neighbouring reference base. At the ends of a linear contig or of a `-bed`
+  region the neighbour is unknown and the base counts as outside CpG.
+  The CpG are found on the molecule as it is damaged, after `-vcf`, `-mr`,
+  `-v`, `-indel` and `-mf`.
+* The log reports the C>T at the first base and G>A at the last base in and
+  outside CpG, e.g. `-> Of those in CpG: C>T 10.73% of 23942 C ...`.
+* Without `-meth` and `-udg` the reads are the same as before. `-meth 1` with
+  the rates of `-m` also gives the same reads as no `-meth`.
+* amplicon does not have `-meth` and `-udg`, as its reads have no reference
+  context.
+
+For example, a partially UDG-treated library from a sample with 70% of CpG
+methylated:
+
+```bash
+./ngsngs -i data/reference/mycobacterium_leprae.fa.gz -r 10000 -l 60 -seq SE -f fa \
+    -m Illumina,0.024,0.36,0.68,0.0097 -meth 0.7 -udg half -o methylated
+```
 
 ## Indel dump
 

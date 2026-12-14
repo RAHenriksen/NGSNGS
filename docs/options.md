@@ -131,6 +131,11 @@ Postmortem damage (PMD) - Deamination:
 		 Delta_d: PMD rate in double-strand regions.
 		 e.g -m Illumina,0.024,0.36,0.68,0.0097
 
+	-meth | --methylation: 		 With -m, the fraction of CpG that is methylated (5mC), from 0 to 1. A 5mC deaminates to T, other C to U.
+		 <fraction> || <fraction,Delta_s,Delta_d> 	 Optionally with the deamination rates of 5mC (default those of -m), e.g. -meth 0.7
+	-udg | --udg: 		 With -m, UDG treatment, which removes U but not T: only 5mC keep their C>T.
+		 <full> 		 The C>T of unmethylated C are removed.
+		 <half> 		 As full, but the C>T at the first and last base of each strand are kept (partial UDG).
 	-dup | --duplicates: 		 Reads per molecule with -m Illumina, from its four products (F0-F3):
 		 <1,2,4> 		 1 (default) one of them, 2 the two of one strand, 4 all four.
 
