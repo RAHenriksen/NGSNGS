@@ -2,8 +2,10 @@
 #include "mrand.h"
 #include "methylation.h"
 
-int briggs_roche(char *seq,int L,double nv,double lambda,double delta_s,double delta_d,mrand_t *mr,
-                 const methylation_t *meth,const unsigned char *mask){
+// METH is whether meth is given: without it the loops are those of the model without -meth/-udg
+template<bool METH>
+static int briggs_roche_impl(char *seq,int L,double nv,double lambda,double delta_s,double delta_d,mrand_t *mr,
+                             const methylation_t *meth,const unsigned char *mask){
   /*
   briggs_roche - the Briggs et al. 2007 damage model for Roche 454 libraries, -m Roche454, where the
   strands are separated with biotin and only one strand of each molecule is sequenced: deaminates seq
@@ -44,15 +46,15 @@ int briggs_roche(char *seq,int L,double nv,double lambda,double delta_s,double d
 
   // every position is looked at once, before it is changed, so no copy of the sequence is needed
   for (int i = 0; i < left_overhang; i++){
-    if ((seq[i] == 'C' || seq[i] == 'c') && mrand_pop(mr) < meth_rate(meth,mask,i,METH_TOP,delta_s,1)
-        && meth_kept(meth,mask,i,METH_TOP,L)){
+    if ((seq[i] == 'C' || seq[i] == 'c') && mrand_pop(mr) < meth_rate(METH ? meth : NULL,mask,i,METH_TOP,delta_s,1)
+        && meth_kept(METH ? meth : NULL,mask,i,METH_TOP,L)){
       seq[i] = 'T';
       IsDeam = 1;
     }
   }
   for (int i = 0; i < right_overhang; i++){
-    if ((seq[L-i-1] == 'G' || seq[L-i-1] == 'g') && mrand_pop(mr) < meth_rate(meth,mask,L-i-1,METH_BOTTOM,delta_s,1)
-        && meth_kept(meth,mask,L-i-1,METH_BOTTOM,L)){
+    if ((seq[L-i-1] == 'G' || seq[L-i-1] == 'g') && mrand_pop(mr) < meth_rate(METH ? meth : NULL,mask,L-i-1,METH_BOTTOM,delta_s,1)
+        && meth_kept(METH ? meth : NULL,mask,L-i-1,METH_BOTTOM,L)){
       seq[L-i-1] = 'A';
       IsDeam = 1;
     }
@@ -70,17 +72,24 @@ int briggs_roche(char *seq,int L,double nv,double lambda,double delta_s,double d
 
   for (int i = left_overhang; i < L-right_overhang; i++){
     if ((seq[i] == 'C' || seq[i] == 'c') && i<=pos_nick){
-      if (mrand_pop(mr) < meth_rate(meth,mask,i,METH_TOP,delta_d,0) && meth_kept(meth,mask,i,METH_TOP,L)){
+      if (mrand_pop(mr) < meth_rate(METH ? meth : NULL,mask,i,METH_TOP,delta_d,0) && meth_kept(METH ? meth : NULL,mask,i,METH_TOP,L)){
         seq[i] = 'T';
         IsDeam = 1;
       }
     }
     else if ((seq[i] == 'G' || seq[i] == 'g') && i>pos_nick){
-      if (mrand_pop(mr) < meth_rate(meth,mask,i,METH_BOTTOM,delta_d,0) && meth_kept(meth,mask,i,METH_BOTTOM,L)){
+      if (mrand_pop(mr) < meth_rate(METH ? meth : NULL,mask,i,METH_BOTTOM,delta_d,0) && meth_kept(METH ? meth : NULL,mask,i,METH_BOTTOM,L)){
         seq[i] = 'A';
         IsDeam = 1;
       }
     }
   }
   return IsDeam;
+}
+
+int briggs_roche(char *seq,int L,double nv,double lambda,double delta_s,double delta_d,mrand_t *mr,
+                 const methylation_t *meth,const unsigned char *mask){
+  if(meth)
+    return briggs_roche_impl<true>(seq,L,nv,lambda,delta_s,delta_d,mr,meth,mask);
+  return briggs_roche_impl<false>(seq,L,nv,lambda,delta_s,delta_d,mr,NULL,NULL);
 }
