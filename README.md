@@ -108,6 +108,9 @@ fragments (median 64 bases).
 Add `-meth 0.7` to methylate 70% of CpG, and `-udg full` or `-udg half` for
 UDG-treated libraries, where only methylated C keep their C>T; see
 [Methylation and UDG treatment](docs/simulation.md#methylation-and-udg-treatment).
+These options are in development: they are only in a build from the GitHub
+source, not in the conda package. Please report problems or results that look
+wrong in the [issues](https://github.com/RAHenriksen/NGSNGS/issues).
 
 ## Common options
 
