@@ -71,6 +71,10 @@ and the proper-pair flag cleared. Explicit `-na` output uses MAPQ 255.
 
 ## Methylation and UDG treatment
 
+> **In development.** `-meth` and `-udg` are only in a build from the GitHub
+> source, not in the conda package. Please report problems or results that look
+> wrong in the [issues](https://github.com/RAHenriksen/NGSNGS/issues).
+
 With `-m`, every C deaminates with the rates of the damage model. In ancient
 DNA a methylated C (5mC, nearly always in CpG) deaminates to T and an
 unmethylated C to U. Without UDG treatment both are read as T. UDG removes U
