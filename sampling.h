@@ -8,6 +8,7 @@
 #include "NGSNGS_misc.h"
 #include "sample_qscores.h"
 #include "mismatch_profile.h"
+#include "methylation.h"
 
 struct Parsarg_for_Sampling_thread{
   fasta_sampler *reffasta;
@@ -49,6 +50,7 @@ struct Parsarg_for_Sampling_thread{
   int DoBiotin;
   float *BriggsParam;
   int Duplicates;
+  const methylation_t *Meth; // -meth/-udg; NULL without
   
   const char* SizeFile;
   const char* SizeFileFlag;

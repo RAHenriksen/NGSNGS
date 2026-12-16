@@ -23,11 +23,16 @@ void ReversComplement(char* seq);
 typedef struct{
   size_t c5,ct5; // molecules with a C at the first base, and those of them where it became T
   size_t g3,ga3; // molecules with a G at the last base, and those of them where it became A
+  size_t c5cpg,ct5cpg,g3cpg,ga3cpg; // the same for a C or G of a CpG (-meth, -udg)
 }end_damage_t;
 // first and last are the first and last base of the molecule before the damage, seq the molecule after
 void count_end_damage(end_damage_t *d,char first,char last,const char *seq,size_t len);
+// with -meth/-udg: second is the second base of the molecule and second_last the base before the last,
+// before the damage, so the first and last base can be told to be part of a CpG
+void count_end_damage_cpg(end_damage_t *d,char first,char second,char second_last,char last,const char *seq,size_t len);
 void add_end_damage(end_damage_t *sum,const end_damage_t *d);
-void print_end_damage(const end_damage_t *d);
+// with cpg, also the deamination of the C and G of CpG, and of the other C and G
+void print_end_damage(const end_damage_t *d,int cpg = 0);
 
 void Complement(char* seq);
 

@@ -58,6 +58,9 @@ arg_struct *getpars(int argc,char ** argv){
   mypars->pmd_roche454 = NULL;
   for(int i=0;i<4;i++){ mypars->pmd_param[i] = 0; mypars->indel_param[i] = 0; }
   mypars->duplicates = 0; // not given; 1 with -m Illumina
+  mypars->meth_given = 0;
+  mypars->meth_param[0] = 0; mypars->meth_param[1] = mypars->meth_param[2] = -1; // -1: the rates of -m
+  mypars->udg = 0;
   
   // 3) misincorporation matrix
   mypars->sub_profile = NULL;
@@ -213,6 +216,38 @@ arg_struct *getpars(int argc,char ** argv){
 	exit(1);
       }
       free(model_string);
+    }
+    else if(options.match(*argv,"-meth","--methylation")){
+      // <fraction> or <fraction>,<Delta_s>,<Delta_d>
+      char *val = strdup(option_value(argv));
+      char *fields[4] = {NULL,NULL,NULL,NULL};
+      int n = 0;
+      for(char *p = val;n < 4;n++){
+        fields[n] = p;
+        char *comma = strchr(p,',');
+        if(comma == NULL){ n++; break; }
+        *comma = '\0';
+        p = comma+1;
+      }
+      if(n != 1 && n != 3)
+        die("-meth expects <fraction> or <fraction>,<Delta_s>,<Delta_d>, e.g. -meth 0.7 or -meth 0.7,0.68,0.0097");
+      for(int i=0;i<n;i++){
+        double v = parse_number("-meth",fields[i]);
+        if(v < 0 || v > 1)
+          die("The values of -meth are from 0 to 1, not %s",fields[i]);
+        mypars->meth_param[i] = v;
+      }
+      mypars->meth_given = 1;
+      free(val);
+    }
+    else if(options.match(*argv,"-udg","--udg")){
+      const char *val = option_value(argv);
+      if(strcasecmp(val,"full") == 0)
+        mypars->udg = 1;
+      else if(strcasecmp(val,"half") == 0)
+        mypars->udg = 2;
+      else
+        die("-udg must be full or half, not '%s'",val);
     }
     else if(options.match(*argv,"-dup","--duplicates")){
       const char *val = option_value(argv);
@@ -493,6 +528,11 @@ int help_page(FILE *fp){
   fprintf(fp,"\t\t The names of earlier versions are still accepted: b|briggs for Illumina, b7|briggs07 for Roche454.\n");
   fprintf(fp,"\t\t nv: Nick rate per site. \n \t\t Lambda: Geometric distribution parameter for overhang length.\n \t\t Delta_s: PMD rate in single-strand regions.\n \t\t Delta_d: PMD rate in double-strand regions.\n");
   fprintf(fp,"\t\t e.g -m Illumina,0.024,0.36,0.68,0.0097\n\n");
+  fprintf(fp,"\t-meth | --methylation: \t\t With -m, the fraction of CpG that is methylated (5mC), from 0 to 1. A 5mC deaminates to T, other C to U.\n");
+  fprintf(fp,"\t\t <fraction> || <fraction,Delta_s,Delta_d> \t Optionally with the deamination rates of 5mC (default those of -m), e.g. -meth 0.7\n");
+  fprintf(fp,"\t-udg | --udg: \t\t With -m, UDG treatment, which removes U but not T: only 5mC keep their C>T.\n");
+  fprintf(fp,"\t\t <full> \t\t The C>T of unmethylated C are removed.\n");
+  fprintf(fp,"\t\t <half> \t\t As full, but the C>T at the first and last base of each strand are kept (partial UDG).\n");
   fprintf(fp,"\t-dup | --duplicates: \t\t Reads per molecule with -m Illumina, from its four products (F0-F3):\n");
   fprintf(fp,"\t\t <1,2,4> \t\t 1 (default) one of them, 2 the two of one strand, 4 all four.\n");
   fprintf(fp,"\nSequence modifications:\n\n");

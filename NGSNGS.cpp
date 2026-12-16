@@ -415,6 +415,19 @@ int main(int argc,char **argv){
       die("Conflicting deamination parameters, provide only one of Briggs parameters (-m) or a mismatch file (-mf).");
 
 
+    // -meth and -udg change the deamination of -m
+    if((mypars->meth_given || mypars->udg) && !do_illumina && !do_roche454)
+      die("-meth and -udg change the deamination of -m: give a damage model with -m");
+    if(mypars->meth_given || mypars->udg){
+      if(mypars->meth_param[1] < 0){
+        mypars->meth_param[1] = mypars->pmd_param[2];
+        mypars->meth_param[2] = mypars->pmd_param[3];
+      }
+      fprintf(stderr,"\t-> Methylation (-meth): %.3g of CpG methylated, deamination of 5mC %.3g (single-stranded) and %.3g (double-stranded); UDG (-udg): %s\n",
+              mypars->meth_param[0],mypars->meth_param[1],mypars->meth_param[2],
+              mypars->udg == 1 ? "full" : mypars->udg == 2 ? "half" : "none");
+    }
+
     // -dup picks among the four products of -m Illumina; without it there is nothing to pick from
     if(mypars->duplicates != 0 && !do_illumina)
       die("-dup/--duplicates is for -m Illumina, whose molecules have four products to take reads from");

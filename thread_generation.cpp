@@ -339,7 +339,7 @@ static void print_threads_end_damage(Parsarg_for_Sampling_thread *args,int nthre
   end_damage_t sum = end_damage_t();
   for (int i = 0; i < nthreads; i++)
     add_end_damage(&sum,&args[i].EndDamage);
-  print_end_damage(&sum);
+  print_end_damage(&sum,args[0].Meth != NULL);
 }
 
 // run the sampling threads; one thread runs in this thread
@@ -443,6 +443,13 @@ void simulate_reads(arg_struct *mypars){
 
   // 3) the sampling threads; the reads are split evenly, the last thread takes the rest
   int nthreads = mypars->threads;
+  // -meth and -udg, the same for every thread
+  methylation_t meth;
+  meth.fraction = mypars->meth_param[0];
+  meth.delta_s = mypars->meth_param[1];
+  meth.delta_d = mypars->meth_param[2];
+  meth.udg = mypars->udg;
+  const methylation_t *meth_ptr = (mypars->meth_given || mypars->udg) ? &meth : NULL;
   Parsarg_for_Sampling_thread *args = new Parsarg_for_Sampling_thread[nthreads];
   size_t thread_reads = (size_t) floor( mypars->nreads / (double) nthreads);
   for (int i = 0; i < nthreads; i++){
@@ -490,6 +497,7 @@ void simulate_reads(arg_struct *mypars){
     a->DoBiotin = mypars->do_roche454;
     a->BriggsParam = mypars->pmd_param;
     a->Duplicates = mypars->duplicates;
+    a->Meth = meth_ptr;
     a->mismatch = mismatch;
 
     // fragment lengths

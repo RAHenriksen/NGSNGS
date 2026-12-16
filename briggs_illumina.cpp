@@ -1,11 +1,13 @@
 #include "briggs_illumina.h"
 #include "mrand.h"
 #include "NGSNGS_misc.h"
+#include "methylation.h"
 
 #include <cstring>
 #include <cmath>
 
-int briggs_illumina(const char *ori,int L,double nv,double lambda,double delta_s,double delta,mrand_t *mr,char **res){
+int briggs_illumina(const char *ori,int L,double nv,double lambda,double delta_s,double delta,mrand_t *mr,char **res,
+                    const methylation_t *meth,const unsigned char *mask){
   /*
   briggs_illumina - the Briggs et al. 2007 damage model for libraries where both strands of the molecule
   are sequenced, -m Illumina. Returns 1 if any base was deaminated, else 0.
@@ -25,6 +27,9 @@ int briggs_illumina(const char *ori,int L,double nv,double lambda,double delta_s
                    rasmus, thorfinn (reversed to 5' to 3'), and the reverse complements of thorfinn and
                    rasmus. With res[2] and res[3] NULL only rasmus is made (res[1] is still used for
                    thorfinn while damaging, but is not reversed)
+  @param meth      -meth/-udg, or NULL: the methylated C (mask, METH_TOP for rasmus and METH_BOTTOM for
+                   thorfinn) deaminate with their own rates, and UDG removes the C>T of the others.
+                   The random numbers drawn are the same with and without it
   */
 
   // overhang lengths
@@ -58,7 +63,8 @@ int briggs_illumina(const char *ori,int L,double nv,double lambda,double delta_s
     3'        TATCCGTGATATAGCTGGTGTGA 5' thorfinn
   */
   for (int i = 0; i<l; i++){
-    if ((rasmus[i] == 'C' || rasmus[i] == 'c') && mrand_pop(mr) < delta_s){
+    if ((rasmus[i] == 'C' || rasmus[i] == 'c') && mrand_pop(mr) < meth_rate(meth,mask,i,METH_TOP,delta_s,1)
+        && meth_kept(meth,mask,i,METH_TOP,L)){
       rasmus[i] = 'T';
       thorfinn[i] = 'A';
       IsDeam = 1;
@@ -71,7 +77,8 @@ int briggs_illumina(const char *ori,int L,double nv,double lambda,double delta_s
     3' GCATATGTATCCGTGATATAGCTGGTGTGAC 5' thorfinn
   */
   for (int j = 0; j < r; j++){
-    if ((thorfinn[L-j-1] == 'C' || thorfinn[L-j-1] == 'c') && mrand_pop(mr) < delta_s){
+    if ((thorfinn[L-j-1] == 'C' || thorfinn[L-j-1] == 'c') && mrand_pop(mr) < meth_rate(meth,mask,L-j-1,METH_BOTTOM,delta_s,1)
+        && meth_kept(meth,mask,L-j-1,METH_BOTTOM,L)){
       rasmus[L-j-1] = 'A';
       thorfinn[L-j-1] = 'T';
       IsDeam = 1;
@@ -117,7 +124,7 @@ int briggs_illumina(const char *ori,int L,double nv,double lambda,double delta_s
     for (int i = l; i < L-r; i++){
       if (i<L-p_nick_n-1 && (rasmus[i] == 'C' || rasmus[i] == 'c')){
         // before the nick on thorfinn: thorfinn is copied from rasmus
-        if (mrand_pop(mr) < delta){
+        if (mrand_pop(mr) < meth_rate(meth,mask,i,METH_TOP,delta,0) && meth_kept(meth,mask,i,METH_TOP,L)){
           rasmus[i] = 'T';
           thorfinn[i] = 'A';
           IsDeam = 1;
@@ -125,7 +132,7 @@ int briggs_illumina(const char *ori,int L,double nv,double lambda,double delta_s
       }
       else if (i>p_nick_m && (thorfinn[i] == 'C' || thorfinn[i] == 'c')){
         // after the nick on rasmus: rasmus is copied from thorfinn
-        if (mrand_pop(mr) < delta){
+        if (mrand_pop(mr) < meth_rate(meth,mask,i,METH_BOTTOM,delta,0) && meth_kept(meth,mask,i,METH_BOTTOM,L)){
           rasmus[i] = 'A';
           thorfinn[i] = 'T';
           IsDeam = 1;
@@ -133,13 +140,13 @@ int briggs_illumina(const char *ori,int L,double nv,double lambda,double delta_s
       }
       else if(i>=L-p_nick_n-1 && i<=p_nick_m && (rasmus[i] == 'C' || rasmus[i] == 'c')){
         // between the nicks the strands are damaged independently
-        if (mrand_pop(mr) < delta){
+        if (mrand_pop(mr) < meth_rate(meth,mask,i,METH_TOP,delta,0) && meth_kept(meth,mask,i,METH_TOP,L)){
           rasmus[i] = 'T';
           IsDeam = 1;
         }
       }
       else if(i>=L-p_nick_n-1 && i<=p_nick_m && (thorfinn[i] == 'C' || thorfinn[i] == 'c')){
-        if (mrand_pop(mr) < delta){
+        if (mrand_pop(mr) < meth_rate(meth,mask,i,METH_BOTTOM,delta,0) && meth_kept(meth,mask,i,METH_BOTTOM,L)){
           thorfinn[i] = 'T';
           IsDeam = 1;
         }
