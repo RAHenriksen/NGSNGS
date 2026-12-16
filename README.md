@@ -105,6 +105,10 @@ fragments (median 64 bases).
     -lf data/length/size_dist.txt.gz -m Illumina,0.024,0.36,0.68,0.0097 -o ancient
 ```
 
+Add `-meth 0.7` to methylate 70% of CpG, and `-udg full` or `-udg half` for
+UDG-treated libraries, where only methylated C keep their C>T; see
+[Methylation and UDG treatment](docs/simulation.md#methylation-and-udg-treatment).
+
 ## Common options
 
 | Option | What to choose |
